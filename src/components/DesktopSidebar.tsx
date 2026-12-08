@@ -14,6 +14,7 @@ import { PresetSwitcher, type PresetSwitcherProps } from './PresetSwitcher'
 import { BrandLogo } from './BrandLogo'
 import { chineseDate } from '../lib/time'
 import type { CategoryId, NewsCategory } from '../sources/categories'
+import type { NewsSource } from '../sources/registry'
 import type { ThemeMode } from '../lib/theme'
 import type { TabKey } from './TabBar'
 
@@ -40,6 +41,15 @@ interface Props {
   variant?: 'desktop' | 'drawer'
   /** 提供时在底部工具栏上方渲染「退出侧边栏模式」入口（仅 drawer 变体使用）。 */
   onExitSidebarMode?: () => void
+  /**
+   * 仅 drawer 变体：当前分类的信源筛选区（「全部」+ 各信源，点按即筛选）。
+   * 桌面布局已有顶栏信源栏，不重复提供；单信源分类不显示（单选无选择意义）。
+   */
+  sourceFilter?: {
+    sources: NewsSource[]
+    selectedSourceId: string | null
+    onSelect: (sourceId: string | null) => void
+  }
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -62,6 +72,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onBrandTap,
   variant = 'desktop',
   onExitSidebarMode,
+  sourceFilter,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
@@ -290,6 +301,73 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             })}
           </div>
         </section>
+
+        {/* 信源筛选区：从属层级用更小字号 + 更深缩进表达；激活语法与分类一致 */}
+        {isDrawer && sourceFilter && sourceFilter.sources.length > 1 && (
+          <section>
+            <div className="flex items-center justify-between px-2 pb-1.5">
+              <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
+                信源
+              </span>
+              <span className="font-mono text-[9px] text-paper-faint">
+                {sourceFilter.sources.length} 个
+              </span>
+            </div>
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => sourceFilter.onSelect(null)}
+                className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left transition-all duration-200 ${
+                  sourceFilter.selectedSourceId === null
+                    ? 'bg-ink-raised text-paper font-medium shadow-xs border border-haze/90'
+                    : 'text-paper-muted/80 hover:bg-ink-raised/40 hover:text-paper'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${
+                      sourceFilter.selectedSourceId === null
+                        ? 'bg-cinnabar shadow-[0_0_6px_rgba(196,92,74,0.4)]'
+                        : 'bg-transparent group-hover:bg-paper-faint/40'
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="truncate font-display text-[13px] tracking-wide">全部</span>
+                </span>
+                <span className="truncate max-w-[80px] text-right font-mono text-[9.5px] text-paper-faint">
+                  {sourceFilter.sources.length}
+                </span>
+              </button>
+              {sourceFilter.sources.map((source) => {
+                const isSourceActive = sourceFilter.selectedSourceId === source.id
+                return (
+                  <button
+                    key={source.id}
+                    type="button"
+                    onClick={() => sourceFilter.onSelect(source.id)}
+                    className={`group relative flex w-full items-center rounded-xl border-transparent py-1.5 pl-5 pr-3 text-left transition-all duration-200 ${
+                      isSourceActive
+                        ? 'border-haze/90 bg-ink-raised text-paper font-medium shadow-xs'
+                        : 'text-paper-muted/70 hover:bg-ink-raised/40 hover:text-paper'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`h-1 w-1 shrink-0 rounded-full transition-colors duration-200 ${
+                          isSourceActive
+                            ? 'bg-cinnabar'
+                            : 'bg-transparent group-hover:bg-paper-faint/40'
+                        }`}
+                        aria-hidden
+                      />
+                      <span className="truncate text-[12.5px] tracking-wide">{source.name}</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        )}
       </div>
 
       {onExitSidebarMode && (

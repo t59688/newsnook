@@ -61,6 +61,15 @@ const CATEGORIES = [
 let closeCount = 0
 let exitCount = 0
 const categoryChanges: string[] = []
+const sourceSelects: (string | null)[] = []
+const SOURCE_FILTER = {
+  sources: [
+    { id: 's1' as never, name: '机器之心' },
+    { id: 's2' as never, name: '量子位' },
+  ],
+  selectedSourceId: null as string | null,
+  onSelect: (id: string | null) => sourceSelects.push(id),
+}
 let setOpen: (open: boolean) => void = () => {}
 
 function Harness() {
@@ -76,6 +85,7 @@ function Harness() {
       onExitSidebarMode={() => {
         exitCount += 1
       }}
+      sourceFilter={SOURCE_FILTER}
       categories={CATEGORIES as never}
       activeCategoryId={'tech' as never}
       onCategoryChange={(id: string) => categoryChanges.push(id)}
@@ -163,6 +173,68 @@ try {
   await click(finance!)
   assert.deepEqual(categoryChanges, ['finance'], '点分类应切换分类')
   assert.equal(closeCount, 4, '切换分类应同时关闭抽屉')
+
+  // 6. 信源筛选区：「全部」+ 各信源；点信源 = 筛选并关闭
+  await act(async () => setOpen(true))
+  assert.ok(drawerText().includes('信源'), '抽屉应渲染信源区')
+  const machine = findButton('机器之心')
+  assert.ok(machine, '信源区应列出各信源')
+  await click(machine!)
+  assert.deepEqual(sourceSelects, ['s1'], '点信源应筛选到该信源')
+  assert.equal(closeCount, 5, '点信源应同时关闭抽屉')
+
+  // 7. 点「全部」= 清除筛选并关闭
+  await act(async () => setOpen(true))
+  const allButton = findButton('全部')
+  assert.ok(allButton, '信源区应提供「全部」入口')
+  await click(allButton!)
+  assert.deepEqual(sourceSelects, ['s1', null], '点「全部」应清除筛选')
+  assert.equal(closeCount, 6)
+
+  // 8. 信源区门控：桌面变体不显示；drawer 变体单信源不显示；drawer 多变体显示
+  const { DesktopSidebar } = await import('../src/components/DesktopSidebar')
+  const mount = document.createElement('div')
+  document.body.appendChild(mount)
+  const sideRoot = createRoot(mount)
+  const sideBase = {
+    categories: CATEGORIES as never,
+    activeCategoryId: 'tech' as never,
+    onCategoryChange: () => {},
+    activeTab: 'today' as never,
+    settingsRouteName: null,
+    laterCount: 0,
+    historyCount: 0,
+    theme: 'system' as never,
+    resolvedTheme: 'dark' as never,
+    onToggleTheme: () => {},
+    onNavigateHome: () => {},
+    onNavigateLater: () => {},
+    onNavigateHistory: () => {},
+    onNavigateSettings: () => {},
+    onNavigateAbout: () => {},
+  }
+  await act(async () =>
+    sideRoot.render(
+      React.createElement(DesktopSidebar, { ...sideBase, variant: 'desktop', sourceFilter: SOURCE_FILTER }),
+    ),
+  )
+  assert.ok(!(mount.textContent ?? '').includes('信源'), '桌面侧栏不显示信源区')
+  await act(async () =>
+    sideRoot.render(
+      React.createElement(DesktopSidebar, {
+        ...sideBase,
+        variant: 'drawer',
+        sourceFilter: { ...SOURCE_FILTER, sources: SOURCE_FILTER.sources.slice(0, 1) },
+      }),
+    ),
+  )
+  assert.ok(!(mount.textContent ?? '').includes('信源'), '仅一个信源时不显示信源区')
+  await act(async () =>
+    sideRoot.render(React.createElement(DesktopSidebar, { ...sideBase, variant: 'drawer', sourceFilter: SOURCE_FILTER })),
+  )
+  assert.ok((mount.textContent ?? '').includes('信源'), 'drawer 变体应显示信源区')
+  await act(async () => sideRoot.unmount())
+  mount.remove()
 
   console.log('sidebar-mode drawer: ok')
 } finally {

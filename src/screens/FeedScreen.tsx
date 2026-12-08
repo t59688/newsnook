@@ -497,9 +497,14 @@ export const FeedScreen = memo(function FeedScreen({
 
   const failed = statuses.filter((status) => status.state === 'error')
   const activeCategory = categories?.find((item) => item.id === categoryId)
-  /** 侧边栏模式下品牌栏口号换显当前分类名，保持方位感；其余情况原样。 */
+  /** 单源筛选生效时顶栏改显信源名：「为什么只看到这些」一眼可见。 */
+  const activeSourceName = availableSources?.find((source) => source.id === selectedSourceId)?.name
+  const sidebarOrientation = sidebarChrome
+    ? (activeSourceName ?? activeCategory?.label)
+    : undefined
+  /** 侧边栏模式下品牌栏口号换显当前分类名（或信源名），保持方位感；其余情况原样。 */
   const brandTagline = sidebarChrome
-    ? (activeCategory?.label ?? '更大的世界，更好的判断')
+    ? (sidebarOrientation ?? '更大的世界，更好的判断')
     : '更大的世界，更好的判断'
 
   const swipeTransition =
@@ -903,8 +908,8 @@ export const FeedScreen = memo(function FeedScreen({
                     type="button"
                     onClick={onBrandTap}
                     aria-label={
-                      sidebarChrome && activeCategory
-                        ? `有所闻 · ${activeCategory.label} - 返回顶部`
+                      sidebarOrientation
+                        ? `有所闻 · ${sidebarOrientation} - 返回顶部`
                         : '有所闻 - 返回顶部'
                     }
                     className="group flex min-w-0 items-end gap-1.5 py-1 transition-opacity hover:opacity-85 active:scale-[0.99] focus:outline-hidden"
@@ -988,7 +993,7 @@ export const FeedScreen = memo(function FeedScreen({
               onClick={() => void onRefresh()}
               aria-label="刷新"
               className={`relative h-8 w-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent hover:border-haze/60 hover:bg-ink-raised/50 text-paper-muted transition-all hover:text-paper active:scale-95 lg:h-8 lg:w-auto lg:rounded-lg lg:border-haze/70 lg:bg-ink-raised/50 lg:px-2.5 lg:hover:border-paper-faint/30 lg:hover:bg-ink-raised ${
-                isBrandedHome ? 'hidden lg:flex' : 'flex'
+                isBrandedHome && !sidebarChrome ? 'hidden lg:flex' : 'flex'
               }`}
             >
               <RotateCw
@@ -1005,6 +1010,7 @@ export const FeedScreen = memo(function FeedScreen({
                 aria-hidden
               />
             </button>
+            {/* 侧边栏模式下底栏隐藏、双击刷新随之消失，顶栏补回显式刷新入口 */}
           </div>
         </div>
 

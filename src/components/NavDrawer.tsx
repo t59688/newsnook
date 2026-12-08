@@ -113,6 +113,17 @@ export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavD
         <DesktopSidebar
           {...sidebar}
           variant="drawer"
+          sourceFilter={
+            sidebar.sourceFilter
+              ? {
+                  ...sidebar.sourceFilter,
+                  onSelect: (id) => {
+                    onClose()
+                    sidebar.sourceFilter?.onSelect(id)
+                  },
+                }
+              : undefined
+          }
           onExitSidebarMode={closeThen(onExitSidebarMode)}
           onCategoryChange={(id) => {
             onClose()

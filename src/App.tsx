@@ -2218,6 +2218,12 @@ export default function App() {
     },
     onNavigateAbout: () => setSettingsRoute({ name: 'about' }),
     onBrandTap,
+    // 仅 drawer 变体消费（桌面用顶栏信源栏）；桌面侧栏收到但忽略。
+    sourceFilter: {
+      sources: availableCategorySources,
+      selectedSourceId: categoryFilterSourceId,
+      onSelect: setCategoryFilterSourceId,
+    },
   }
 
   return (
