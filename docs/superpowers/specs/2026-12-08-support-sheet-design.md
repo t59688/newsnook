@@ -63,4 +63,9 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
 - 成色差异（平台限制，非实现选择）：支付宝 `qr.alipay.com` 被系统 App Link 直接接住；
   微信 `qr.weixin.qq.com` 经浏览器中转页，多一次「打开微信」。
 - 提示文案随配置切换（`qrHint` / `qrHintLaunch`）；长按保存扫码始终可用。
-- 待素材：支付宝 / 微信两条 launchUrl，导出真实码后填入 `channels.ts` 即点亮。
+- 素材已到位（2026-12-08）：真实码图 `public/tip/alipay.jpg` / `wxpay.png` 入包；
+  `scripts/decode-tip-qrs.mjs`（dev-only：jsqr / pngjs / jpeg-js）解码得
+  支付宝 `https://qr.alipay.com/fkx…` 与微信 `wxp://f2f0…`，填入 `channels.ts`。
+- **微信码编码为 `wxp://` 自定义 scheme**（非 http）：`canOpenLaunchUrl` 按平台判别——
+  Android 一切 scheme 交系统 intent；Web 无接收者，微信码保持扫码态（避免点了无反应）。
+  微信 Android 直达经 Custom Tabs 接住 wxp:// 的成色待真机验证；扫码兜底始终在。

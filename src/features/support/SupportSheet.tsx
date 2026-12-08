@@ -8,7 +8,7 @@ import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { lockBodyScroll } from '../../lib/bodyScrollLock'
 import { openContentLink } from '../browser/browserOpen'
-import { openLaunchUrl } from './launch'
+import { canOpenLaunchUrl, openLaunchUrl } from './launch'
 import {
   SUPPORT_COPY,
   SUPPORT_MORE,
@@ -185,7 +185,11 @@ export function SupportSheet({ open, onClose }: Props) {
                 让码面有印刷品的仪式感，而不是灰卡里贴一块白贴纸 */}
             <div className="mt-5 grid grid-cols-2 gap-3">
               {SUPPORT_PAY_QRS.map((channel) => {
-                const launch = channel.launchUrl
+                // 平台不接的 scheme（如 Web 上的 wxp://）保持扫码态，避免点了无反应
+                const launch =
+                  channel.launchUrl && canOpenLaunchUrl(channel.launchUrl)
+                    ? channel.launchUrl
+                    : undefined
                 const ticket = (
                   <>
                     <span aria-hidden className="pointer-events-none absolute inset-0">

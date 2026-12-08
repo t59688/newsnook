@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url'
 const SIZE = 25
 const QUIET = 2
 const VIEW = SIZE + QUIET * 2
-const CHANNELS = ['alipay', 'wechat', 'official']
+// 支付宝 / 微信已换真实码图（alipay.jpg / wxpay.png）；占位码仅剩公众号。
+const CHANNELS = ['official']
 
 function mulberry32(seed) {
   let a = seed >>> 0

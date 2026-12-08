@@ -30,10 +30,23 @@ export type SupportLinkChannel = {
 
 export type SupportChannel = SupportQrChannel | SupportLinkChannel
 
-/** 付款码：两枚并排，扫哪张都行，少一层选择 */
+/** 付款码：两枚并排，扫哪张都行，少一层选择；launchUrl 由 scripts/decode-tip-qrs.mjs 解码填入 */
 export const SUPPORT_PAY_QRS: SupportQrChannel[] = [
-  { kind: 'qr', id: 'alipay', label: '支付宝', qrSrc: '/tip/alipay.svg' },
-  { kind: 'qr', id: 'wechat', label: '微信', qrSrc: '/tip/wechat.svg' },
+  {
+    kind: 'qr',
+    id: 'alipay',
+    label: '支付宝',
+    qrSrc: '/tip/alipay.jpg',
+    launchUrl: 'https://qr.alipay.com/fkx10945m1fwt266xfxns18',
+  },
+  {
+    kind: 'qr',
+    id: 'wechat',
+    label: '微信',
+    qrSrc: '/tip/wxpay.png',
+    // wxp:// 自定义 scheme：仅 Android 交给系统 intent；Web 端无接收者，保持扫码
+    launchUrl: 'wxp://f2f0TdfIGUGTSydDOVvxmfhPEQnRyWPrAzehKrJJwoVz0tKsRwkOh03mu2WPb65bIwHi',
+  },
 ]
 
 /** 更多支持方式：关注公众号与开源赞助 */

@@ -71,7 +71,7 @@ try {
   // 2. 三枚二维码入包且被引用（占位码换真码时此断言仍成立）
   const imgs = [...document.querySelectorAll('[data-support-sheet] img')] as HTMLImageElement[]
   assert.equal(imgs.length, 3, '应渲染支付宝 / 微信 / 公众号三枚码')
-  for (const src of ['/tip/alipay.svg', '/tip/wechat.svg', '/tip/official.svg']) {
+  for (const src of ['/tip/alipay.jpg', '/tip/wxpay.png', '/tip/official.svg']) {
     assert.ok(imgs.some((img) => img.getAttribute('src') === src), `应引用 ${src}`)
     readFileSync(new URL(`../public${src}`, import.meta.url), 'utf8')
   }
