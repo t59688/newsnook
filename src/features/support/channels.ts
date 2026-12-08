@@ -12,6 +12,13 @@ export type SupportQrChannel = {
   label: string
   caption?: string
   qrSrc: string
+  /**
+   * 码内编码的地址（用任一扫码工具扫一次本码、复制链接即得）。
+   * 配置后点按码面可直达对应应用；缺省则只支持扫码。
+   * 成色差异：支付宝（qr.alipay.com）App Link 被系统直接接住；
+   * 微信（qr.weixin.qq.com）经浏览器中转页，多一次「打开微信」。
+   */
+  launchUrl?: string
 }
 
 export type SupportLinkChannel = {
@@ -50,6 +57,7 @@ export const SUPPORT_COPY = {
   eyebrow: '打赏',
   lede: '若这款工具帮到你，请我喝杯茶。',
   qrHint: '长按保存 → 打开支付宝 / 微信，扫一扫相册中的二维码',
+  qrHintLaunch: '点按码面直达支付宝 / 微信；长按保存后扫相册二维码',
   moreHeading: '更多支持',
   footer: '打赏自愿；工具照旧——无广告、无会员。',
 } as const

@@ -8,6 +8,7 @@ import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { lockBodyScroll } from '../../lib/bodyScrollLock'
 import { openContentLink } from '../browser/browserOpen'
+import { openLaunchUrl } from './launch'
 import {
   SUPPORT_COPY,
   SUPPORT_MORE,
@@ -183,34 +184,52 @@ export function SupportSheet({ open, onClose }: Props) {
             {/* 付款码做「纸票」物件：白底票面 + 朱砂套准角标 + 发丝线分隔署名，
                 让码面有印刷品的仪式感，而不是灰卡里贴一块白贴纸 */}
             <div className="mt-5 grid grid-cols-2 gap-3">
-              {SUPPORT_PAY_QRS.map((channel) => (
-                <div
-                  key={channel.id}
-                  className="relative rounded-xl bg-white p-3.5 pb-3 shadow-[var(--shadow-lift)]"
-                >
-                  <span aria-hidden className="pointer-events-none absolute inset-0">
-                    <span className="absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l border-t border-cinnabar/70" />
-                    <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r border-t border-cinnabar/70" />
-                    <span className="absolute bottom-1.5 left-1.5 h-2.5 w-2.5 border-b border-l border-cinnabar/70" />
-                    <span className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 border-b border-r border-cinnabar/70" />
-                  </span>
-                  <img
-                    src={channel.qrSrc}
-                    alt={`${channel.label}收款码`}
-                    width={128}
-                    height={128}
-                    className="mx-auto h-32 w-32"
-                    draggable={false}
-                  />
-                  <span className="mt-3 block h-px bg-black/10" aria-hidden />
-                  <span className="mt-2 block text-center text-[12.5px] font-medium text-black/85">
-                    {channel.label}
-                  </span>
-                </div>
-              ))}
+              {SUPPORT_PAY_QRS.map((channel) => {
+                const launch = channel.launchUrl
+                const ticket = (
+                  <>
+                    <span aria-hidden className="pointer-events-none absolute inset-0">
+                      <span className="absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l border-t border-cinnabar/70" />
+                      <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r border-t border-cinnabar/70" />
+                      <span className="absolute bottom-1.5 left-1.5 h-2.5 w-2.5 border-b border-l border-cinnabar/70" />
+                      <span className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 border-b border-r border-cinnabar/70" />
+                    </span>
+                    <img
+                      src={channel.qrSrc}
+                      alt={`${channel.label}收款码`}
+                      width={128}
+                      height={128}
+                      className="mx-auto h-32 w-32"
+                      draggable={false}
+                    />
+                    <span className="mt-3 block h-px bg-black/10" aria-hidden />
+                    <span className="mt-2 block text-center text-[12.5px] font-medium text-black/85">
+                      {channel.label}
+                    </span>
+                  </>
+                )
+                const baseClass = 'relative rounded-xl bg-white p-3.5 pb-3 shadow-[var(--shadow-lift)]'
+                // 配了 launchUrl 的纸票可点按直达对应支付应用；长按保存扫码仍可用
+                return launch ? (
+                  <button
+                    key={channel.id}
+                    type="button"
+                    onClick={() => openLaunchUrl(launch)}
+                    className={`${baseClass} transition-transform duration-100 active:scale-[0.97]`}
+                  >
+                    {ticket}
+                  </button>
+                ) : (
+                  <div key={channel.id} className={baseClass}>
+                    {ticket}
+                  </div>
+                )
+              })}
             </div>
             <p className="mt-2.5 text-center font-mono text-[10px] leading-relaxed text-paper-faint">
-              {SUPPORT_COPY.qrHint}
+              {SUPPORT_PAY_QRS.some((channel) => channel.launchUrl)
+                ? SUPPORT_COPY.qrHintLaunch
+                : SUPPORT_COPY.qrHint}
             </p>
 
             <p className="mt-6 flex items-center gap-2 font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
