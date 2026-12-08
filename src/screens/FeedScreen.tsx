@@ -15,6 +15,7 @@ import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { useSwipeCategory, type SwipeDirection } from '../hooks/useSwipeCategory'
 import { inkPulse, markRevealedAll, revealItems } from '../lib/motion'
+import { isDrawerEdgeStart } from '../lib/edgeSwipeBack'
 import { SCROLL_SURFACE_ATTR } from '../lib/gestureStyles'
 import type { PaginationViewState } from '../lib/feedPagination'
 import { chineseDate, dayBucket, relativeTime } from '../lib/time'
@@ -418,6 +419,10 @@ export const FeedScreen = memo(function FeedScreen({
     },
     onHorizontalLock: cancelPull,
     onDragFrame: followSwipe,
+    // 侧边栏模式下，上半左缘右滑让位给抽屉开启手势
+    ignoreStart: sidebarMode
+      ? (clientX, clientY) => isDrawerEdgeStart(clientX, clientY, window.innerHeight)
+      : undefined,
   })
 
   const lead = showLead ? articles.find((item) => item.image) : undefined

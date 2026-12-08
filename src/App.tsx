@@ -2343,6 +2343,7 @@ export default function App() {
         <NavDrawer
           open={navDrawerOpen}
           onClose={() => setNavDrawerOpen(false)}
+          onOpen={() => setNavDrawerOpen(true)}
           onExitSidebarMode={() => {
             setNavDrawerOpen(false)
             update((prev) => setSidebarMode(prev, false))

@@ -27,6 +27,8 @@ interface Options {
   onDragFrame?: (offset: number, width: number, transitionMs: number) => void
   disabled?: boolean
   reduced?: boolean
+  /** 返回 true 时该触点不参与分类横滑（如让位给侧边栏边缘右滑）。 */
+  ignoreStart?: (clientX: number, clientY: number) => boolean
 }
 
 /**
@@ -42,6 +44,7 @@ export function useSwipeCategory({
   onDragFrame,
   disabled = false,
   reduced = false,
+  ignoreStart,
 }: Options) {
   const [dragX, setDragX] = useState(0)
   const [transitionMs, setTransitionMs] = useState(0)
@@ -73,6 +76,8 @@ export function useSwipeCategory({
   onLockRef.current = onHorizontalLock
   const onDragFrameRef = useRef(onDragFrame)
   onDragFrameRef.current = onDragFrame
+  const onIgnoreStartRef = useRef(ignoreStart)
+  onIgnoreStartRef.current = ignoreStart
 
   useEffect(() => {
     const element = containerRef.current
@@ -308,6 +313,7 @@ export function useSwipeCategory({
       if (busyRef.current) return
       if (startRef.current) abortInteraction()
       const touch = event.touches[0]
+      if (onIgnoreStartRef.current?.(touch.clientX, touch.clientY)) return
       // The width was measured at mount and is refreshed on resize. Re-reading
       // clientWidth at every touchstart can force layout before a scroll gesture.
       if (widthRef.current <= 0) measureWidth()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 
+import { useEdgeSwipeOpenDrawer } from '../hooks/useEdgeSwipeOpenDrawer'
 import { useHardwareBackLayer } from '../hooks/useHardwareBackLayer'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { lockBodyScroll } from '../lib/bodyScrollLock'
@@ -12,20 +13,25 @@ const EXIT_MS = 220
 export type NavDrawerProps = {
   open: boolean
   onClose: () => void
+  /** 边缘右滑手势提交时打开抽屉（状态归 App 持有）。 */
+  onOpen: () => void
   /** 关闭侧边栏模式（设置回到标准模式）；抽屉同时关闭。 */
   onExitSidebarMode: () => void
 } & Omit<ComponentProps<typeof DesktopSidebar>, 'variant'>
 
 /**
  * 移动端导航抽屉：把桌面侧栏的导航模型承载到小屏布局。
- * 挂载/卸载与进出场动画在此管理；导航、分类与退出回调统一
- * 「先关抽屉、再执行原动作」。返回键经 hardwareBackStack LIFO 层
+ * 面板背景边到边延伸到状态栏之后（与原生 drawer 同构），内容按安全区内缩；
+ * 上半左缘右滑可跟手拉开。挂载/卸载与进出场动画在此管理；导航、分类与退出
+ * 回调统一「先关抽屉、再执行原动作」。返回键经 hardwareBackStack LIFO 层
  * 优先消费，打开期间锁定背景滚动。
  */
-export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavDrawerProps) {
+export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar }: NavDrawerProps) {
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
   const restoreFocusRef = useRef<HTMLElement | null>(null)
   const reduced = useReducedMotion()
 
@@ -44,6 +50,31 @@ export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavD
     const timer = setTimeout(() => setMounted(false), EXIT_MS)
     return () => clearTimeout(timer)
   }, [open, reduced])
+
+  // 手势提交后内联样式要等 visible 生效（class 切到开帧）再清除，
+  // 否则中间帧会按关帧 class 跳位；settle 路径由手势 hook 自行清理。
+  useEffect(() => {
+    if (!open || !visible) return
+    const panel = panelRef.current
+    const backdrop = backdropRef.current
+    if (panel) {
+      panel.style.transition = ''
+      panel.style.transform = ''
+    }
+    if (backdrop) {
+      backdrop.style.transition = ''
+      backdrop.style.opacity = ''
+    }
+  }, [open, visible])
+
+  useEdgeSwipeOpenDrawer({
+    enabled: !open,
+    panelRef,
+    backdropRef,
+    onOpen,
+    onDragChange: setDragging,
+    reduced,
+  })
 
   useHardwareBackLayer(open, () => {
     onClose()
@@ -75,7 +106,7 @@ export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavD
     }
   }, [open, mounted])
 
-  if (!mounted) return null
+  if (!mounted && !dragging) return null
 
   const closeThen = (run: () => void) => () => {
     onClose()
@@ -96,6 +127,7 @@ export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavD
       aria-label="导航侧边栏"
     >
       <div
+        ref={backdropRef}
         data-nav-drawer-backdrop
         className={`absolute inset-0 bg-black/50 ${backdropTransition} ${
           visible ? 'opacity-100' : 'opacity-0'
@@ -108,35 +140,37 @@ export function NavDrawer({ open, onClose, onExitSidebarMode, ...sidebar }: NavD
         className={`absolute bottom-0 left-0 top-0 focus:outline-none ${panelTransition} ${
           visible ? 'translate-x-0' : '-translate-x-full'
         }`}
-        style={{ paddingTop: 'var(--sat)', paddingBottom: 'var(--sab)' }}
       >
-        <DesktopSidebar
-          {...sidebar}
-          variant="drawer"
-          sourceFilter={
-            sidebar.sourceFilter
-              ? {
-                  ...sidebar.sourceFilter,
-                  onSelect: (id) => {
-                    onClose()
-                    sidebar.sourceFilter?.onSelect(id)
-                  },
-                }
-              : undefined
-          }
-          onExitSidebarMode={closeThen(onExitSidebarMode)}
-          onOpenSupport={sidebar.onOpenSupport ? closeThen(sidebar.onOpenSupport) : undefined}
-          onCategoryChange={(id) => {
-            onClose()
-            sidebar.onCategoryChange(id)
-          }}
-          onNavigateHome={closeThen(sidebar.onNavigateHome)}
-          onNavigateLater={closeThen(sidebar.onNavigateLater)}
-          onNavigateHistory={closeThen(sidebar.onNavigateHistory)}
-          onNavigateSettings={closeThen(sidebar.onNavigateSettings)}
-          onNavigateAbout={closeThen(sidebar.onNavigateAbout)}
-          onBrandTap={sidebar.onBrandTap ? closeThen(sidebar.onBrandTap) : undefined}
-        />
+        {/* 边到边：面板背景延伸到状态栏之后，内容按安全区内缩（原生 drawer 同构） */}
+        <div className="h-full" style={{ paddingTop: 'var(--sat)', paddingBottom: 'var(--sab)' }}>
+          <DesktopSidebar
+            {...sidebar}
+            variant="drawer"
+            sourceFilter={
+              sidebar.sourceFilter
+                ? {
+                    ...sidebar.sourceFilter,
+                    onSelect: (id) => {
+                      onClose()
+                      sidebar.sourceFilter?.onSelect(id)
+                    },
+                  }
+                : undefined
+            }
+            onExitSidebarMode={closeThen(onExitSidebarMode)}
+            onOpenSupport={sidebar.onOpenSupport ? closeThen(sidebar.onOpenSupport) : undefined}
+            onCategoryChange={(id) => {
+              onClose()
+              sidebar.onCategoryChange(id)
+            }}
+            onNavigateHome={closeThen(sidebar.onNavigateHome)}
+            onNavigateLater={closeThen(sidebar.onNavigateLater)}
+            onNavigateHistory={closeThen(sidebar.onNavigateHistory)}
+            onNavigateSettings={closeThen(sidebar.onNavigateSettings)}
+            onNavigateAbout={closeThen(sidebar.onNavigateAbout)}
+            onBrandTap={sidebar.onBrandTap ? closeThen(sidebar.onBrandTap) : undefined}
+          />
+        </div>
       </div>
     </div>,
     document.body,

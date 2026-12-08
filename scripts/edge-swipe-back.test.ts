@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import {
   COMMIT_RATIO,
   COMMIT_VELOCITY,
+  DRAWER_TOP_HALF_RATIO,
   EDGE_WIDTH_PX,
   LOWER_START_RATIO,
   MIN_FLING_DISTANCE_PX,
   clampDragX,
+  isDrawerEdgeStart,
   isEdgeStart,
   isSwipeBackStart,
   resolveLock,
@@ -28,6 +30,14 @@ assert.equal(isSwipeBackStart(260, lowerStartY, readerBounds), true)
 assert.equal(isSwipeBackStart(419, 839, readerBounds), true)
 assert.equal(isSwipeBackStart(421, 839, readerBounds), false)
 assert.equal(isSwipeBackStart(260, 841, readerBounds), false)
+
+// 侧边栏抽屉右滑开启区：左缘 48px 且视口上半；下半与远缘让位给分类横滑
+const drawerViewport = 800
+assert.equal(isDrawerEdgeStart(0, 100, drawerViewport), true)
+assert.equal(isDrawerEdgeStart(EDGE_WIDTH_PX, drawerViewport * DRAWER_TOP_HALF_RATIO - 1, drawerViewport), true)
+assert.equal(isDrawerEdgeStart(EDGE_WIDTH_PX + 1, 100, drawerViewport), false)
+assert.equal(isDrawerEdgeStart(10, drawerViewport * DRAWER_TOP_HALF_RATIO, drawerViewport), false)
+assert.equal(isDrawerEdgeStart(200, 100, drawerViewport), false)
 
 assert.equal(resolveLock(5, 5), 'none')
 assert.equal(resolveLock(20, 5), 'horizontal')
