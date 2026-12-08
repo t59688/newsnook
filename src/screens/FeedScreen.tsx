@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Loader2, RotateCw, Search, X } from 'lucide-react'
+import { ChevronLeft, Loader2, Menu, RotateCw, Search, X } from 'lucide-react'
 import { WatchInboxButton } from '../features/sourceWatch/WatchInboxButton'
 
 import { ArticleRow, LeadStory } from '../components/ArticleItem'
@@ -92,6 +92,10 @@ interface Props {
   pullRefreshSeq?: number
   catalogSource?: NewsSource
   resolvedTheme?: ResolvedTheme
+  /** 侧边栏模式：App 已完成断点门控（仅移动端布局为 true），本组件直接消费。 */
+  sidebarMode?: boolean
+  /** 打开导航侧边栏；仅品牌首页提供触发点（聚焦信源视图以返回键为锚点）。 */
+  onOpenNavDrawer?: () => void
 }
 
 /** 邻页预览：排版与正式列表对齐，并恢复该分类上次滚动位置，避免滑入时先顶后跳 */
@@ -254,10 +258,14 @@ export const FeedScreen = memo(function FeedScreen({
   pullRefreshSeq = 0,
   catalogSource,
   resolvedTheme,
+  sidebarMode,
+  onOpenNavDrawer,
 }: Props) {
   const isDesktop = useIsDesktop()
   const reduced = useReducedMotion()
   const isBrandedHome = title === '有所闻'
+  /** 侧边栏模式 chrome：收起分类/信源栏，品牌栏让出导航触发点。 */
+  const sidebarChrome = sidebarMode === true
   const useCompactCards = !isDesktop && homeFeedLayout === 'cards'
   const listRef = useRef<HTMLDivElement>(null)
   const pulseRef = useRef<HTMLSpanElement>(null)
@@ -489,6 +497,10 @@ export const FeedScreen = memo(function FeedScreen({
 
   const failed = statuses.filter((status) => status.state === 'error')
   const activeCategory = categories?.find((item) => item.id === categoryId)
+  /** 侧边栏模式下品牌栏口号换显当前分类名，保持方位感；其余情况原样。 */
+  const brandTagline = sidebarChrome
+    ? (activeCategory?.label ?? '更大的世界，更好的判断')
+    : '更大的世界，更好的判断'
 
   const swipeTransition =
     transitionMs > 0 ? `transform ${transitionMs}ms var(--ease-ink)` : 'none'
@@ -869,6 +881,16 @@ export const FeedScreen = memo(function FeedScreen({
       <header className="editorial-feed-header relative z-20 shrink-0 pt-2 pb-1.5 border-b border-haze/30">
         <div className="page-x lg:px-6 xl:px-8 2xl:px-10 max-w-[2400px] mx-auto flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
+            {sidebarChrome && !onBack && onOpenNavDrawer && (
+              <button
+                type="button"
+                onClick={onOpenNavDrawer}
+                aria-label="打开导航侧边栏"
+                className="-ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent text-paper-muted transition-all hover:border-haze/60 hover:bg-ink-raised/50 hover:text-paper active:scale-95"
+              >
+                <Menu size={17} strokeWidth={1.7} />
+              </button>
+            )}
             {onBack && (
               <button type="button" onClick={onBack} aria-label="返回" className="-ml-1 p-1 hover:text-paper">
                 <ChevronLeft size={18} strokeWidth={1.5} className="text-paper-muted" />
@@ -880,7 +902,11 @@ export const FeedScreen = memo(function FeedScreen({
                   <button
                     type="button"
                     onClick={onBrandTap}
-                    aria-label="有所闻 - 返回顶部"
+                    aria-label={
+                      sidebarChrome && activeCategory
+                        ? `有所闻 · ${activeCategory.label} - 返回顶部`
+                        : '有所闻 - 返回顶部'
+                    }
                     className="group flex min-w-0 items-end gap-1.5 py-1 transition-opacity hover:opacity-85 active:scale-[0.99] focus:outline-hidden"
                   >
                     <BrandLogo
@@ -890,7 +916,7 @@ export const FeedScreen = memo(function FeedScreen({
                       className="h-[18px] w-auto shrink-0 transition-transform duration-200 group-hover:scale-105 active:scale-95"
                     />
                     <span className="truncate font-display text-[13px] sm:text-[13.5px] font-normal tracking-[0.03em] text-paper-muted group-hover:text-paper transition-colors leading-none pb-[1px]">
-                      更大的世界，更好的判断
+                      {brandTagline}
                     </span>
                     <span className="sr-only">有所闻</span>
                   </button>
@@ -903,7 +929,7 @@ export const FeedScreen = memo(function FeedScreen({
                       className="h-[18px] w-auto shrink-0"
                     />
                     <span className="truncate font-display text-[13px] sm:text-[13.5px] font-normal tracking-[0.03em] text-paper-muted leading-none pb-[1px]">
-                      更大的世界，更好的判断
+                      {brandTagline}
                     </span>
                     <span className="sr-only">有所闻</span>
                   </div>
@@ -982,7 +1008,7 @@ export const FeedScreen = memo(function FeedScreen({
           </div>
         </div>
 
-        {categoryId && categories && categories.length > 0 && onCategoryChange && (
+        {categoryId && categories && categories.length > 0 && onCategoryChange && !sidebarChrome && (
           <div className="mt-1 lg:hidden" data-tour="category-rail">
             <CategoryRail
               ref={categoryRailGestureRef}
@@ -1000,7 +1026,7 @@ export const FeedScreen = memo(function FeedScreen({
           </div>
         )}
 
-        {availableSources && availableSources.length > 0 && onSelectSource && (
+        {availableSources && availableSources.length > 0 && onSelectSource && !sidebarChrome && (
           <div className="mt-1 lg:mt-1.5">
             <SourceFilterChips
               sources={availableSources}
