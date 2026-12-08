@@ -277,6 +277,17 @@ export const FeedScreen = memo(function FeedScreen({
   const wasRefreshing = useRef(refreshing)
   /** 各分类独立记住滚动位置，避免共用滚动容器时互相串位 */
   const scrollByCategory = useRef<Partial<Record<CategoryId, number>>>({})
+  /**
+   * 点品牌区回到顶部：平滑滚动并同步分类滚动记忆（切走再切回不跳回旧位置）。
+   * 彩蛋连点计数照常——在顶时滚动为幂等 no-op，两者不冲突。
+   */
+  const scrollToFeedTop = useCallback(() => {
+    const el = listRef.current
+    if (!el) return
+    el.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+    scrollTopRef.current = 0
+    if (categoryId) scrollByCategory.current[categoryId] = 0
+  }, [reduced, categoryId])
   const activeCategoryRef = useRef(categoryId)
   const scrollTopRef = useRef(0)
   const onLoadMoreRef = useRef(onLoadMore)
@@ -906,7 +917,10 @@ export const FeedScreen = memo(function FeedScreen({
                 {onBrandTap ? (
                   <button
                     type="button"
-                    onClick={onBrandTap}
+                    onClick={() => {
+                      scrollToFeedTop()
+                      onBrandTap()
+                    }}
                     aria-label={
                       sidebarOrientation
                         ? `有所闻 · ${sidebarOrientation} - 返回顶部`
