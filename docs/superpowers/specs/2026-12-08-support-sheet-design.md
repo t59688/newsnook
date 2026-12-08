@@ -66,6 +66,10 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
 - **快捷入口**：抽屉与桌面侧栏底部工具条插入朱砂「打赏」chip（`onOpenSupport`，未传不渲染）。
   点按语义与抽屉其他动作一致：先关抽屉再开卡片；卡片 z-[80] 高于抽屉 z-[70]，
   避免与抽屉退场动画叠闪。
+- 素材映射更正（2026-12-08，hylf）：`wxpay.png` 实为**公众号码**（非微信收款码）。
+  最终映射：支付宝 → `alipay.jpg`；公众号 → `wxpay.png`（`launchUrl` = 其解码 `wxp://`，
+  「更多支持」行配 launchUrl 后整行可点按直达）；微信收款码待导出，暂以占位码
+  `wechat.svg` 顶替且只支持扫码。
 - 素材已到位（2026-12-08）：真实码图 `public/tip/alipay.jpg` / `wxpay.png` 入包；
   `scripts/decode-tip-qrs.mjs`（dev-only：jsqr / pngjs / jpeg-js）解码得
   支付宝 `https://qr.alipay.com/fkx…` 与微信 `wxp://f2f0…`，填入 `channels.ts`。

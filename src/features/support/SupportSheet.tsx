@@ -93,8 +93,11 @@ export function SupportSheet({ open, onClose }: Props) {
   // 整张卡片只留「纸票」一种物件语言。
   const renderMore = (channel: SupportChannel) => {
     if (channel.kind === 'qr') {
-      return (
-        <div key={channel.id} className="flex items-center gap-3.5 py-3">
+      // 配了 launchUrl 且平台接得住（如 Android 上的公众号 wxp://）则整行可点按直达
+      const launch =
+        channel.launchUrl && canOpenLaunchUrl(channel.launchUrl) ? channel.launchUrl : undefined
+      const inner = (
+        <>
           <span className="shrink-0 rounded-lg bg-white p-1">
             <img
               src={channel.qrSrc}
@@ -113,6 +116,20 @@ export function SupportSheet({ open, onClose }: Props) {
               </span>
             )}
           </span>
+        </>
+      )
+      return launch ? (
+        <button
+          key={channel.id}
+          type="button"
+          onClick={() => openLaunchUrl(launch)}
+          className="flex w-full items-center gap-3.5 py-3 text-left transition-colors hover:bg-ink-raised/30 active:scale-[0.99]"
+        >
+          {inner}
+        </button>
+      ) : (
+        <div key={channel.id} className="flex items-center gap-3.5 py-3">
+          {inner}
         </div>
       )
     }
