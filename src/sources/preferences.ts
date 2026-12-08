@@ -93,6 +93,7 @@ export {
   setPrestorePerSourceLimit,
   setRecommendEnabled,
   setSidebarMode,
+  setSourceSectionCollapsed,
   setThemeMode,
   setThemeScheme,
   setWifiOnlyAutoLoadMedia,

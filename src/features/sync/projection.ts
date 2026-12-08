@@ -36,11 +36,12 @@ export const SETTING_KEYS = {
 /**
  * 明确留在本机、永远不上传的设置。
  * 墨水屏与流量策略跟着具体硬件走，预存策略跟着本机存储容量走，
- * 侧边栏模式跟着设备形态走。
+ * 侧边栏模式跟着设备形态走，信源区折叠态跟着本机使用习惯走。
  */
 export const DEVICE_LOCAL_SETTING_FIELDS = [
   'einkMode',
   'sidebarMode',
+  'sourceSectionCollapsed',
   'wifiOnlyAutoLoadMedia',
   'prestore',
 ] as const

@@ -109,7 +109,13 @@ function recordsFromProjection(state: LocalRuntimeState): SyncRecord[] {
   assert.ok(ids.every((key) => key.includes(':')))
 
   // 设备本地设置永远不上传
-  for (const field of ['einkMode', 'sidebarMode', 'wifiOnlyAutoLoadMedia', 'prestore']) {
+  for (const field of [
+    'einkMode',
+    'sidebarMode',
+    'sourceSectionCollapsed',
+    'wifiOnlyAutoLoadMedia',
+    'prestore',
+  ]) {
     assert.equal(projection[entityKey('setting', field)], undefined, `${field} 不应进入投影`)
   }
 
@@ -381,6 +387,7 @@ function recordsFromProjection(state: LocalRuntimeState): SyncRecord[] {
     ...device.prefs,
     einkMode: true,
     sidebarMode: true,
+    sourceSectionCollapsed: true,
     wifiOnlyAutoLoadMedia: true,
     prestore: { enabled: true, perSourceLimit: 20 },
   })
@@ -392,6 +399,7 @@ function recordsFromProjection(state: LocalRuntimeState): SyncRecord[] {
   assert.equal(merged.prefs.theme, 'dark', '远端设置照常生效')
   assert.equal(merged.prefs.einkMode, true, '墨水屏是设备本地设置')
   assert.equal(merged.prefs.sidebarMode, true, '侧边栏模式是设备本地设置')
+  assert.equal(merged.prefs.sourceSectionCollapsed, true, '信源区折叠态是设备本地设置')
   assert.equal(merged.prefs.wifiOnlyAutoLoadMedia, true)
   assert.equal(merged.prefs.prestore.perSourceLimit, 20)
 }

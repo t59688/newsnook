@@ -72,8 +72,11 @@ const SOURCE_FILTER = {
 }
 let setOpen: (open: boolean) => void = () => {}
 
+let toggleCount = 0
+
 function Harness() {
   const [open, stateSetOpen] = useState(true)
+  const [collapsed, setCollapsed] = useState(false)
   setOpen = stateSetOpen
   return (
     <NavDrawer
@@ -86,6 +89,11 @@ function Harness() {
         exitCount += 1
       }}
       sourceFilter={SOURCE_FILTER}
+      sourcesCollapsed={collapsed}
+      onToggleSourcesCollapsed={() => {
+        toggleCount += 1
+        setCollapsed((value) => !value)
+      }}
       categories={CATEGORIES as never}
       activeCategoryId={'tech' as never}
       onCategoryChange={(id: string) => categoryChanges.push(id)}
@@ -235,6 +243,23 @@ try {
   assert.ok((mount.textContent ?? '').includes('信源'), 'drawer 变体应显示信源区')
   await act(async () => sideRoot.unmount())
   mount.remove()
+
+  // 9. 可折叠：点区头触发折叠/展开且不关抽屉；折叠后隐藏信源主体、区头保留
+  await act(async () => setOpen(true))
+  const sourceHeader = findButton('信源')
+  assert.ok(sourceHeader, '信源区头应为可点击的折叠开关')
+  await act(async () => {
+    sourceHeader.dispatchEvent(new window.Event('click', { bubbles: true }))
+  })
+  assert.equal(toggleCount, 1, '点区头应触发折叠开关')
+  assert.equal(closeCount, 6, '折叠开关不应关闭抽屉')
+  assert.ok(drawerText().includes('信源'), '折叠后区头仍应可见')
+  assert.ok(!drawerText().includes('机器之心'), '折叠后应隐藏信源主体')
+  await act(async () => {
+    sourceHeader.dispatchEvent(new window.Event('click', { bubbles: true }))
+  })
+  assert.equal(toggleCount, 2)
+  assert.ok(drawerText().includes('机器之心'), '再点区头应重新展开')
 
   console.log('sidebar-mode drawer: ok')
 } finally {

@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import {
   Bookmark,
+  ChevronDown,
   History,
   Info,
   Moon,
@@ -50,6 +51,9 @@ interface Props {
     selectedSourceId: string | null
     onSelect: (sourceId: string | null) => void
   }
+  /** 信源区折叠态；配合 onToggleSourcesCollapsed 提供折叠开关。 */
+  sourcesCollapsed?: boolean
+  onToggleSourcesCollapsed?: () => void
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -73,6 +77,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   variant = 'desktop',
   onExitSidebarMode,
   sourceFilter,
+  sourcesCollapsed = false,
+  onToggleSourcesCollapsed,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
@@ -305,14 +311,37 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         {/* 信源筛选区：从属层级用更小字号 + 更深缩进表达；激活语法与分类一致 */}
         {isDrawer && sourceFilter && sourceFilter.sources.length > 1 && (
           <section>
-            <div className="flex items-center justify-between px-2 pb-1.5">
-              <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
-                信源
-              </span>
-              <span className="font-mono text-[9px] text-paper-faint">
-                {sourceFilter.sources.length} 个
-              </span>
-            </div>
+            {onToggleSourcesCollapsed ? (
+              <button
+                type="button"
+                onClick={onToggleSourcesCollapsed}
+                aria-expanded={!sourcesCollapsed}
+                className="flex w-full items-center justify-between rounded-lg px-2 pb-1.5 text-left transition-colors hover:bg-ink-raised/40"
+              >
+                <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
+                  信源
+                </span>
+                <span className="flex items-center gap-1 font-mono text-[9px] text-paper-faint">
+                  {sourceFilter.sources.length} 个
+                  <ChevronDown
+                    size={11}
+                    strokeWidth={1.8}
+                    aria-hidden
+                    className={`transition-transform duration-200 ${sourcesCollapsed ? '-rotate-90' : ''}`}
+                  />
+                </span>
+              </button>
+            ) : (
+              <div className="flex items-center justify-between px-2 pb-1.5">
+                <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
+                  信源
+                </span>
+                <span className="font-mono text-[9px] text-paper-faint">
+                  {sourceFilter.sources.length} 个
+                </span>
+              </div>
+            )}
+            {!sourcesCollapsed && (
             <div className="space-y-0.5">
               <button
                 type="button"
@@ -369,6 +398,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                 })}
               </div>
             </div>
+            )}
           </section>
         )}
       </div>

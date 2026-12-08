@@ -125,6 +125,11 @@ export interface Preferences {
    * 设置；桌面布局（lg 及以上）不受影响。默认 false。
    */
   sidebarMode: boolean
+  /**
+   * 侧边栏信源区折叠态：默认 false（展开）。设备本地 UI 偏好，
+   * 仅影响 drawer 变体的信源区；点区头切换。
+   */
+  sourceSectionCollapsed: boolean
   /** Android：仅 Wi-Fi 下自动加载阅读页图片和视频；默认 false */
   wifiOnlyAutoLoadMedia: boolean
   /** 当前预设的正文预存策略；关闭仅停止更新，不主动删除已预存正文 */
@@ -167,6 +172,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   recommendEnabled: true,
   einkMode: false,
   sidebarMode: false,
+  sourceSectionCollapsed: false,
   wifiOnlyAutoLoadMedia: false,
   prestore: DEFAULT_PRESTORE_PREFS,
 }

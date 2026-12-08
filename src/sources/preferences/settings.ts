@@ -56,6 +56,15 @@ export function setSidebarMode(prefs: Preferences, enabled: boolean): Preference
   return prefs.sidebarMode === enabled ? prefs : { ...prefs, sidebarMode: enabled }
 }
 
+export function setSourceSectionCollapsed(
+  prefs: Preferences,
+  collapsed: boolean,
+): Preferences {
+  return prefs.sourceSectionCollapsed === collapsed
+    ? prefs
+    : { ...prefs, sourceSectionCollapsed: collapsed }
+}
+
 export function setHomeFeedLayout(prefs: Preferences, layout: HomeFeedLayout): Preferences {
   return prefs.homeFeedLayout === layout ? prefs : { ...prefs, homeFeedLayout: layout }
 }

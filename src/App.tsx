@@ -144,6 +144,7 @@ import {
   setPrestorePerSourceLimit,
   setRecommendEnabled,
   setSidebarMode,
+  setSourceSectionCollapsed,
   setWifiOnlyAutoLoadMedia,
   selectThemeScheme,
   setCustomSchemeColors,
@@ -2224,6 +2225,9 @@ export default function App() {
       selectedSourceId: categoryFilterSourceId,
       onSelect: setCategoryFilterSourceId,
     },
+    sourcesCollapsed: Boolean(prefs.sourceSectionCollapsed),
+    onToggleSourcesCollapsed: () =>
+      update((prev) => setSourceSectionCollapsed(prev, !prev.sourceSectionCollapsed)),
   }
 
   return (

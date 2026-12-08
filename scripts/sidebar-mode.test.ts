@@ -9,9 +9,19 @@ import {
   DEFAULT_PREFERENCES,
   normalizePreferences,
   setSidebarMode,
+  setSourceSectionCollapsed,
 } from '../src/sources/preferences'
 
 assert.equal(DEFAULT_PREFERENCES.sidebarMode, false)
+assert.equal(DEFAULT_PREFERENCES.sourceSectionCollapsed, false)
+assert.equal(normalizePreferences({}).sourceSectionCollapsed, false)
+assert.equal(normalizePreferences({ sourceSectionCollapsed: true }).sourceSectionCollapsed, true)
+assert.equal(normalizePreferences({ sourceSectionCollapsed: 1 as unknown as boolean }).sourceSectionCollapsed, false)
+
+const collapsed = setSourceSectionCollapsed(DEFAULT_PREFERENCES, true)
+assert.equal(collapsed.sourceSectionCollapsed, true)
+assert.equal(setSourceSectionCollapsed(collapsed, true), collapsed)
+assert.equal(setSourceSectionCollapsed(collapsed, false).sourceSectionCollapsed, false)
 
 assert.equal(normalizePreferences({}).sidebarMode, false)
 assert.equal(normalizePreferences({ sidebarMode: true }).sidebarMode, true)
