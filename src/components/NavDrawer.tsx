@@ -114,7 +114,9 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     }
   }, [open, mounted])
 
-  if (!mounted && !dragging) return null
+  // open 生效与 mounted 置位之间有一帧空档（状态批处理），若只认 mounted
+  // 门户会闪卸载：面板成新 DOM 节点、内联跟手样式丢失，按关帧跳位再弹回。
+  if (!open && !mounted && !dragging) return null
 
   const closeThen = (run: () => void) => () => {
     onClose()
