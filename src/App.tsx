@@ -11,6 +11,7 @@ import { openBrowserWithUrl } from './features/browser/browserOpen'
 import { DlnaCastBanner } from './components/DlnaCastBanner'
 import { OpenInAppBanner } from './components/OpenInAppBanner'
 import { DesktopSidebar } from './components/DesktopSidebar'
+import { NavDrawer } from './components/NavDrawer'
 import { TabBar, type TabKey } from './components/TabBar'
 import { SchemeOnboardingPrompt } from './components/SchemeOnboardingPrompt'
 import { SyncOnboardingPrompt } from './features/account/SyncOnboardingPrompt'
@@ -27,6 +28,7 @@ import { toastForSyncEvent, syncStatusCaption, type SyncToastModel } from './fea
 import { useCloudSync } from './features/sync/useCloudSync'
 import { SyncToast } from './components/SyncToast'
 import { useFeeds } from './hooks/useFeeds'
+import { useIsWide } from './hooks/useMediaQuery'
 import { usePreferences } from './hooks/usePreferences'
 import { sanitizeForPersistence } from './features/account/secretStore'
 import { saveSubscriptionState } from './lib/storage'
@@ -141,6 +143,7 @@ import {
   setPrestoreEnabled,
   setPrestorePerSourceLimit,
   setRecommendEnabled,
+  setSidebarMode,
   setWifiOnlyAutoLoadMedia,
   selectThemeScheme,
   setCustomSchemeColors,
@@ -394,6 +397,13 @@ export default function App() {
     setActiveSiteId(null)
   }, [])
   const [todayPullRefreshSeq, setTodayPullRefreshSeq] = useState(0)
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false)
+  const isWide = useIsWide()
+  /** 侧边栏模式 chrome：设备设置且移动端布局；桌面保留常驻侧栏。 */
+  const sidebarChrome = Boolean(prefs.sidebarMode) && !isWide
+  useEffect(() => {
+    if (!sidebarChrome || activeSiteId) setNavDrawerOpen(false)
+  }, [sidebarChrome, activeSiteId])
   const [categoryId, setCategoryId] = useState<CategoryId>(
     () => defaultFeedCategoryId(visibleCategories(prefs)),
   )
@@ -2008,6 +2018,7 @@ export default function App() {
           onBack={closeSourceFeed}
           resolvedTheme={resolvedTheme}
           catalogSource={focusSource.kind === 'web-catalog' ? focusSource : undefined}
+          sidebarMode={sidebarChrome}
         />
       )
     }
@@ -2155,6 +2166,8 @@ export default function App() {
         onOpenLocalSearch={() => setSettingsRoute({ name: 'local-search' })}
         pullRefreshSeq={todayPullRefreshSeq}
         catalogSource={activeFilterSource?.kind === 'web-catalog' ? activeFilterSource : undefined}
+        sidebarMode={sidebarChrome}
+        onOpenNavDrawer={() => setNavDrawerOpen(true)}
       />
     )
   }
@@ -2168,45 +2181,48 @@ export default function App() {
       ? 'toolbar'
       : 'page'
 
+  // 桌面侧栏与移动端 NavDrawer 共用同一套导航模型与回调。
+  const navProps = {
+    categories,
+    activeCategoryId: categoryId,
+    onCategoryChange: (newId: CategoryId) => {
+      setCategoryId(newId)
+      setCategoryFilterSourceId(null)
+      setTab('today')
+      setSettingsRoute(null)
+      setFocusSourceId(null)
+    },
+    activeTab: tab,
+    settingsRouteName: settingsRoute ? settingsRoute.name : null,
+    laterCount: later.length,
+    historyCount: readingHistory.length,
+    theme: prefs.theme,
+    resolvedTheme,
+    hasUpdate: appUpdate.hasUpdate,
+    onToggleTheme: () => {
+      update((prev) => setThemeMode(prev, resolvedTheme === 'dark' ? 'light' : 'dark'))
+    },
+    presetSwitcher: presetSwitcherConfig,
+    onNavigateHome: () => {
+      setTab('today')
+      setSettingsRoute(null)
+      setFocusSourceId(null)
+    },
+    onNavigateLater: () => setSettingsRoute({ name: 'later' }),
+    onNavigateHistory: () => setSettingsRoute({ name: 'history' }),
+    onNavigateSettings: () => {
+      setTab('me')
+      setSettingsRoute(null)
+    },
+    onNavigateAbout: () => setSettingsRoute({ name: 'about' }),
+    onBrandTap,
+  }
+
   return (
     <AppShell statusBarSurface={statusBarSurface}>
       <BrowserLauncher onVisibilityChange={setBrowserOpen} />
       <div className="flex h-full w-full flex-row overflow-hidden">
-        {!activeSiteId && <DesktopSidebar
-          categories={categories}
-          activeCategoryId={categoryId}
-          onCategoryChange={(newId) => {
-            setCategoryId(newId)
-            setCategoryFilterSourceId(null)
-            setTab('today')
-            setSettingsRoute(null)
-            setFocusSourceId(null)
-          }}
-          activeTab={tab}
-          settingsRouteName={settingsRoute ? settingsRoute.name : null}
-          laterCount={later.length}
-          historyCount={readingHistory.length}
-          theme={prefs.theme}
-          resolvedTheme={resolvedTheme}
-          hasUpdate={appUpdate.hasUpdate}
-          onToggleTheme={() => {
-            update((prev) => setThemeMode(prev, resolvedTheme === 'dark' ? 'light' : 'dark'))
-          }}
-          presetSwitcher={presetSwitcherConfig}
-          onNavigateHome={() => {
-            setTab('today')
-            setSettingsRoute(null)
-            setFocusSourceId(null)
-          }}
-          onNavigateLater={() => setSettingsRoute({ name: 'later' })}
-          onNavigateHistory={() => setSettingsRoute({ name: 'history' })}
-          onNavigateSettings={() => {
-            setTab('me')
-            setSettingsRoute(null)
-          }}
-          onNavigateAbout={() => setSettingsRoute({ name: 'about' })}
-          onBrandTap={onBrandTap}
-        />}
+        {!activeSiteId && <DesktopSidebar {...navProps} />}
 
         {/*
           风格引导期间把内容区搁起：Chrome 69–84 用 display:none 兼容回退，Chrome 85+
@@ -2273,7 +2289,7 @@ export default function App() {
                 </Suspense>
               )}
 
-              {!focusSource && tab !== 'sites' && (
+              {!focusSource && tab !== 'sites' && !(sidebarChrome && tab === 'today') && (
                 <TabBar
                   active={tab}
                   laterCount={later.length}
@@ -2304,6 +2320,18 @@ export default function App() {
       </div>
 
       <DlnaCastBanner />
+
+      {sidebarChrome && !activeSiteId && (
+        <NavDrawer
+          open={navDrawerOpen}
+          onClose={() => setNavDrawerOpen(false)}
+          onExitSidebarMode={() => {
+            setNavDrawerOpen(false)
+            update((prev) => setSidebarMode(prev, false))
+          }}
+          {...navProps}
+        />
+      )}
 
       <EasterEggShell open={eggOpen} onClose={() => setEggOpen(false)}>
         <CurrentEasterEgg onClose={() => setEggOpen(false)} />
