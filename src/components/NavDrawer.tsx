@@ -51,6 +51,12 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     return () => clearTimeout(timer)
   }, [open, reduced])
 
+  // open 生效即结束拖拽态：门户层挂载条件是 mounted || dragging，
+  // dragging 残留会让透明全屏容器在关闭后继续吞点击与滚动。
+  useEffect(() => {
+    if (open) setDragging(false)
+  }, [open])
+
   // 手势提交后内联样式要等 visible 生效（class 切到开帧）再清除，
   // 否则中间帧会按关帧 class 跳位；settle 路径由手势 hook 自行清理。
   useEffect(() => {

@@ -179,6 +179,9 @@ export function useEdgeSwipeOpenDrawer({
       animateTo(target, duration, COMMIT_EASING, () => {
         // 内联样式由 NavDrawer 在 open 生效后的 effect 清除，避免中间帧跳回关位。
         onOpenRef.current()
+        // commit 路径也必须结束拖拽态：否则 dragging 停在 true，抽屉关闭后
+        // 门户层（mounted || dragging）常驻，透明全屏容器吞掉全部点击与滚动。
+        onDragChangeRef.current(false)
       })
     }
 
