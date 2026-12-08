@@ -52,3 +52,15 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
 ## 文档
 
 - `docs/user-guide.md` 关于页小节补打赏说明；`AGENTS.md` 入口表增行。
+
+## 增补：直达支付应用（launchUrl）
+
+- `SupportQrChannel` 增加可选 `launchUrl`：码内编码的地址（用任一扫码工具扫一次本码、
+  复制链接即得）。配置后点按码面直达对应支付应用；缺省只支持扫码（占位码期即此态）。
+- 跳转走 `features/support/launch.ts`：Android 用系统浏览器（Custom Tabs，
+  `@capacitor/browser`，与登录同约定）让系统去接码内 App Link——应用内浏览器工作区
+  不解析 App Link；Web 新窗口打开（两家网页版同样给出可扫的码）。
+- 成色差异（平台限制，非实现选择）：支付宝 `qr.alipay.com` 被系统 App Link 直接接住；
+  微信 `qr.weixin.qq.com` 经浏览器中转页，多一次「打开微信」。
+- 提示文案随配置切换（`qrHint` / `qrHintLaunch`）；长按保存扫码始终可用。
+- 待素材：支付宝 / 微信两条 launchUrl，导出真实码后填入 `channels.ts` 即点亮。
