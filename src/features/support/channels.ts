@@ -40,11 +40,12 @@ export const SUPPORT_PAY_QRS: SupportQrChannel[] = [
     launchUrl: 'https://qr.alipay.com/fkx10945m1fwt266xfxns18',
   },
   {
-    // 微信收款码待导出；占位码期间只支持扫码，不配置 launchUrl
     kind: 'qr',
     id: 'wechat',
     label: '微信',
-    qrSrc: '/tip/wechat.svg',
+    qrSrc: '/tip/wxpay.png',
+    // wxp:// 自定义 scheme：仅 Android 交给系统 intent；Web 端无接收者，保持扫码
+    launchUrl: 'wxp://f2f0TdfIGUGTSydDOVvxmfhPEQnRyWPrAzehKrJJwoVz0tKsRwkOh03mu2WPb65bIwHi',
   },
 ]
 
@@ -55,9 +56,9 @@ export const SUPPORT_MORE: SupportChannel[] = [
     id: 'official',
     label: '微信公众号',
     caption: '扫码关注，接收更新与开发杂谈',
-    qrSrc: '/tip/wxpay.png',
-    // wxp:// 自定义 scheme：仅 Android 交给系统 intent；Web 端无接收者，保持扫码
-    launchUrl: 'wxp://f2f0TdfIGUGTSydDOVvxmfhPEQnRyWPrAzehKrJJwoVz0tKsRwkOh03mu2WPb65bIwHi',
+    qrSrc: '/tip/gzh.png',
+    // weixin.qq.com/r/ 短链：浏览器中转页再唤起微信到公众号主页
+    launchUrl: 'http://weixin.qq.com/r/mp/8zqdhVnEcAQPrR3m92-h',
   },
   {
     kind: 'link',

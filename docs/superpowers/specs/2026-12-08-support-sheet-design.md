@@ -94,4 +94,13 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
   支付宝 `https://qr.alipay.com/fkx…` 与微信 `wxp://f2f0…`，填入 `channels.ts`。
 - **微信码编码为 `wxp://` 自定义 scheme**（非 http）：`canOpenLaunchUrl` 按平台判别——
   Android 一切 scheme 交系统 intent；Web 无接收者，微信码保持扫码态（避免点了无反应）。
+
+### 再更正（2026-12-08，解码裁决）
+
+上一节「wxpay.png 实为公众号码」系文件名误记。`scripts/decode-tip-qrs.mjs` 解码裁决：
+`wxpay.png` → `wxp://f2f0…`（微信支付）、`gzh.png` → `http://weixin.qq.com/r/mp/…`（公众号主页短链）。
+最终映射：支付宝 → `alipay.jpg`；**微信付款 → `wxpay.png`**（launchUrl = `wxp://`）；
+**公众号 → `gzh.png`**（launchUrl = weixin 短链，经浏览器中转唤起微信）；
+占位码 `wechat.svg` 退役删除。「待真机验证」一句随之修正：`wxp://` intent 应落微信付款页，
+公众号直达走 weixin 短链中转。
   微信 Android 直达经 Custom Tabs 接住 wxp:// 的成色待真机验证；扫码兜底始终在。

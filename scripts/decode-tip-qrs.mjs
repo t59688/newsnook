@@ -29,7 +29,7 @@ function rgbaFrom(file) {
   throw new Error(`unsupported image: ${file}`)
 }
 
-for (const name of ['alipay.jpg', 'wxpay.png']) {
+for (const name of ['alipay.jpg', 'wxpay.png', 'gzh.png']) {
   const file = join(tipDir, name)
   let result = null
   try {
