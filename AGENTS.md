@@ -95,6 +95,7 @@ newsnook/
 | 主题 / 排版 | `lib/theme.ts`（明暗 + 风格方案注册表） · `lib/customScheme.ts`（自定义配色推导） · `sources/preferences.ts` · `styles/theme.css`（`data-scheme` 方案块） · `styles/reader/`（阅读排版）；`index.css` 仅维护导入顺序 |
 | 侧边栏模式（移动导航抽屉） | `screens/settings/AppearanceScreen.tsx`（开关） · `components/NavDrawer.tsx`（抽屉壳） · `components/DesktopSidebar.tsx`（`variant="drawer"` 复用导航模型 + `sourceFilter` 信源筛选区） · `hooks/useMediaQuery.ts`（`useIsWide`，1024px chrome 断点）；设备本地偏好 `sidebarMode`，不进云同步 |
 | 应用更新 | `features/appUpdate/` |
+| 打赏 / 支持渠道 | `features/support/channels.ts`（渠道与文案配置，换码只改这里或 `public/tip/`） · `features/support/SupportSheet.tsx`（底部卡片） · `scripts/tip-placeholder-qr.mjs`（占位码生成）；入口在关于页「支持」 |
 | 日志 / 调试输出 | `lib/logger.ts`（`log.*` 命名空间；禁止 `src/` 直接 `console.*`） |
 | Android 构建 / 签名 | `docs/android-build.md` · `scripts/android-*.mjs` |
 | 产品设计背景 | `docs/superpowers/specs/` |

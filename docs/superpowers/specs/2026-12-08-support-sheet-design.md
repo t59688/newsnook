@@ -1,0 +1,54 @@
+# 打赏卡片（SupportSheet）设计
+
+日期：2026-12-08 · 状态：已确认（hylf）· 分支：beta
+
+## 背景与动机
+
+Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何打赏通道）。hylf 确认渠道为：支付宝、微信、公众号关注、GitHub；且**表面零实名**——应用内所有文案与标签只出现品牌名 / 账号名。
+
+## 目标
+
+- 关于页新增「支持 → 打赏」入口，打开底部打赏卡片。
+- 付款码（支付宝 / 微信）并排展示；公众号与 GitHub 归入「更多支持」。
+- 零云依赖：码图为包内静态资源，离线可用；GitHub 链接经 `openContentLink` 打开。
+- 换码零成本：渠道细节全部在 `src/features/support/channels.ts`；占位码由
+  `scripts/tip-placeholder-qr.mjs` 生成（结构仿 QR、不可扫），替换 `public/tip/` 同名文件即完成真码上线。
+
+## 非目标 / 反目标
+
+- 不做应用内记账 / 到账通知 / 会员体系；打赏发生在应用外。
+- 不做 Play Billing（付费买断属未来议题）。
+- 抽屉（侧边栏模式）不加打赏入口——打赏是低频支持动作，关于页是其语义位。
+- 表面不出现个人实名；微信 / 支付宝码图自带的平台打码名属二维码固有属性，接受。
+
+## 交互设计
+
+- 入口：关于 → 支持 → 打赏（行样式与既有设置行同构：图标盒 + 标题 + 等宽副标题）。
+- 卡片为底部 sheet（复用 ShareArticleSheet 的视觉语言：border-t 面板、`--sab` 安全区、
+  页眉等宽 eyebrow + 关闭按钮），滑入 / 淡入 220ms，`useReducedMotion` 时直接显隐。
+- 付款码置于白色圆角盒内（同时提供二维码静区）；「长按保存 → 相册扫码」一行说明
+  解决手机对手机扫码问题。
+- 关闭路径：关闭按钮、点背景、Esc、Android 返回键（`useHardwareBackLayer` LIFO）。
+- 打开期间 `lockBodyScroll`；焦点进入面板、关闭还原。
+- 文案（应用语气，零营销腔）：
+  - 眉题「打赏」；主句「若这款工具帮到你，请我喝杯茶。」
+  - 更多支持段眉题「更多支持」；公众号 caption「扫码关注，接收更新与开发杂谈」。
+  - 页脚「打赏自愿；工具照旧——无广告、无会员。」（重申产品定位）。
+
+## 实现要点
+
+- `src/features/support/channels.ts`：`SUPPORT_PAY_QRS` / `SUPPORT_MORE` / `SUPPORT_COPY`。
+- `src/features/support/SupportSheet.tsx`：挂载 / 退场状态机、返回键层、滚动锁、焦点管理；
+  portal 至 body，`z-[70]`，`data-no-page-tap`。
+- `src/components/GithubMark.tsx`：lucide 当前版本不导出 GitHub 图标，自 AboutScreen
+  提取为共享线性图标组件（stroke 1.75 / currentColor）。
+- App 持有 `supportOpen` 状态并渲染 sheet；AboutScreen 经 `onOpenSupport` 触发。
+
+## 测试
+
+- `scripts/support-sheet.test.tsx`（`npm run test:support-sheet`）：渠道与文案渲染、
+  三枚码入包且被引用（`public/tip/*.svg` 存在性经 readFileSync 钉住）、关闭按钮、返回键层消费。
+
+## 文档
+
+- `docs/user-guide.md` 关于页小节补打赏说明；`AGENTS.md` 入口表增行。
