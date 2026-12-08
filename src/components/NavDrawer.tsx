@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 
-import { useEdgeSwipeOpenDrawer } from '../hooks/useEdgeSwipeOpenDrawer'
+import { useDrawerSwipe } from '../hooks/useDrawerSwipe'
 import { useHardwareBackLayer } from '../hooks/useHardwareBackLayer'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { lockBodyScroll } from '../lib/bodyScrollLock'
@@ -22,9 +22,9 @@ export type NavDrawerProps = {
 /**
  * 移动端导航抽屉：把桌面侧栏的导航模型承载到小屏布局。
  * 面板背景边到边延伸到状态栏之后（与原生 drawer 同构），内容按安全区内缩；
- * 上半左缘右滑可跟手拉开。挂载/卸载与进出场动画在此管理；导航、分类与退出
- * 回调统一「先关抽屉、再执行原动作」。返回键经 hardwareBackStack LIFO 层
- * 优先消费，打开期间锁定背景滚动。
+ * 上半左缘右滑跟手拉开、面板内左滑跟手收回。挂载/卸载与进出场动画在此管理；
+ * 导航、分类与退出回调统一「先关抽屉、再执行原动作」。返回键经
+ * hardwareBackStack LIFO 层优先消费，打开期间锁定背景滚动。
  */
 export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar }: NavDrawerProps) {
   const [mounted, setMounted] = useState(false)
@@ -74,11 +74,12 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     }
   }, [open, visible])
 
-  useEdgeSwipeOpenDrawer({
-    enabled: !open,
+  useDrawerSwipe({
+    open,
     panelRef,
     backdropRef,
     onOpen,
+    onClose,
     onDragChange: setDragging,
     reduced,
   })
