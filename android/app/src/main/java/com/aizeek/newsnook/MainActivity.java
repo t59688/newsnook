@@ -1,6 +1,8 @@
 package com.aizeek.newsnook;
 
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -290,6 +292,28 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         @JavascriptInterface
         public void setKeepScreenOn(boolean keepScreenOn) {
             runOnUiThread(() -> applyKeepScreenOn(keepScreenOn));
+        }
+
+        /**
+         * 直达非 http scheme（如微信 wxp://）：Custom Tabs 只收 http(s)，
+         * 这里发 ACTION_VIEW 交系统解析接收者（微信等）；解析不到就留在原地，
+         * 卡片里的二维码兜底始终在。
+         */
+        @androidx.annotation.Keep
+        @JavascriptInterface
+        public void openUri(String uri) {
+            if (uri == null || uri.isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (intent.resolveActivity(getPackageManager()) != null) {
+                        startActivity(intent);
+                    }
+                } catch (Exception ignored) {
+                    // 解析失败保持原地；扫码兜底在卡片里。
+                }
+            });
         }
     }
 

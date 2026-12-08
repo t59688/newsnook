@@ -66,7 +66,26 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
 - **快捷入口**：抽屉与桌面侧栏底部工具条插入朱砂「打赏」chip（`onOpenSupport`，未传不渲染）。
   点按语义与抽屉其他动作一致：先关抽屉再开卡片；卡片 z-[80] 高于抽屉 z-[70]，
   避免与抽屉退场动画叠闪。
-- 素材映射更正（2026-12-08，hylf）：`wxpay.png` 实为**公众号码**（非微信收款码）。
+## 增补：公众号直达的最佳实践（2026-12-08）
+
+结论（基于既有领域知识；本环境 WebSearch / DDG / Bing 均不可用，如实标注）：
+
+- 微信**没有**一等公民的公开深链能从外部 App 直达任意公众号主页；社区共识是三层：
+  1. **扫码**（唯一保证路径，所有应用的标准做法）；
+  2. **scheme / intent 交手**（最佳努力，取决于接收应用是否注册该 scheme）；
+  3. **复制名称到微信内搜索**（兜底，暂未做）。
+- Android 上自定义 scheme（`wxp://`）的正确机制是 `ACTION_VIEW` intent——Custom Tabs
+  只收 http(s)。故 `MainActivity.NativeThemeBridge` 新增 `openUri`
+  （resolveActivity + NEW_TASK，解析不到静默 no-op），`launch.ts` 按 scheme 分流：
+  http(s) → Custom Tabs（支付宝 App Link）；自定义 scheme → 原生 intent。
+- Web 端无 `wxp://` 接收者 → 公众号行保持扫码态（`canOpenLaunchUrl`）。
+- 二维码 + 长按保存是全平台保证兜底；直达只是加速器。
+- 待真机验证：微信接外部 `wxp://` intent 是否落公众号首页；若不落，次选改走公众号
+  `mp.weixin.qq.com` 主页链接（含 `__biz`，公众号后台或文章分享可取）经 Custom Tabs 交手。
+
+## 素材映射更正（2026-12-08，hylf）
+
+`wxpay.png` 实为**公众号码**（非微信收款码）。
   最终映射：支付宝 → `alipay.jpg`；公众号 → `wxpay.png`（`launchUrl` = 其解码 `wxp://`，
   「更多支持」行配 launchUrl 后整行可点按直达）；微信收款码待导出，暂以占位码
   `wechat.svg` 顶替且只支持扫码。
