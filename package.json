@@ -124,6 +124,7 @@
     "test:eink": "npx tsx scripts/eink-mode.test.ts",
     "test:sidebar-mode": "npx tsx scripts/sidebar-mode.test.ts && node --import tsx scripts/sidebar-mode-drawer.test.tsx",
     "test:feed-scroll-top": "node --import tsx scripts/feed-scroll-to-top.test.tsx",
+    "test:support-sheet": "node --import tsx scripts/support-sheet.test.tsx",
     "test:native-fullscreen": "npx tsx scripts/native-fullscreen.test.ts",
     "test:battery-status": "npx tsx scripts/battery-status.test.ts",
     "test:theme": "npx tsx scripts/theme-schemes.test.ts && npx tsx scripts/status-bar-surface.test.tsx",

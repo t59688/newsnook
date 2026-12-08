@@ -12,6 +12,7 @@ import { DlnaCastBanner } from './components/DlnaCastBanner'
 import { OpenInAppBanner } from './components/OpenInAppBanner'
 import { DesktopSidebar } from './components/DesktopSidebar'
 import { NavDrawer } from './components/NavDrawer'
+import { SupportSheet } from './features/support/SupportSheet'
 import { TabBar, type TabKey } from './components/TabBar'
 import { SchemeOnboardingPrompt } from './components/SchemeOnboardingPrompt'
 import { SyncOnboardingPrompt } from './features/account/SyncOnboardingPrompt'
@@ -399,6 +400,7 @@ export default function App() {
   }, [])
   const [todayPullRefreshSeq, setTodayPullRefreshSeq] = useState(0)
   const [navDrawerOpen, setNavDrawerOpen] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
   const isWide = useIsWide()
   /** 侧边栏模式 chrome：设备设置且移动端布局；桌面保留常驻侧栏。 */
   const sidebarChrome = Boolean(prefs.sidebarMode) && !isWide
@@ -1940,6 +1942,7 @@ export default function App() {
           onOpenUpdateTrack={appUpdate.onOpenTrackPicker}
           onOpenChangelog={() => setSettingsRoute({ name: 'changelog' })}
           onOpenLicenses={() => setSettingsRoute({ name: 'licenses' })}
+          onOpenSupport={() => setSupportOpen(true)}
           onReplayTour={replayProductTour}
           flavorSwitchSupported={appUpdate.supported}
           currentFlavorLabel={appUpdate.currentFlavor === 'local' ? '离线翻译版' : '云端版'}
@@ -2332,6 +2335,8 @@ export default function App() {
       </div>
 
       <DlnaCastBanner />
+
+      <SupportSheet open={supportOpen} onClose={() => setSupportOpen(false)} />
 
       {sidebarChrome && !activeSiteId && (
         <NavDrawer
