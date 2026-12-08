@@ -3,6 +3,8 @@ import { BookmarkCheck, Cloud } from 'lucide-react'
 
 import { InkImage } from './InkImage'
 import { useArticleCover } from '../hooks/useArticleCover'
+import { useLongPressAction } from '../hooks/useLongPressAction'
+import type { Point } from '../lib/contextActions'
 import { EditorialCoverPlaceholder } from './EditorialCoverPlaceholder'
 import { feedDisplayTitle } from '../lib/articleTitle'
 import { cleanSummaryText } from '../lib/cleanSummary'
@@ -21,6 +23,8 @@ interface RowProps {
   displayMode?: 'replace' | 'compare'
   onOpen: (article: Article) => void
   onSourceClick?: (sourceId: string) => void
+  /** 长按（500ms）回调：信息流级上下文菜单（如隐藏所在信源） */
+  onLongPress?: (article: Article, point: Point) => void
   /** 邻页预览等场景跳过入场透明，避免横滑露白 */
   revealed?: boolean
   /** 无缩略图或缩略图失败时，仍保留 4:3 编辑封面占位槽（如关注收件箱） */
@@ -43,6 +47,7 @@ export const ArticleRow = memo(function ArticleRow({
   displayMode = 'replace',
   onOpen,
   onSourceClick,
+  onLongPress,
   revealed = false,
   fallbackCover = false,
   recoverMissingCover = false,
@@ -50,6 +55,9 @@ export const ArticleRow = memo(function ArticleRow({
   variant = 'auto',
 }: RowProps) {
   const [showOriginal, setShowOriginal] = useState(false)
+  const longPress = useLongPressAction((target, point) => {
+    if (target === article.id) onLongPress?.(article, point)
+  })
   const showRow = variant === 'row' || variant === 'auto'
   const showCompactCard = variant === 'compact-card'
   const showCard = variant === 'card' || variant === 'auto'
@@ -96,6 +104,13 @@ export const ArticleRow = memo(function ArticleRow({
       data-reveal={revealed ? undefined : true}
       data-read={read ? 'true' : 'false'}
       data-variant={variant}
+      onPointerDown={(event) => longPress.start(article.id, event)}
+      onPointerMove={longPress.move}
+      onPointerUp={longPress.cancel}
+      onPointerCancel={longPress.cancel}
+      onClickCapture={(event) => {
+        if (longPress.consumeClick(article.id)) event.stopPropagation()
+      }}
       className={`editorial-article-item article-row-item relative transition-colors duration-300 ${
         variant === 'card'
           ? 'h-full bg-transparent'
@@ -462,6 +477,8 @@ interface LeadProps {
   displayMode?: 'replace' | 'compare'
   onOpen: (article: Article) => void
   onSourceClick?: (sourceId: string) => void
+  /** 长按（500ms）回调：信息流级上下文菜单（如隐藏所在信源） */
+  onLongPress?: (article: Article, point: Point) => void
   revealed?: boolean
   /** 新版双栏首页使用带边距/圆角的头条卡；经典布局保持原来的全宽头条。 */
   framed?: boolean
@@ -481,11 +498,15 @@ export const LeadStory = memo(function LeadStory({
   displayMode = 'replace',
   onOpen,
   onSourceClick,
+  onLongPress,
   revealed = false,
   framed = false,
   variant = 'auto',
 }: LeadProps) {
   const [showOriginal, setShowOriginal] = useState(false)
+  const longPress = useLongPressAction((target, point) => {
+    if (target === article.id) onLongPress?.(article, point)
+  })
   const showLead = variant === 'lead' || variant === 'auto'
   const showBanner = variant === 'banner' || variant === 'auto'
   const hasTranslation = Boolean(translated?.title)
@@ -529,6 +550,13 @@ export const LeadStory = memo(function LeadStory({
           data-reveal={revealed ? undefined : true}
           type="button"
           onClick={() => onOpen(article)}
+          onPointerDown={(event) => longPress.start(article.id, event)}
+          onPointerMove={longPress.move}
+          onPointerUp={longPress.cancel}
+          onPointerCancel={longPress.cancel}
+          onClickCapture={(event) => {
+            if (longPress.consumeClick(article.id)) event.stopPropagation()
+          }}
           className={`editorial-lead-mobile lead-hero h-[14.5rem] sm:h-[16rem] group text-left ${framed ? 'is-framed' : ''} ${variant === 'auto' ? 'lg:hidden' : ''}`}
         >
           {/* 外层固定高度：封面补救失败后 InkImage 可能卸载，头条框仍须占位 */}
@@ -616,6 +644,13 @@ export const LeadStory = memo(function LeadStory({
           <button
             type="button"
             onClick={() => onOpen(article)}
+            onPointerDown={(event) => longPress.start(article.id, event)}
+            onPointerMove={longPress.move}
+            onPointerUp={longPress.cancel}
+            onPointerCancel={longPress.cancel}
+            onClickCapture={(event) => {
+              if (longPress.consumeClick(article.id)) event.stopPropagation()
+            }}
             className={`editorial-lead-spread group relative grid w-full grid-cols-12 gap-8 items-center rounded-2xl border p-6 xl:p-8 2xl:p-10 text-left transition-all duration-300 ${
               read
                 ? 'border-haze bg-ink/50 hover:bg-ink-raised/50 opacity-90'

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, Loader2, Menu, RotateCw, Search, X } from 'lucide-react'
+import { ChevronLeft, EyeOff, Loader2, Menu, RotateCw, Search, X } from 'lucide-react'
 import { WatchInboxButton } from '../features/sourceWatch/WatchInboxButton'
 
 import { ArticleRow, LeadStory } from '../components/ArticleItem'
@@ -10,6 +10,8 @@ import { FeedLayoutSwitcher } from '../components/FeedLayoutSwitcher'
 import { FeedSkeleton } from '../components/FeedSkeleton'
 import { PullIndicator } from '../components/PullIndicator'
 import { SourceFilterChips } from '../components/SourceFilterChips'
+import { ContextActionMenu } from '../components/ContextActionMenu'
+import type { Point } from '../lib/contextActions'
 import { useIsDesktop } from '../hooks/useMediaQuery'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import { useReducedMotion } from '../hooks/useReducedMotion'
@@ -287,6 +289,11 @@ export const FeedScreen = memo(function FeedScreen({
   const [searchQuery, setSearchQuery] = useState('')
   const [catalogMode, setCatalogMode] = useState<'search' | 'category' | null>(null)
   const [activeFwCat, setActiveFwCat] = useState<number | null>(null)
+  /** 条目长按上下文菜单（触点锚定；首个动作：隐藏所在信源） */
+  const [articleMenu, setArticleMenu] = useState<{ article: Article; anchor: Point } | null>(null)
+  const handleArticleLongPress = useCallback((article: Article, anchor: Point) => {
+    setArticleMenu({ article, anchor })
+  }, [])
   const profile = catalogState.page?.profile ?? (catalogSource ? catalogProfileFor(catalogSource) : undefined)
   const searchTemplate = Boolean(profile?.search)
   const frameworkCategories = profile?.categories
@@ -558,6 +565,7 @@ export const FeedScreen = memo(function FeedScreen({
       {lead && (
         <LeadStory
           key={lead.id}
+          onLongPress={handleArticleLongPress}
           article={lead}
           read={readIds.has(lead.id)}
           saved={laterIds.has(lead.id)}
@@ -656,6 +664,7 @@ export const FeedScreen = memo(function FeedScreen({
             {searchResults.map((article) => (
               <ArticleRow
                 key={article.id}
+                onLongPress={handleArticleLongPress}
                 article={article}
                 read={readIds.has(article.id)}
                 saved={laterIds.has(article.id)}
@@ -675,6 +684,7 @@ export const FeedScreen = memo(function FeedScreen({
             {fwCatArticles.map((article) => (
               <ArticleRow
                 key={article.id}
+                onLongPress={handleArticleLongPress}
                 article={article}
                 read={readIds.has(article.id)}
                 saved={laterIds.has(article.id)}
@@ -741,6 +751,7 @@ export const FeedScreen = memo(function FeedScreen({
               {rest.map((article) => (
                 <ViewportArticleRow
                   key={article.id}
+                  onLongPress={handleArticleLongPress}
                   article={article}
                   read={readIds.has(article.id)}
                   saved={laterIds.has(article.id)}
@@ -765,6 +776,7 @@ export const FeedScreen = memo(function FeedScreen({
                   {items.map((article) => (
                     <ViewportArticleRow
                       key={article.id}
+                      onLongPress={handleArticleLongPress}
                       article={article}
                       read={readIds.has(article.id)}
                       saved={laterIds.has(article.id)}
@@ -1201,6 +1213,27 @@ export const FeedScreen = memo(function FeedScreen({
           )}
         </div>
       </div>
+
+      {articleMenu && (
+        <ContextActionMenu
+          open
+          anchor={articleMenu.anchor}
+          title={articleMenu.article.sourceName || articleMenu.article.sourceId}
+          caption={`隐藏后，「${activeCategory?.label ?? '当前分类'}」将不再拉取该信源的文章`}
+          actions={[
+            {
+              id: 'hide-source',
+              label: `隐藏信源「${articleMenu.article.sourceName || '该信源'}」`,
+              icon: EyeOff,
+              onSelect: () => {
+                onRemoveSource?.(articleMenu.article.sourceId)
+                setArticleMenu(null)
+              },
+            },
+          ]}
+          onClose={() => setArticleMenu(null)}
+        />
+      )}
     </section>
   )
 })
