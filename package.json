@@ -122,7 +122,7 @@
     "test:ai-firstparty": "npx tsx scripts/ai-firstparty-sources.test.ts",
     "test:community-sources": "npx tsx scripts/community-wechat-sources.test.ts",
     "test:eink": "npx tsx scripts/eink-mode.test.ts",
-    "test:sidebar-mode": "npx tsx scripts/sidebar-mode.test.ts",
+    "test:sidebar-mode": "npx tsx scripts/sidebar-mode.test.ts && node --import tsx scripts/sidebar-mode-drawer.test.tsx",
     "test:native-fullscreen": "npx tsx scripts/native-fullscreen.test.ts",
     "test:battery-status": "npx tsx scripts/battery-status.test.ts",
     "test:theme": "npx tsx scripts/theme-schemes.test.ts && npx tsx scripts/status-bar-surface.test.tsx",

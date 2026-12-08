@@ -5,6 +5,7 @@ import {
   Info,
   Moon,
   Newspaper,
+  PanelLeftClose,
   Settings,
   Sun,
 } from 'lucide-react'
@@ -35,6 +36,10 @@ interface Props {
   onNavigateSettings: () => void
   onNavigateAbout: () => void
   onBrandTap?: () => void
+  /** 桌面侧栏常驻（默认）；drawer 变体由移动端 NavDrawer 承载。 */
+  variant?: 'desktop' | 'drawer'
+  /** 提供时在底部工具栏上方渲染「退出侧边栏模式」入口（仅 drawer 变体使用）。 */
+  onExitSidebarMode?: () => void
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -55,6 +60,8 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onNavigateSettings,
   onNavigateAbout,
   onBrandTap,
+  variant = 'desktop',
+  onExitSidebarMode,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
@@ -71,10 +78,16 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       !isAboutBranch)
   const isAboutActive = isAboutBranch
 
+  const isDrawer = variant === 'drawer'
+
   return (
     <aside
-      aria-label="桌面导航"
-      className="editorial-desktop-sidebar hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden"
+      aria-label={isDrawer ? '导航侧边栏' : '桌面导航'}
+      className={
+        isDrawer
+          ? 'flex w-[84vw] max-w-[320px] shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden'
+          : 'editorial-desktop-sidebar hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden'
+      }
     >
       {/* 顶部品牌与题头 */}
       <div className="p-5 pb-3">
@@ -278,6 +291,19 @@ export const DesktopSidebar = memo(function DesktopSidebar({
           </div>
         </section>
       </div>
+
+      {onExitSidebarMode && (
+        <div className="shrink-0 px-3 pt-3">
+          <button
+            type="button"
+            onClick={onExitSidebarMode}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 px-3 py-2 font-mono text-[11px] tracking-wide text-paper-muted transition-colors hover:border-cinnabar/40 hover:text-paper active:scale-[0.99]"
+          >
+            <PanelLeftClose size={13} strokeWidth={1.7} aria-hidden />
+            退出侧边栏模式
+          </button>
+        </div>
+      )}
 
       {/* 底部实用工具栏 */}
       <div className="shrink-0 border-t border-haze/60 p-3">
