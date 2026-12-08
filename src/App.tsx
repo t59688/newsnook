@@ -1549,6 +1549,8 @@ export default function App() {
           onEditCustomScheme={() => setSettingsRoute({ name: 'custom-scheme' })}
           onHomeFeedLayoutChange={(layout) => update((prev) => setHomeFeedLayout(prev, layout))}
           onEinkModeChange={(enabled) => update((prev) => setEinkMode(prev, enabled))}
+          sidebarMode={Boolean(prefs.sidebarMode)}
+          onSidebarModeChange={(enabled) => update((prev) => setSidebarMode(prev, enabled))}
           onBack={() => setSettingsRoute(null)}
         />
       )
