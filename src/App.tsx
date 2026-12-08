@@ -12,6 +12,7 @@ import { DlnaCastBanner } from './components/DlnaCastBanner'
 import { OpenInAppBanner } from './components/OpenInAppBanner'
 import { DesktopSidebar } from './components/DesktopSidebar'
 import { NavDrawer } from './components/NavDrawer'
+import { NavDrawerOpenContext } from './lib/navDrawerContext'
 import { SupportSheet } from './features/support/SupportSheet'
 import { TabBar, type TabKey } from './components/TabBar'
 import { SchemeOnboardingPrompt } from './components/SchemeOnboardingPrompt'
@@ -400,6 +401,7 @@ export default function App() {
   }, [])
   const [todayPullRefreshSeq, setTodayPullRefreshSeq] = useState(0)
   const [navDrawerOpen, setNavDrawerOpen] = useState(false)
+  const openNavDrawerFromChrome = useCallback(() => setNavDrawerOpen(true), [])
   const [supportOpen, setSupportOpen] = useState(false)
   const isWide = useIsWide()
   /** 侧边栏模式 chrome：设备设置且移动端布局；桌面保留常驻侧栏。 */
@@ -2235,6 +2237,9 @@ export default function App() {
   }
 
   return (
+    <NavDrawerOpenContext.Provider
+      value={sidebarChrome && !activeSiteId ? openNavDrawerFromChrome : null}
+    >
     <AppShell statusBarSurface={statusBarSurface}>
       <BrowserLauncher onVisibilityChange={setBrowserOpen} />
       <div className="flex h-full w-full flex-row overflow-hidden">
@@ -2305,7 +2310,7 @@ export default function App() {
                 </Suspense>
               )}
 
-              {!focusSource && tab !== 'sites' && !(sidebarChrome && tab === 'today') && (
+              {!focusSource && tab !== 'sites' && !sidebarChrome && (
                 <TabBar
                   active={tab}
                   laterCount={later.length}
@@ -2512,5 +2517,6 @@ export default function App() {
         onCancel={appUpdate.onDismissFlavorError}
       />
     </AppShell>
+    </NavDrawerOpenContext.Provider>
   )
 }

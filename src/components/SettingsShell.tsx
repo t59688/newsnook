@@ -1,9 +1,10 @@
 import { useCallback, useRef, type ReactNode } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Menu } from 'lucide-react'
 
 import { useEdgeSwipeBack } from '../hooks/useEdgeSwipeBack'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { haptics } from '../lib/haptics'
+import { useOpenNavDrawer } from '../lib/navDrawerContext'
 
 interface Props {
   title: ReactNode
@@ -19,6 +20,7 @@ interface Props {
 /** 设置页始终保留不透明背景；返回直接交给路由，内容层负责轻量入场与右滑。 */
 export function SettingsShell({ title, caption, toolbar, className, action, footer, onBack, children }: Props) {
   const reduced = useReducedMotion()
+  const openNavDrawer = useOpenNavDrawer()
   const containerRef = useRef<HTMLDivElement | null>(null)
   const onBackRef = useRef(onBack)
   onBackRef.current = onBack
@@ -53,6 +55,16 @@ export function SettingsShell({ title, caption, toolbar, className, action, foot
         <header className="paper-settings-shell-header shrink-0 bg-ink/90 backdrop-blur-md">
           <div className="paper-settings-shell-header-inner page-x lg:px-8 max-w-4xl mx-auto w-full">
             <div className="flex items-start gap-2">
+              {openNavDrawer ? (
+                <button
+                  type="button"
+                  onClick={openNavDrawer}
+                  aria-label="打开导航侧边栏"
+                  className="-ml-1.5 shrink-0 p-1.5 transition-transform duration-100 active:scale-[0.88] hover:text-paper"
+                >
+                  <Menu size={19} strokeWidth={1.6} className="text-paper" />
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={handleBack}
