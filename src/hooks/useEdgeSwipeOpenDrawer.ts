@@ -68,7 +68,12 @@ export function useEdgeSwipeOpenDrawer({
       const panel = panelRef.current
       const backdrop = backdropRef.current
       const w = width()
-      if (panel) panel.style.transform = `translate3d(${value}px, 0, 0)`
+      // Tailwind v4 的 -translate-x-full 落在独立 translate 属性上，会与内联
+      // transform 叠加；跟手期间必须同时把 translate 归零，否则双重位移。
+      if (panel) {
+        panel.style.transform = `translate3d(${value}px, 0, 0)`
+        panel.style.translate = '0'
+      }
       if (backdrop) backdrop.style.opacity = String(Math.max(0, Math.min(1, (value + w) / w)))
     }
 
@@ -78,6 +83,7 @@ export function useEdgeSwipeOpenDrawer({
       if (panel) {
         panel.style.transition = ''
         panel.style.transform = ''
+        panel.style.translate = ''
       }
       if (backdrop) {
         backdrop.style.transition = ''

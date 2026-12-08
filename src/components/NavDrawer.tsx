@@ -60,6 +60,7 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     if (panel) {
       panel.style.transition = ''
       panel.style.transform = ''
+      panel.style.translate = ''
     }
     if (backdrop) {
       backdrop.style.transition = ''
