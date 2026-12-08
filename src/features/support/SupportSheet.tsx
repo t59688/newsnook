@@ -88,13 +88,12 @@ export function SupportSheet({ open, onClose }: Props) {
     : 'transition-transform duration-[220ms] ease-[var(--ease-ink,cubic-bezier(0.22,1,0.36,1))]'
   const backdropTransition = reduced ? '' : 'transition-opacity duration-[220ms]'
 
+  // 「更多支持」用发丝线列表而非边框卡：编辑性语言里盒子越少越安静，
+  // 整张卡片只留「纸票」一种物件语言。
   const renderMore = (channel: SupportChannel) => {
     if (channel.kind === 'qr') {
       return (
-        <div
-          key={channel.id}
-          className="flex items-center gap-3.5 rounded-2xl border border-haze bg-ink-raised p-3"
-        >
+        <div key={channel.id} className="flex items-center gap-3.5 py-3">
           <span className="shrink-0 rounded-lg bg-white p-1">
             <img
               src={channel.qrSrc}
@@ -121,9 +120,9 @@ export function SupportSheet({ open, onClose }: Props) {
         key={channel.id}
         type="button"
         onClick={() => openContentLink(channel.href)}
-        className="flex w-full items-center gap-3 rounded-2xl border border-haze bg-ink-raised px-3.5 py-3 text-left transition-colors hover:border-cinnabar/40 active:scale-[0.99]"
+        className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-ink-raised/30 active:bg-ink-raised/50"
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink/60 text-paper">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
           <GithubMark size={17} />
         </span>
         <span className="min-w-0 flex-1 text-[13.5px] text-paper">{channel.label}</span>
@@ -152,7 +151,7 @@ export function SupportSheet({ open, onClose }: Props) {
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`shrink-0 border-t border-haze bg-ink focus:outline-none ${panelTransition} ${
+        className={`ink-grain relative shrink-0 border-t border-haze bg-ink focus:outline-none ${panelTransition} ${
           visible ? 'translate-y-0' : 'translate-y-full'
         }`}
       >
@@ -181,23 +180,32 @@ export function SupportSheet({ open, onClose }: Props) {
               </button>
             </div>
 
+            {/* 付款码做「纸票」物件：白底票面 + 朱砂套准角标 + 发丝线分隔署名，
+                让码面有印刷品的仪式感，而不是灰卡里贴一块白贴纸 */}
             <div className="mt-5 grid grid-cols-2 gap-3">
               {SUPPORT_PAY_QRS.map((channel) => (
                 <div
                   key={channel.id}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-haze bg-ink-raised p-3"
+                  className="relative rounded-xl bg-white p-3.5 pb-3 shadow-[var(--shadow-lift)]"
                 >
-                  <span className="rounded-lg bg-white p-1.5">
-                    <img
-                      src={channel.qrSrc}
-                      alt={`${channel.label}收款码`}
-                      width={104}
-                      height={104}
-                      className="h-[104px] w-[104px]"
-                      draggable={false}
-                    />
+                  <span aria-hidden className="pointer-events-none absolute inset-0">
+                    <span className="absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l border-t border-cinnabar/70" />
+                    <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r border-t border-cinnabar/70" />
+                    <span className="absolute bottom-1.5 left-1.5 h-2.5 w-2.5 border-b border-l border-cinnabar/70" />
+                    <span className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 border-b border-r border-cinnabar/70" />
                   </span>
-                  <span className="text-[12.5px] text-paper">{channel.label}</span>
+                  <img
+                    src={channel.qrSrc}
+                    alt={`${channel.label}收款码`}
+                    width={128}
+                    height={128}
+                    className="mx-auto h-32 w-32"
+                    draggable={false}
+                  />
+                  <span className="mt-3 block h-px bg-black/10" aria-hidden />
+                  <span className="mt-2 block text-center text-[12.5px] font-medium text-black/85">
+                    {channel.label}
+                  </span>
                 </div>
               ))}
             </div>
@@ -209,7 +217,9 @@ export function SupportSheet({ open, onClose }: Props) {
               <span className="h-px w-4 bg-haze" aria-hidden />
               {SUPPORT_COPY.moreHeading}
             </p>
-            <div className="mt-2.5 space-y-2.5">{SUPPORT_MORE.map(renderMore)}</div>
+            <div className="mt-2.5 divide-y divide-haze border-y border-haze">
+              {SUPPORT_MORE.map(renderMore)}
+            </div>
 
             <p className="mt-5 pb-1 text-center font-mono text-[10px] text-paper-faint">
               {SUPPORT_COPY.footer}
