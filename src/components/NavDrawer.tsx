@@ -138,7 +138,9 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`absolute bottom-0 left-0 top-0 focus:outline-none ${panelTransition} ${
+        // 面板本体带背景：边到边覆盖状态栏 / 导航栏之后的区域（原生 drawer 同构），
+        // 内容靠内层 wrapper 的安全区 padding 内缩，顶栏 strip 不再露出遮罩。
+        className={`bg-ink absolute bottom-0 left-0 top-0 focus:outline-none ${panelTransition} ${
           visible ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
