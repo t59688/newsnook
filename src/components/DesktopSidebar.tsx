@@ -338,33 +338,36 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   {sourceFilter.sources.length}
                 </span>
               </button>
-              {sourceFilter.sources.map((source) => {
-                const isSourceActive = sourceFilter.selectedSourceId === source.id
-                return (
-                  <button
-                    key={source.id}
-                    type="button"
-                    onClick={() => sourceFilter.onSelect(source.id)}
-                    className={`group relative flex w-full items-center rounded-xl border-transparent py-1.5 pl-5 pr-3 text-left transition-all duration-200 ${
-                      isSourceActive
-                        ? 'border-haze/90 bg-ink-raised text-paper font-medium shadow-xs'
-                        : 'text-paper-muted/70 hover:bg-ink-raised/40 hover:text-paper'
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`h-1 w-1 shrink-0 rounded-full transition-colors duration-200 ${
-                          isSourceActive
-                            ? 'bg-cinnabar'
-                            : 'bg-transparent group-hover:bg-paper-faint/40'
-                        }`}
-                        aria-hidden
-                      />
-                      <span className="truncate text-[12.5px] tracking-wide">{source.name}</span>
-                    </span>
-                  </button>
-                )
-              })}
+              {/* 信源多时有界内滚：「全部」与区头留在窗外恒达，overscroll-contain 不抢外层手势 */}
+              <div className="max-h-[40vh] space-y-0.5 overflow-y-auto overscroll-contain scroll-hidden">
+                {sourceFilter.sources.map((source) => {
+                  const isSourceActive = sourceFilter.selectedSourceId === source.id
+                  return (
+                    <button
+                      key={source.id}
+                      type="button"
+                      onClick={() => sourceFilter.onSelect(source.id)}
+                      className={`group relative flex w-full items-center rounded-xl border-transparent py-1.5 pl-5 pr-3 text-left transition-all duration-200 ${
+                        isSourceActive
+                          ? 'border-haze/90 bg-ink-raised text-paper font-medium shadow-xs'
+                          : 'text-paper-muted/70 hover:bg-ink-raised/40 hover:text-paper'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`h-1 w-1 shrink-0 rounded-full transition-colors duration-200 ${
+                            isSourceActive
+                              ? 'bg-cinnabar'
+                              : 'bg-transparent group-hover:bg-paper-faint/40'
+                          }`}
+                          aria-hidden
+                        />
+                        <span className="truncate text-[12.5px] tracking-wide">{source.name}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           </section>
         )}
