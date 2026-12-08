@@ -52,6 +52,10 @@ export function setEinkMode(prefs: Preferences, enabled: boolean): Preferences {
   return prefs.einkMode === enabled ? prefs : { ...prefs, einkMode: enabled }
 }
 
+export function setSidebarMode(prefs: Preferences, enabled: boolean): Preferences {
+  return prefs.sidebarMode === enabled ? prefs : { ...prefs, sidebarMode: enabled }
+}
+
 export function setHomeFeedLayout(prefs: Preferences, layout: HomeFeedLayout): Preferences {
   return prefs.homeFeedLayout === layout ? prefs : { ...prefs, homeFeedLayout: layout }
 }

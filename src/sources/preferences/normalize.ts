@@ -271,6 +271,7 @@ export function normalizePreferences(raw: unknown): Preferences {
     recommendEnabled:
       typeof input.recommendEnabled === 'boolean' ? input.recommendEnabled : true,
     einkMode: typeof input.einkMode === 'boolean' ? input.einkMode : false,
+    sidebarMode: typeof input.sidebarMode === 'boolean' ? input.sidebarMode : false,
     wifiOnlyAutoLoadMedia:
       typeof input.wifiOnlyAutoLoadMedia === 'boolean' ? input.wifiOnlyAutoLoadMedia : false,
     prestore: normalizePrestorePrefs(input.prestore),
