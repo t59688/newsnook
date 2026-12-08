@@ -63,7 +63,8 @@ html[data-theme='dark'][data-scheme='ink'] .paper-settings-shell {
   margin-inline: auto;
   padding-inline: 16px;
 }
-.paper-settings-header { flex: none; padding: 20px 0 11px; }
+/* 顶距收紧到 10px：叠加壳层安全区 padding 后与 feed masthead 密度一致 */
+.paper-settings-header { flex: none; padding: 10px 0 11px; }
 .paper-settings-header .paper-settings-container { padding-inline: 23px; }
 .paper-settings-brand {
   display: flex;
