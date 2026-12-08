@@ -2231,6 +2231,7 @@ export default function App() {
     sourcesCollapsed: Boolean(prefs.sourceSectionCollapsed),
     onToggleSourcesCollapsed: () =>
       update((prev) => setSourceSectionCollapsed(prev, !prev.sourceSectionCollapsed)),
+    onOpenSupport: () => setSupportOpen(true),
   }
 
   return (

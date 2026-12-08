@@ -136,7 +136,7 @@ export function SupportSheet({ open, onClose }: Props) {
     <div
       data-support-sheet
       data-no-page-tap
-      className="fixed inset-0 z-[70] flex flex-col justify-end"
+      className="fixed inset-0 z-[80] flex flex-col justify-end"
       role="dialog"
       aria-modal="true"
       aria-label={SUPPORT_COPY.eyebrow}

@@ -63,6 +63,9 @@ Beta 用户反馈愿意付费但找不到打赏入口（应用内此前无任何
 - 成色差异（平台限制，非实现选择）：支付宝 `qr.alipay.com` 被系统 App Link 直接接住；
   微信 `qr.weixin.qq.com` 经浏览器中转页，多一次「打开微信」。
 - 提示文案随配置切换（`qrHint` / `qrHintLaunch`）；长按保存扫码始终可用。
+- **快捷入口**：抽屉与桌面侧栏底部工具条插入朱砂「打赏」chip（`onOpenSupport`，未传不渲染）。
+  点按语义与抽屉其他动作一致：先关抽屉再开卡片；卡片 z-[80] 高于抽屉 z-[70]，
+  避免与抽屉退场动画叠闪。
 - 素材已到位（2026-12-08）：真实码图 `public/tip/alipay.jpg` / `wxpay.png` 入包；
   `scripts/decode-tip-qrs.mjs`（dev-only：jsqr / pngjs / jpeg-js）解码得
   支付宝 `https://qr.alipay.com/fkx…` 与微信 `wxp://f2f0…`，填入 `channels.ts`。
