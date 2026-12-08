@@ -749,9 +749,14 @@ assert.equal(linuxDoEndpoints.userActivity('frank', 0, 4).endsWith('filter=4'), 
 assert.equal(linuxDoEndpoints.userActivity('frank', 0, 1).endsWith('filter=1'), true)
 assert.equal(linuxDoEndpoints.userActivity('frank', 0, 6).endsWith('filter=6'), true)
 assert.equal(linuxDoEndpoints.userActivity('frank', 0).includes('filter='), false)
-assert.equal(linuxDoEndpoints.notifications(60, 30).endsWith('/notifications.json?offset=60&limit=30'), true)
-assert.equal(linuxDoEndpoints.notifications().endsWith('/notifications.json?offset=0&limit=60'), true)
-assert.equal(linuxDoEndpoints.notifications(0, 1, 'unread').endsWith('/notifications.json?offset=0&limit=1&filter=unread'), true)
+assert.equal(linuxDoEndpoints.notifications({ limit: 30 }).endsWith('/notifications.json?limit=30'), true)
+assert.equal(linuxDoEndpoints.notifications().endsWith('/notifications.json?limit=60'), true)
+assert.equal(linuxDoEndpoints.notifications({ limit: 1, filter: 'unread' }).endsWith('/notifications.json?limit=1&filter=unread'), true)
+assert.equal(
+  linuxDoEndpoints.notifications({ cursor: { beforeCreatedAt: 'T', beforeId: '9' } })
+    .endsWith('/notifications.json?limit=60&before_created_at=T&before_id=9'),
+  true,
+)
 assert.equal(linuxDoEndpoints.privateMessages('frank', 0), 'https://linux.do/topics/private-messages/frank.json')
 assert.equal(linuxDoEndpoints.privateMessages('frank', 2), 'https://linux.do/topics/private-messages/frank.json?page=2')
 assert.equal(linuxDoEndpoints.markNotificationsRead, 'https://linux.do/notifications/mark-read')

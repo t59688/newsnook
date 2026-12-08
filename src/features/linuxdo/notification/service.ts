@@ -3,6 +3,7 @@ import { linuxDoEndpoints } from '../api/endpoints'
 import { decodeCurrentUser, decodeNotifications, decodeTopics } from '../api/decode'
 import type { LinuxDoApiClient } from '../api/client'
 import type { LinuxDoNotification, LinuxDoTopicSummary } from '../types'
+import type { LinuxDoNotificationCursor } from './pagination'
 
 export class LinuxDoNotificationService {
   private readonly api: LinuxDoApiClient
@@ -12,39 +13,54 @@ export class LinuxDoNotificationService {
   }
 
   async list(
-    offset = 0,
-    limit = 60,
-    options: { signal?: AbortSignal; filter?: 'read' | 'unread' } = {},
-  ): Promise<{ items: LinuxDoNotification[]; nextOffset?: number; totalRows?: number; scannedRows: number }> {
+    options: {
+      signal?: AbortSignal
+      filter?: 'read' | 'unread'
+      cursor?: LinuxDoNotificationCursor
+      limit?: number
+      scannedSoFar?: number
+    } = {},
+  ): Promise<{
+    items: LinuxDoNotification[]
+    nextCursor?: LinuxDoNotificationCursor
+    totalRows?: number
+    scannedRows: number
+  }> {
+    const limit = options.limit ?? 60
     const payload = await this.api.getJson<any>(
-      linuxDoEndpoints.notifications(offset, limit, options.filter),
+      linuxDoEndpoints.notifications({ limit, filter: options.filter, cursor: options.cursor }),
       { auth: 'required', signal: options.signal },
     )
     const items = decodeNotifications(payload)
     const rawTotal = payload?.total_rows_notifications
     const totalRowsValue = rawTotal === null || rawTotal === undefined ? Number.NaN : Number(rawTotal)
     const totalRows = Number.isSafeInteger(totalRowsValue) && totalRowsValue >= 0 ? totalRowsValue : undefined
-    const scannedRows = totalRows === undefined ? offset + limit : Math.min(totalRows, offset + limit)
-    // Discourse always emits load_more_notifications, including on the last page.
-    // Only request pages that advance the server offset and fit the real total.
+    const scannedRows = Math.min(
+      totalRows ?? Number.MAX_SAFE_INTEGER,
+      (options.scannedSoFar ?? 0) + limit,
+    )
+    // 游标分页：offset 已被服务端拒绝，续页游标在 load_more_notifications 里
+    // （before_created_at + before_id）。空页即到底，直接截断游标防死循环；
+    // Discourse 在末页之后仍可能发 load_more，故不信任该 URL 的存在本身。
     const loadMore = typeof payload?.load_more_notifications === 'string' ? payload.load_more_notifications : ''
-    let nextOffset: number | undefined
-    if (loadMore) {
+    const exhausted = totalRows !== undefined && scannedRows >= totalRows
+    let nextCursor: LinuxDoNotificationCursor | undefined
+    if (!exhausted && items.length > 0 && loadMore) {
       try {
         const parsed = new URL(loadMore, linuxDoEndpoints.origin)
-        const value = Number(parsed.searchParams.get('offset'))
+        const beforeCreatedAt = parsed.searchParams.get('before_created_at') ?? ''
+        const beforeId = parsed.searchParams.get('before_id') ?? ''
         if (
           parsed.origin === linuxDoEndpoints.origin &&
           parsed.pathname === '/notifications' &&
-          Number.isSafeInteger(value) &&
-          value > offset &&
-          (totalRows === undefined ? items.length > 0 : value < totalRows)
-        ) nextOffset = value
+          beforeCreatedAt &&
+          beforeId
+        ) nextCursor = { beforeCreatedAt, beforeId }
       } catch {
-        nextOffset = undefined
+        nextCursor = undefined
       }
     }
-    return { items, nextOffset, totalRows, scannedRows }
+    return { items, nextCursor, totalRows, scannedRows }
   }
 
   async recentPrivateMessages(username: string, signal?: AbortSignal): Promise<LinuxDoPrivateMessageItem[]> {
@@ -96,7 +112,7 @@ export class LinuxDoNotificationService {
       // not the Discourse unread badge count.
     }
 
-    const result = await this.list(0, 99, { signal, filter: 'unread' })
+    const result = await this.list({ signal, filter: 'unread', limit: 60 })
     return result.items.reduce((count, item) => count + (item.read ? 0 : 1), 0)
   }
 

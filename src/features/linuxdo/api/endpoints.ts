@@ -61,9 +61,22 @@ export const linuxDoEndpoints = {
     if (filter !== undefined) params.set('filter', String(filter))
     return ORIGIN + '/user_actions.json?' + params.toString()
   },
-  notifications: (offset = 0, limit = 60, filter?: 'read' | 'unread') => {
-    const params = new URLSearchParams({ offset: String(offset), limit: String(limit) })
-    if (filter) params.set('filter', filter)
+  /**
+   * Discourse 分页分支已改为游标分页：offset 参数被显式拒绝
+   * （raise InvalidParameters），续页游标是 load_more_notifications 里的
+   * before_created_at + before_id。limit 上限 60（INDEX_LIMIT）。
+   */
+  notifications: (options: {
+    limit?: number
+    filter?: 'read' | 'unread'
+    cursor?: { beforeCreatedAt: string; beforeId: string }
+  } = {}) => {
+    const params = new URLSearchParams({ limit: String(options.limit ?? 60) })
+    if (options.filter) params.set('filter', options.filter)
+    if (options.cursor) {
+      params.set('before_created_at', options.cursor.beforeCreatedAt)
+      params.set('before_id', options.cursor.beforeId)
+    }
     return ORIGIN + '/notifications.json?' + params.toString()
   },
   privateMessageMenu: (username: string) => ORIGIN + '/u/' + encodeURIComponent(username) + '/user-menu-private-messages.json',

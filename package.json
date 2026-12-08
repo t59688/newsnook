@@ -168,7 +168,7 @@
     "test:linuxdo-feed-updates": "node --import tsx scripts/linuxdo-feed-updates.test.ts && node --import tsx scripts/linuxdo-feed-updates-view.test.tsx",
     "test:linuxdo-message-bus-native": "node --import tsx scripts/linuxdo-message-bus-native.test.ts",
     "test:linuxdo-profile": "node --import tsx scripts/linuxdo-profile-sections.test.ts && node --import tsx scripts/linuxdo-profile-sections-view.test.tsx",
-    "test:linuxdo": "npm run test:linuxdo-results && npm run test:linuxdo-private-messages && npm run test:linuxdo-profile && npx tsx scripts/linuxdo.test.ts && node --import tsx scripts/linuxdo-topic-card-view.test.tsx && npx tsx scripts/community-refresh-view.test.tsx && npm run test:linuxdo-topic-position && npm run test:linuxdo-threaded && npm run test:linuxdo-readsync && npm run test:linuxdo-feed-updates",
+    "test:linuxdo": "npm run test:linuxdo-results && npm run test:linuxdo-private-messages && npm run test:linuxdo-profile && npx tsx scripts/linuxdo.test.ts && npx tsx scripts/linuxdo-notification-pagination.test.ts && node --import tsx scripts/linuxdo-topic-card-view.test.tsx && npx tsx scripts/community-refresh-view.test.tsx && npm run test:linuxdo-topic-position && npm run test:linuxdo-threaded && npm run test:linuxdo-readsync && npm run test:linuxdo-feed-updates",
     "test:linuxdo-topic-position": "node --import tsx scripts/linuxdo-topic-position-view.test.tsx",
     "test:linuxdo-threaded": "node --import tsx scripts/linuxdo-threaded.test.ts && node --import tsx scripts/linuxdo-threaded-view.test.tsx",
     "test:linuxdo-threaded-layout": "node scripts/linuxdo-threaded-layout.test.mjs",
