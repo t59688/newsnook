@@ -42,7 +42,7 @@ assert.ok(!host.textContent?.includes('offline'))
 await act(async () => { root.render(null); await flush() })
 const session: any = { authenticated: true, authMode: 'browser-session', currentUser: { username: 'reader', id: 1 } }
 let notificationTitle = 'Before refresh'
-linuxDoNotifications.list = async () => ({ items: [{ id: 1, notificationType: 1, read: true, createdAt: '2026-10-03', data: { topic_title: notificationTitle } }], nextOffset: undefined }) as any
+linuxDoNotifications.list = async () => ({ items: [{ id: 1, notificationType: 1, read: true, createdAt: '2026-10-03', data: { topic_title: notificationTitle } }], nextCursor: undefined }) as any
 linuxDoNotifications.unreadCount = async () => 0
 await act(async () => { root.render(<React.StrictMode><NotificationsView session={session} onOpen={noop} onOpenUser={noop} onUnreadChange={noop} /></React.StrictMode>); await flush() })
 notificationTitle = 'After refresh'

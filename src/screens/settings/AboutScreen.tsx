@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   BookOpen,
   Check,
+  Coffee,
   Compass,
   Copy,
   ExternalLink,
@@ -18,6 +19,7 @@ import { openContentLink } from '../../features/browser/browserOpen'
 
 import { SettingsSection, SettingsShell } from '../../components/SettingsShell'
 import { BrandLogo } from '../../components/BrandLogo'
+import { GithubMark } from '../../components/GithubMark'
 import type { ResolvedTheme } from '../../lib/theme'
 
 interface Props {
@@ -32,6 +34,8 @@ interface Props {
   onOpenUpdateTrack?: () => void
   onOpenChangelog?: () => void
   onOpenLicenses?: () => void
+  /** 打开打赏卡片（支持渠道见 features/support/channels.ts） */
+  onOpenSupport?: () => void
   /** 重新播放功能引导（回到「速闻」页开播，不清「看过」标记） */
   onReplayTour?: () => void
   flavorSwitchSupported?: boolean
@@ -52,25 +56,6 @@ const ABOUT_CONFIG = {
   wechatArticleTitle: '[有所闻]',
 }
 
-function GithubIcon({ size = 18, className = '' }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-      <path d="M9 18c-4.51 2-5-2-7-2" />
-    </svg>
-  )
-}
 
 export function AboutScreen({
   onBack,
@@ -84,6 +69,7 @@ export function AboutScreen({
   onOpenUpdateTrack,
   onOpenChangelog,
   onOpenLicenses,
+  onOpenSupport,
   onReplayTour,
   flavorSwitchSupported = false,
   currentFlavorLabel,
@@ -253,6 +239,30 @@ export function AboutScreen({
         </SettingsSection>
       ) : null}
 
+      {onOpenSupport ? (
+        <SettingsSection variant="plain" title="支持">
+          <ul className="divide-y divide-haze border-y border-haze bg-ink">
+            <li className="transition-colors hover:bg-ink-raised/30 active:bg-ink-raised/50">
+              <button
+                type="button"
+                onClick={onOpenSupport}
+                className="page-x flex w-full items-center gap-3.5 py-4 text-left"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
+                  <Coffee size={18} strokeWidth={1.75} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <span className="text-[14px] font-medium text-paper">打赏</span>
+                  <p className="mt-0.5 truncate font-mono text-[11px] text-paper-faint">
+                    请我喝杯茶 · 支付宝 / 微信 / 公众号
+                  </p>
+                </div>
+              </button>
+            </li>
+          </ul>
+        </SettingsSection>
+      ) : null}
+
       <SettingsSection variant="plain" title="项目与文档">
         <ul className="divide-y divide-haze border-y border-haze bg-ink">
           {/* 开源仓库 */}
@@ -267,7 +277,7 @@ export function AboutScreen({
               className="page-x flex w-full cursor-pointer items-center gap-3.5 py-4 text-left"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
-                <GithubIcon size={18} />
+                <GithubMark size={18} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

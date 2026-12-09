@@ -30,11 +30,13 @@ interface Props {
   customScheme?: CustomSchemePrefs
   homeFeedLayout: HomeFeedLayout
   einkMode: boolean
+  sidebarMode: boolean
   onChange: (theme: ThemeMode) => void
   onSchemeChange: (scheme: ThemeScheme) => void
   onEditCustomScheme: () => void
   onHomeFeedLayoutChange: (layout: HomeFeedLayout) => void
   onEinkModeChange: (enabled: boolean) => void
+  onSidebarModeChange: (enabled: boolean) => void
   onBack: () => void
 }
 
@@ -87,11 +89,13 @@ export function AppearanceScreen({
   customScheme,
   homeFeedLayout,
   einkMode,
+  sidebarMode,
   onChange,
   onSchemeChange,
   onEditCustomScheme,
   onHomeFeedLayoutChange,
   onEinkModeChange,
+  onSidebarModeChange,
   onBack,
 }: Props) {
   const active = THEME_MODES.find((mode) => mode.id === theme)
@@ -329,6 +333,24 @@ export function AppearanceScreen({
         <p className="page-x mt-2 font-mono text-[9.5px] leading-relaxed text-paper-faint">
           新安装默认使用双栏卡片；从旧版本升级的用户继续保持经典列表，除非在这里手动切换。
         </p>
+      </SettingsSection>
+
+      <SettingsSection title="侧边栏">
+        <div className="page-x">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-haze bg-ink-raised p-4 shadow-[var(--shadow-lift)]">
+            <div className="min-w-0 flex-1">
+              <span className="font-display text-[15px] font-medium text-paper">侧边栏模式</span>
+              <p className="mt-1 text-[12px] leading-relaxed text-paper-muted">
+                导航收进左上角侧边栏，分类、信源与底部标签栏收起，新闻列表铺满屏幕。分类也可左右滑动切换。桌面布局不受影响。
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={sidebarMode}
+              label="侧边栏模式"
+              onChange={() => onSidebarModeChange(!sidebarMode)}
+            />
+          </div>
+        </div>
       </SettingsSection>
 
       <SettingsSection title="墨水屏">

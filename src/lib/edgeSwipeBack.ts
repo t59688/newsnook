@@ -38,6 +38,21 @@ export function isEdgeStart(
   return localX >= 0 && localX <= edgeWidthPx
 }
 
+/** 视口上半的占比：左缘右滑在此区域打开侧边栏抽屉。 */
+export const DRAWER_TOP_HALF_RATIO = 0.5
+
+/**
+ * 侧边栏抽屉的右滑开启区：左缘 48px 且视口上半。
+ * 下半留给分类横滑（useSwipeCategory 在同区域让位），保住拇指人体工学。
+ */
+export function isDrawerEdgeStart(
+  clientX: number,
+  clientY: number,
+  viewportHeight: number,
+): boolean {
+  return isEdgeStart(clientX) && clientY < viewportHeight * DRAWER_TOP_HALF_RATIO
+}
+
 /**
  * Keep the familiar edge gesture everywhere, while making the lower half of the
  * reading surface available across its full width. This avoids forcing the thumb

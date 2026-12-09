@@ -1,10 +1,13 @@
 import { memo } from 'react'
 import {
   Bookmark,
+  ChevronDown,
+  Coffee,
   History,
   Info,
   Moon,
   Newspaper,
+  PanelLeftClose,
   Settings,
   Sun,
 } from 'lucide-react'
@@ -13,6 +16,7 @@ import { PresetSwitcher, type PresetSwitcherProps } from './PresetSwitcher'
 import { BrandLogo } from './BrandLogo'
 import { chineseDate } from '../lib/time'
 import type { CategoryId, NewsCategory } from '../sources/categories'
+import type { NewsSource } from '../sources/registry'
 import type { ThemeMode } from '../lib/theme'
 import type { TabKey } from './TabBar'
 
@@ -35,6 +39,24 @@ interface Props {
   onNavigateSettings: () => void
   onNavigateAbout: () => void
   onBrandTap?: () => void
+  /** 桌面侧栏常驻（默认）；drawer 变体由移动端 NavDrawer 承载。 */
+  variant?: 'desktop' | 'drawer'
+  /** 提供时在底部工具栏上方渲染「退出侧边栏模式」入口（仅 drawer 变体使用）。 */
+  onExitSidebarMode?: () => void
+  /**
+   * 仅 drawer 变体：当前分类的信源筛选区（「全部」+ 各信源，点按即筛选）。
+   * 桌面布局已有顶栏信源栏，不重复提供；单信源分类不显示（单选无选择意义）。
+   */
+  sourceFilter?: {
+    sources: NewsSource[]
+    selectedSourceId: string | null
+    onSelect: (sourceId: string | null) => void
+  }
+  /** 信源区折叠态；配合 onToggleSourcesCollapsed 提供折叠开关。 */
+  sourcesCollapsed?: boolean
+  onToggleSourcesCollapsed?: () => void
+  /** 提供时底部工具条插入「打赏」快捷 chip（抽屉与桌面侧栏同构）。 */
+  onOpenSupport?: () => void
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -55,6 +77,12 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onNavigateSettings,
   onNavigateAbout,
   onBrandTap,
+  variant = 'desktop',
+  onExitSidebarMode,
+  sourceFilter,
+  sourcesCollapsed = false,
+  onToggleSourcesCollapsed,
+  onOpenSupport,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
@@ -71,10 +99,16 @@ export const DesktopSidebar = memo(function DesktopSidebar({
       !isAboutBranch)
   const isAboutActive = isAboutBranch
 
+  const isDrawer = variant === 'drawer'
+
   return (
     <aside
-      aria-label="桌面导航"
-      className="editorial-desktop-sidebar hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden"
+      aria-label={isDrawer ? '导航侧边栏' : '桌面导航'}
+      className={
+        isDrawer
+          ? 'flex w-[84vw] max-w-[320px] shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden'
+          : 'editorial-desktop-sidebar hidden lg:flex w-64 xl:w-72 shrink-0 flex-col border-r border-haze bg-ink select-none h-full overflow-hidden'
+      }
     >
       {/* 顶部品牌与题头 */}
       <div className="p-5 pb-3">
@@ -277,7 +311,114 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             })}
           </div>
         </section>
+
+        {/* 信源筛选区：从属层级用更小字号 + 更深缩进表达；激活语法与分类一致 */}
+        {isDrawer && sourceFilter && sourceFilter.sources.length > 1 && (
+          <section>
+            {onToggleSourcesCollapsed ? (
+              <button
+                type="button"
+                onClick={onToggleSourcesCollapsed}
+                aria-expanded={!sourcesCollapsed}
+                className="flex w-full items-center justify-between rounded-lg px-2 pb-1.5 text-left transition-colors hover:bg-ink-raised/40"
+              >
+                <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
+                  信源
+                </span>
+                <span className="flex items-center gap-1 font-mono text-[9px] text-paper-faint">
+                  {sourceFilter.sources.length} 个
+                  <ChevronDown
+                    size={11}
+                    strokeWidth={1.8}
+                    aria-hidden
+                    className={`transition-transform duration-200 ${sourcesCollapsed ? '-rotate-90' : ''}`}
+                  />
+                </span>
+              </button>
+            ) : (
+              <div className="flex items-center justify-between px-2 pb-1.5">
+                <span className="font-mono text-[9.5px] tracking-[0.2em] text-paper-faint">
+                  信源
+                </span>
+                <span className="font-mono text-[9px] text-paper-faint">
+                  {sourceFilter.sources.length} 个
+                </span>
+              </div>
+            )}
+            {!sourcesCollapsed && (
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => sourceFilter.onSelect(null)}
+                className={`group relative flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left transition-all duration-200 ${
+                  sourceFilter.selectedSourceId === null
+                    ? 'bg-ink-raised text-paper font-medium shadow-xs border border-haze/90'
+                    : 'text-paper-muted/80 hover:bg-ink-raised/40 hover:text-paper'
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-200 ${
+                      sourceFilter.selectedSourceId === null
+                        ? 'bg-cinnabar shadow-[0_0_6px_rgba(196,92,74,0.4)]'
+                        : 'bg-transparent group-hover:bg-paper-faint/40'
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="truncate font-display text-[13px] tracking-wide">全部</span>
+                </span>
+                <span className="truncate max-w-[80px] text-right font-mono text-[9.5px] text-paper-faint">
+                  {sourceFilter.sources.length}
+                </span>
+              </button>
+              {/* 信源多时有界内滚：「全部」与区头留在窗外恒达，overscroll-contain 不抢外层手势 */}
+              <div className="max-h-[40vh] space-y-0.5 overflow-y-auto overscroll-contain scroll-hidden">
+                {sourceFilter.sources.map((source) => {
+                  const isSourceActive = sourceFilter.selectedSourceId === source.id
+                  return (
+                    <button
+                      key={source.id}
+                      type="button"
+                      onClick={() => sourceFilter.onSelect(source.id)}
+                      className={`group relative flex w-full items-center rounded-xl border-transparent py-1.5 pl-5 pr-3 text-left transition-all duration-200 ${
+                        isSourceActive
+                          ? 'border-haze/90 bg-ink-raised text-paper font-medium shadow-xs'
+                          : 'text-paper-muted/70 hover:bg-ink-raised/40 hover:text-paper'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`h-1 w-1 shrink-0 rounded-full transition-colors duration-200 ${
+                            isSourceActive
+                              ? 'bg-cinnabar'
+                              : 'bg-transparent group-hover:bg-paper-faint/40'
+                          }`}
+                          aria-hidden
+                        />
+                        <span className="truncate text-[12.5px] tracking-wide">{source.name}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            )}
+          </section>
+        )}
       </div>
+
+      {onExitSidebarMode && (
+        <div className="shrink-0 px-3 pt-3">
+          <button
+            type="button"
+            onClick={onExitSidebarMode}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 px-3 py-2 font-mono text-[11px] tracking-wide text-paper-muted transition-colors hover:border-cinnabar/40 hover:text-paper active:scale-[0.99]"
+          >
+            <PanelLeftClose size={13} strokeWidth={1.7} aria-hidden />
+            退出侧边栏模式
+          </button>
+        </div>
+      )}
 
       {/* 底部实用工具栏 */}
       <div className="shrink-0 border-t border-haze/60 p-3">
@@ -298,6 +439,18 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               {resolvedTheme === 'dark' ? '夜读·墨' : '昼读·纸'}
             </span>
           </button>
+
+          {/* 快捷打赏：朱砂 chip 在全中性工具行里标识「支持」动作 */}
+          {onOpenSupport && (
+            <button
+              type="button"
+              onClick={onOpenSupport}
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-soft transition-colors hover:bg-cinnabar/20 active:scale-[0.97]"
+            >
+              <Coffee size={12} strokeWidth={1.8} aria-hidden />
+              打赏
+            </button>
+          )}
 
           {/* 关于有所闻 */}
           <button

@@ -13,6 +13,7 @@ import {
   Languages,
   LayoutGrid,
   LayoutTemplate,
+  Menu,
   Rss,
   Store,
   ServerCog,
@@ -24,6 +25,7 @@ import {
 
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { revealItems } from '../lib/motion'
+import { useOpenNavDrawer } from '../lib/navDrawerContext'
 import type { Article } from '../lib/types'
 
 interface Props {
@@ -131,12 +133,13 @@ export function MeScreen({
   onBackToReading,
 }: Props) {
   const reduced = useReducedMotion()
+  const openNavDrawer = useOpenNavDrawer()
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => { revealItems(rootRef.current, reduced) }, [historyCount, later.length, reduced])
   return <section className="paper-settings-root flex min-h-0 flex-1 flex-col">
     <header className="paper-settings-header">
       <div className="paper-settings-container">
-        <div className="paper-settings-brand">{onBackToReading && <button type="button" onClick={onBackToReading} aria-label="返回阅读" className="paper-settings-back"><ArrowLeft size={20}/></button>}<span className="paper-settings-brand-dot"/>有所闻</div>
+        <div className="paper-settings-brand">{openNavDrawer && <button type="button" onClick={openNavDrawer} aria-label="打开导航侧边栏" className="paper-settings-back"><Menu size={19}/></button>}{onBackToReading && <button type="button" onClick={onBackToReading} aria-label="返回阅读" className="paper-settings-back"><ArrowLeft size={20}/></button>}<span className="paper-settings-brand-dot"/>有所闻</div>
         <h1>设置</h1><p className="paper-settings-reading-count">已读 {readCount} 篇</p>
       </div>
     </header>

@@ -119,6 +119,17 @@ export interface Preferences {
    * 关闭后须完整恢复正常模式行为。
    */
   einkMode: boolean
+  /**
+   * 侧边栏模式：移动端布局下导航收进左上角侧边栏抽屉，速闻页收起
+   * 分类栏、信源栏与底部标签栏，列表铺满屏幕。与 einkMode 同为设备本地
+   * 设置；桌面布局（lg 及以上）不受影响。默认 false。
+   */
+  sidebarMode: boolean
+  /**
+   * 侧边栏信源区折叠态：默认 false（展开）。设备本地 UI 偏好，
+   * 仅影响 drawer 变体的信源区；点区头切换。
+   */
+  sourceSectionCollapsed: boolean
   /** Android：仅 Wi-Fi 下自动加载阅读页图片和视频；默认 false */
   wifiOnlyAutoLoadMedia: boolean
   /** 当前预设的正文预存策略；关闭仅停止更新，不主动删除已预存正文 */
@@ -160,6 +171,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   autoRefreshOnCategorySwitch: true,
   recommendEnabled: true,
   einkMode: false,
+  sidebarMode: false,
+  sourceSectionCollapsed: false,
   wifiOnlyAutoLoadMedia: false,
   prestore: DEFAULT_PRESTORE_PREFS,
 }

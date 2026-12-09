@@ -4,16 +4,22 @@
  * A page can contain invisible/filtered-out notifications, so items.length is
  * never a safe offset or a substitute for total_rows_notifications.
  */
+/** 游标分页的续页位置：Discourse 的 before_created_at + before_id 原样透传。 */
+export interface LinuxDoNotificationCursor {
+  beforeCreatedAt: string
+  beforeId: string
+}
+
 export interface LinuxDoNotificationPagination {
   scanned: number
   totalRows?: number
-  nextOffset?: number
+  nextCursor?: LinuxDoNotificationCursor
 }
 
 export interface LinuxDoNotificationPageProgress {
   scannedRows: number
   totalRows?: number
-  nextOffset?: number
+  nextCursor?: LinuxDoNotificationCursor
 }
 
 export const emptyLinuxDoNotificationPagination = (): LinuxDoNotificationPagination => ({ scanned: 0 })
@@ -28,12 +34,14 @@ export function advanceLinuxDoNotificationPagination(
     totalRows ?? Number.MAX_SAFE_INTEGER,
     reset ? page.scannedRows : Math.max(previous.scanned, page.scannedRows),
   )
-  // Discourse's historical endpoint always supplies the *unfiltered* total.
-  // Its "load_more_notifications" URL may still exist after the last page.
-  // Keeping our own monotonic cursor also prevents background first-page
-  // refreshes and mark-read reconciliation from jumping back to page two.
-  const nextOffset = totalRows !== undefined
-    ? (scanned < totalRows ? scanned : undefined)
-    : (reset || page.scannedRows >= previous.scanned ? page.nextOffset : previous.nextOffset)
-  return { scanned, totalRows, nextOffset }
+  // 游标分页没有算术游标：唯一续页位置是服务端 load_more 携带的 before_*。
+  // totalRows 触顶即终止；后台首屏刷新与已读对账不得把游标拖回去
+  // （Discourse 的 load_more 在末页之后可能仍然存在）。
+  const exhausted = totalRows !== undefined && scanned >= totalRows
+  const nextCursor = exhausted
+    ? undefined
+    : reset || page.scannedRows >= previous.scanned
+      ? page.nextCursor
+      : previous.nextCursor
+  return { scanned, totalRows, nextCursor }
 }

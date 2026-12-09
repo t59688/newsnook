@@ -1,7 +1,11 @@
 import { NotificationRow } from './NotificationRow'
 import { PrivateMessagesView } from './PrivateMessagesView'
 import type { LinuxDoPrivateMessagesCache } from './privateMessagesCache'
-import { advanceLinuxDoNotificationPagination, emptyLinuxDoNotificationPagination } from '../notification/pagination'
+import {
+  advanceLinuxDoNotificationPagination,
+  emptyLinuxDoNotificationPagination,
+  type LinuxDoNotificationCursor,
+} from '../notification/pagination'
 import { Bell, Loader2, RotateCw, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -98,7 +102,7 @@ export function NotificationsView({
   }, [onUnreadChange])
 
   const applyPagination = useCallback((
-    page: { scannedRows: number; nextOffset?: number; totalRows?: number },
+    page: { scannedRows: number; nextCursor?: LinuxDoNotificationCursor; totalRows?: number },
     reset = false,
   ) => {
     const next = advanceLinuxDoNotificationPagination(paginationRef.current, page, reset)
@@ -185,7 +189,7 @@ export function NotificationsView({
   }, [applyUnreadCount, loadNotifications, session.authenticated])
 
   const loadMoreNotifications = useCallback(async (searchFilter?: LinuxDoNotificationFilter) => {
-    if (paginationRef.current.nextOffset === undefined || loadingMoreRef.current || notificationLoadingRef.current) return
+    if (paginationRef.current.nextCursor === undefined || loadingMoreRef.current || notificationLoadingRef.current) return
     loadingMoreRef.current = true
     setLoadingMore(true)
     setError('')
@@ -197,9 +201,9 @@ export function NotificationsView({
       // the entire account history automatically or issue overlapping calls.
       const maxPages = searchFilter && searchFilter !== 'all' ? 3 : 1
       for (let page = 0; page < maxPages; page++) {
-        const offset = paginationRef.current.nextOffset
-        if (offset === undefined || (searchFilter && filterRef.current !== searchFilter)) break
-        const result = await notificationsApi.list(offset)
+        const cursor = paginationRef.current.nextCursor
+        if (cursor === undefined || (searchFilter && filterRef.current !== searchFilter)) break
+        const result = await notificationsApi.list({ cursor, scannedSoFar: paginationRef.current.scanned })
         if (!mountedRef.current || generation !== loadGenerationRef.current) return
         setItems((previous) => mergeLinuxDoNotifications(previous, result.items))
         applyPagination(result)
@@ -221,11 +225,11 @@ export function NotificationsView({
   // search explicitly without incurring hundreds of background API requests.
   useEffect(() => {
     if (!session.authenticated || filter === 'all' || filter === 'private' || loading || loadingMore || error) return
-    if (pagination.nextOffset === undefined || items.some((item) => linuxDoNotificationMatchesFilter(item, filter))) return
+    if (pagination.nextCursor === undefined || items.some((item) => linuxDoNotificationMatchesFilter(item, filter))) return
     if (autoScannedFilterRef.current === filter) return
     autoScannedFilterRef.current = filter
     void loadMoreNotifications(filter)
-  }, [error, filter, items, loadMoreNotifications, loading, loadingMore, pagination.nextOffset, session.authenticated])
+  }, [error, filter, items, loadMoreNotifications, loading, loadingMore, pagination.nextCursor, session.authenticated])
 
   const markOneRead = useCallback((item: LinuxDoNotification) => {
     if (item.read || pendingIdsRef.current.has(item.id)) return
@@ -315,7 +319,7 @@ export function NotificationsView({
   if (filter === 'private') return <PrivateMessagesView onError={onPrivateError} onVerify={onVerify} onLogin={onLogin} session={session} onOpen={onOpen} onUnreadChange={onUnreadChange} onBack={() => selectFilter('all')} cacheRef={privateMessagesCacheRef} />
   const filteredItems = items.filter((item) => linuxDoNotificationMatchesFilter(item, filter))
   const filterLabel = { all: '全部', mentions: '提及', replies: '回复', private: '私信', system: '系统' }[filter]
-  const hasOlderNotifications = pagination.nextOffset !== undefined
+  const hasOlderNotifications = pagination.nextCursor !== undefined
 
   return (
     <RefreshSurface onRefresh={() => loadNotifications(true)} className="page-x pb-4 pt-3">
