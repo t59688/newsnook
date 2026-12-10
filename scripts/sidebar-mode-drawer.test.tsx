@@ -80,6 +80,9 @@ let setOpen: (open: boolean) => void = () => {}
 const scenePicks: string[] = []
 let cmsMode=false
 let sceneManaged = 0
+let cmsSitesModel: { id: string; name: string }[] = [{ id: 'cms', name: 'CMS' }]
+let withAddCms = false
+let addedCms = 0
 let toggleCount = 0
 let supportCount = 0
 
@@ -101,7 +104,7 @@ function Harness() {
         {id:'first',name:'Current scene',active:true,builtin:true},
         {id:'next',name:'Second scene',active:false,builtin:true},
         {id:'long',name:'An unusually long custom scene used to test drawer navigation',active:false},
-      ],cmsActive:cmsMode,activeCmsId:'cms',cmsSites:[{id:'cms',name:'CMS'}],onRenamePreset:()=>{},onSelect:id=>{cmsMode=false;scenePicks.push(id)},onManage:()=>{sceneManaged++}}}
+      ],cmsActive:cmsMode,activeCmsId:'cms',cmsSites:cmsSitesModel,onRenamePreset:()=>{},onSelect:id=>{cmsMode=false;scenePicks.push(id)},onManage:()=>{sceneManaged++},onAddCms:withAddCms?()=>{addedCms++}:undefined}}
       sourceFilter={SOURCE_FILTER}
       sourcesCollapsed={collapsed}
       onToggleSourcesCollapsed={() => {
@@ -321,6 +324,19 @@ try {
   assert.match(document.querySelector('[data-drawer-scenes] [aria-current=true]')!.textContent!,/CMS/)
   await click(document.querySelector<HTMLButtonElement>('.scene-choice')!);assert.equal(scenePicks[scenePicks.length-1],'first')
   await act(async()=>setOpen(true));await click(trigger());assert.equal(document.querySelectorAll('[data-drawer-scenes] [aria-current=true]').length,1)
+
+  // CMS 空态：盒装区不消失，邀请式空态提供第一个动作；盒头加号同走 onAddCms
+  await act(async()=>setOpen(false))
+  cmsSitesModel=[];withAddCms=true
+  await act(async()=>setOpen(true));await click(trigger())
+  const cmsBox=document.querySelector('[data-drawer-scenes] .scene-box')
+  assert.ok(cmsBox,'CMS 为空时盒装区仍应存在（邀请式空态）')
+  assert.match(cmsBox!.textContent??'',/还没有 CMS 站点/)
+  const addBtn=Array.from(cmsBox!.querySelectorAll<HTMLButtonElement>('button')).find(b=>(b.textContent??'').includes('添加 CMS 站点'))
+  assert.ok(addBtn,'空态应提供第一个动作')
+  await click(addBtn!)
+  assert.equal(addedCms,1)
+
   console.log('sidebar-mode drawer: ok')
 } finally {
   await act(async () => root.unmount())

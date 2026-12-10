@@ -23,10 +23,11 @@
 .drawer-scenes-page :focus-visible{outline:2px solid var(--color-cinnabar-fg);outline-offset:2px;border-radius:4px}
 
 /* 搜索＝细线检索行：图标落印面位、文本对齐正文列；聚焦栏线转强调色 */
-.scene-search{display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:5px 9px;border-bottom:1px solid var(--color-haze)}
-.scene-search:focus-within{border-bottom-color: var(--color-cinnabar-fg)}
+/* 检索＝印刷表单的填写栏：发丝描边 + 凹陷底，一眼可辨是输入框 */
+.scene-search{display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:7px 10px;background:var(--color-ink-raised);border:1px solid var(--color-haze);border-radius:10px}
+.scene-search:focus-within{border-color: var(--color-cinnabar-fg)}
 .scene-search .scene-search-slot{border:0;width:24px;height:24px}
-.scene-search input{min-width:0;flex:1;background:transparent;border:0;color:var(--color-paper);font-size:13px;padding:2px 0}
+.scene-search input{min-width:0;flex:1;background:transparent;border:0;color:var(--color-paper);font-size:13px;padding:0}
 .scene-search input::placeholder{color:var(--color-paper-muted)}
 .scene-search input:focus-visible{outline:none}
 
@@ -37,6 +38,10 @@
 .scene-kicker-rule{flex:1;height:1px;background:var(--color-haze)}
 .scene-kicker-double .scene-kicker-rule{box-shadow:0 3px 0 var(--color-haze)}
 .scene-kicker-count{font-style:normal}
+/* 盒头管理入口：加号随组而行，安静态不抢视线 */
+.scene-kicker-add{flex:none;display:grid;place-items:center;width:36px;height:36px;margin:-6px -8px -6px 0;border-radius:8px;color:var(--color-paper-muted)}
+.scene-kicker-add:hover{color:var(--color-paper)}
+.scene-kicker-add:active{background:var(--color-ink)}
 
 /* 盒装区（CMS / 网页功能）：发丝盒边界，与索引行明确区隔 */
 .scene-box{margin-top:12px;border:1px solid var(--color-haze);border-radius:10px;padding:0 10px 10px}
@@ -71,9 +76,10 @@
 
 /* 网页功能盒：下划线输入 + 强调色文字按钮 + 一句后果说明 */
 /* 盒内只留表单底线一条发丝；输入与说明左缘对齐 kicker */
-.scene-desk .scene-tool-form{display:flex;align-items:center;gap:8px;padding:0 0 6px;border-bottom:1px solid var(--color-haze)}
-.scene-desk .scene-tool-form input{min-width:0;flex:1;background:transparent;border:0;color:var(--color-paper);font-size:13px;padding:10px 0}
-.scene-desk .scene-tool-form input:focus-visible{outline:none;color: var(--color-cinnabar-fg)}
+/* 网址栏＝填写栏：盒内用凹底 + 发丝描边，与检索栏同一语法 */
+.scene-desk .scene-tool-form{display:flex;align-items:center;gap:8px;padding:0}
+.scene-desk .scene-tool-form input{min-width:0;flex:1;background:var(--color-ink);border:1px solid var(--color-haze);border-radius:8px;color:var(--color-paper);font-size:13px;padding:9px 10px}
+.scene-desk .scene-tool-form input:focus-visible{outline:none;border-color: var(--color-cinnabar-fg)}
 .scene-desk .scene-tool-form button{flex:none;display:inline-flex;align-items:center;min-height:44px;font:600 12px var(--font-mono);color: var(--color-cinnabar-fg);padding:0 2px}
 .scene-desk-note{padding:6px 0 0;font-size:11px;line-height:1.5;color:var(--color-paper-muted)}
 
@@ -81,5 +87,10 @@
 .scene-empty{padding:18px 2px;text-align:center}
 .scene-empty p{font-size:12px;color:var(--color-paper-muted)}
 .scene-empty button{display:block;margin:6px auto 0;min-height:44px;font-size:12px;color: var(--color-cinnabar-fg);text-decoration:underline;text-underline-offset:3px}
+/* 盒内邀请式空态：说明 + 第一个动作 */
+.scene-empty-inline{padding:6px 2px 2px}
+.scene-empty-inline p{font-size:11px;line-height:1.5;color:var(--color-paper-muted)}
+.scene-empty-inline-note{margin-top:2px}
+.scene-empty-inline button{display:flex;align-items:center;gap:6px;margin-top:8px;min-height:40px;font-size:12px;color: var(--color-cinnabar-fg)}
 
 .drawer-scenes-page button:disabled{opacity:.4}

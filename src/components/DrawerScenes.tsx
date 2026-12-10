@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, BookOpen, ChevronRight, Clapperboard, Cpu, Ellipsis, FlaskConical, Globe,
-  Layers, LayoutTemplate, MessagesSquare, Newspaper, Rss, Search,
+  Layers, LayoutTemplate, MessagesSquare, Newspaper, Plus, Rss, Search,
   Sparkles, Terminal, TrendingUp, type LucideIcon,
 } from 'lucide-react'
 import type { PresetSwitcherProps } from './PresetSwitcher'
@@ -75,7 +75,19 @@ export function DrawerScenes({model, back, close, backRef}:{model:Model;back:()=
     {total>7&&<label className="scene-search"><span className="scene-slot scene-search-slot"><Search size={14} aria-hidden/></span><input type="search" aria-label="查找场景或站点" placeholder="查找场景或站点" value={query} onChange={e=>{setEdit(null);setQuery(e.target.value)}}/></label>}
     <div className="scene-scroll">
       {/* CMS 组＝分类广告栏：双 kicker 规 + 盒装边界，与场景索引明确区隔 */}
-      {entries.filter(g=>g.items.length).map(({group,items})=><section key={group} className={group==='cms'?'scene-box':undefined}><h3 className={group==='cms'?'scene-kicker-double':undefined}><span>{titles[group]}</span><i className="scene-kicker-rule" aria-hidden/><em className="scene-kicker-count">{items.length}</em></h3><ul>{items.map(i=>row(group,i))}</ul></section>)}
+      {entries.map(({group,items})=>{
+        if(group==='cms'){
+          // CMS 盒：盒头常设计数与加号；无站点时不消失，改为邀请式空态。
+          if(!items.length&&!model.onAddCms) return null
+          return <section key={group} className="scene-box">
+            <h3 className="scene-kicker-double"><span>{titles[group]}</span><i className="scene-kicker-rule" aria-hidden/><em className="scene-kicker-count">{items.length}</em>{model.onAddCms&&<button type="button" className="scene-kicker-add" aria-label="添加 CMS 站点" onClick={()=>choose(model.onAddCms)}><Plus size={14} aria-hidden/></button>}</h3>
+            {items.length>0
+              ?<ul>{items.map(i=>row(group,i))}</ul>
+              :<div className="scene-empty-inline"><p>还没有 CMS 站点</p><p className="scene-empty-inline-note">添加一个站点，即可在场景里直接进入它的栏目。</p>{model.onAddCms&&<button type="button" onClick={()=>choose(model.onAddCms)}><Plus size={13} aria-hidden/>添加 CMS 站点</button>}</div>}
+          </section>
+        }
+        return items.length?<section key={group}><h3><span>{titles[group]}</span><i className="scene-kicker-rule" aria-hidden/><em className="scene-kicker-count">{items.length}</em></h3><ul>{items.map(i=>row(group,i))}</ul></section>:null
+      })}
       {!entries.some(g=>g.items.length)&&<div className="scene-empty"><p>没有匹配的场景或站点</p>{query.trim()&&<button type="button" onClick={()=>setQuery('')}>清除搜索</button>}</div>}
       {/* 侧边栏模式的场景层不放管理与工具区块（标准模式的 PresetSwitcher 面板仍保留）；
           这些动作在侧边栏模式下另有入口：偏好与设置 / CMS 站点 tile / 打开网页盒。 */}
