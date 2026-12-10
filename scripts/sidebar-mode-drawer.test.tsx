@@ -303,8 +303,9 @@ try {
   assert.equal(document.querySelector('[data-drawer-scenes]'),null);assert.equal(closeCount,8)
   await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)});assert.equal(closeCount,9)
   await act(async () => setOpen(true));await click(trigger())
-  await click(document.querySelector<HTMLButtonElement>('[data-drawer-scenes] header button:last-child')!)
-  assert.equal(sceneManaged,1);assert.equal(closeCount,10)
+  assert.equal(document.querySelector('.scene-tools'),null,'侧边栏模式场景层不再渲染管理与工具区块')
+  assert.equal(document.querySelectorAll('.scene-fine').length,0)
+  await act(async()=>{dismissTopHardwareBackLayer()})
   await act(async () => setOpen(true));assert.equal(document.querySelector('[data-drawer-scenes]'),null)
   await click(trigger())
   const more=document.querySelector<HTMLButtonElement>('.scene-more')!

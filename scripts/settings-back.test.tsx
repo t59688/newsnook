@@ -80,7 +80,23 @@ try {
   assert.equal(calls, 3, 'the content layer still supports a committed edge swipe')
   assert.equal(backdrop.style.visibility ?? '', '', 'a completed swipe must not hide the opaque backdrop while the parent is pending')
   assert.equal(backdrop.style.transform ?? '', '', 'swipe transforms belong to content rather than exposing the menu underneath')
-  console.log('Settings back: direct parent, opaque pending surface, single navigation, reduced motion and edge swipe passed')
+
+  // 侧边栏模式：导航归抽屉——汉堡在位、返回箭头让位；退出侧边栏后恢复
+  const { NavDrawerOpenContext } = await import('../src/lib/navDrawerContext')
+  let drawerOpens = 0
+  await act(async () => root.render(
+    <NavDrawerOpenContext.Provider value={() => { drawerOpens++ }}>
+      <SettingsShell title="外观" onBack={() => {}}>内容</SettingsShell>
+    </NavDrawerOpenContext.Provider>
+  ))
+  assert.ok(host.querySelector('[aria-label="打开导航侧边栏"]'), '侧边栏模式汉堡在位')
+  assert.equal(host.querySelector('[aria-label="返回"]'), null, '侧边栏模式返回箭头让位给汉堡')
+  await act(async () => (host.querySelector('[aria-label="打开导航侧边栏"]') as HTMLButtonElement).click())
+  assert.equal(drawerOpens, 1, '汉堡打开导航抽屉')
+  await act(async () => root.render(<SettingsShell title="外观" onBack={() => {}}>内容</SettingsShell>))
+  assert.ok(host.querySelector('[aria-label="返回"]'), '退出侧边栏后返回箭头恢复')
+
+  console.log('Settings back: direct parent, opaque pending surface, single navigation, reduced motion, edge swipe and sidebar-mode back arrow passed')
 } finally {
   await act(async () => root.unmount())
 }
