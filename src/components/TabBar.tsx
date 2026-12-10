@@ -70,7 +70,7 @@ export const TabBar = memo(function TabBar({
               strokeWidth={isActive ? 2 : 1.5}
               className={`transition-all duration-200 ${
                 isActive
-                  ? 'scale-105 text-cinnabar'
+                  ? 'scale-105 text-cinnabar-fg'
                   : 'text-paper-muted group-hover:text-paper group-active:scale-95'
               }`}
             />
@@ -88,7 +88,7 @@ export const TabBar = memo(function TabBar({
           <span
             className={`font-mono text-[10.5px] tracking-[0.14em] transition-colors duration-200 ${
               isActive
-                ? 'font-medium text-cinnabar'
+                ? 'font-medium text-cinnabar-fg'
                 : 'text-paper-muted group-hover:text-paper'
             }`}
           >

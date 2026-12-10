@@ -283,7 +283,7 @@ export function ReadAloudScreen({
               >
                 <span
                   className={`block text-[13px] ${
-                    prefs.engine === id ? 'text-cinnabar-soft' : 'text-paper'
+                    prefs.engine === id ? 'text-cinnabar-fg' : 'text-paper'
                   }`}
                 >
                   {title}
@@ -310,7 +310,7 @@ export function ReadAloudScreen({
               <label className="block">
                 <span className="flex items-center justify-between">
                   <FieldLabel>语速</FieldLabel>
-                  <span className="font-mono text-[11px] text-cinnabar-soft">
+                  <span className="font-mono text-[11px] text-cinnabar-fg">
                     {prefs.rate.toFixed(2)}×
                   </span>
                 </span>
@@ -335,7 +335,7 @@ export function ReadAloudScreen({
               <label className="block">
                 <span className="flex items-center justify-between">
                   <FieldLabel>音调</FieldLabel>
-                  <span className="font-mono text-[11px] text-cinnabar-soft">
+                  <span className="font-mono text-[11px] text-cinnabar-fg">
                     {prefs.pitch.toFixed(2)}
                   </span>
                 </span>
@@ -389,7 +389,7 @@ export function ReadAloudScreen({
                 onClick={() => setPicker('system-voice')}
               />
               {voiceMessage && (
-                <p className="mt-2 text-[11px] text-cinnabar-soft">
+                <p className="mt-2 text-[11px] text-cinnabar-fg">
                   {voiceMessage}
                 </p>
               )}
@@ -447,7 +447,7 @@ export function ReadAloudScreen({
                 </>
               ) : (
                 <div className="rounded-xl border border-cinnabar/30 bg-cinnabar/10 p-3.5">
-                  <p className="text-[12px] leading-relaxed text-cinnabar-soft">
+                  <p className="text-[12px] leading-relaxed text-cinnabar-fg">
                     还没有 AI Provider 明确启用 TTS 能力。
                   </p>
                 </div>
@@ -463,7 +463,7 @@ export function ReadAloudScreen({
               </button>
 
               <p className="flex items-start gap-2 rounded-xl bg-ink-raised/70 p-3 text-[10.5px] leading-relaxed text-paper-faint">
-                <AudioLines size={14} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+                <AudioLines size={14} className="mt-0.5 shrink-0 text-cinnabar-fg" />
                 AI 朗读会把当前朗读段落发送到你选择的第三方 Provider，并可能产生 API 费用；播放的是 AI 生成语音，不是真人录音。
               </p>
             </div>

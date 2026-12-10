@@ -149,18 +149,18 @@ export function AccountView({
       <section className="linuxdo-terminal-canvas linuxdo-terminal-grid mb-4 overflow-hidden rounded-[26px] p-5 sm:p-6 shadow-md">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/25 bg-cinnabar/10 px-3 py-1 text-[10.5px] font-semibold text-cinnabar">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/25 bg-cinnabar/10 px-3 py-1 text-[10.5px] font-semibold text-cinnabar-fg">
               <ShieldCheck size={13} />
               <span>第一方安全登录</span>
               <span className="h-1 w-1 rounded-full bg-cinnabar" />
-              <span className="font-mono text-[9px] text-cinnabar-soft">端侧隔离</span>
+              <span className="font-mono text-[9px] text-cinnabar-fg">端侧隔离</span>
             </div>
             <h2 className="mt-3 text-[22px] font-bold tracking-tight text-paper sm:text-[24px]">探索 Linux.do 极客社区</h2>
             <p className="mt-1.5 max-w-sm text-[11.5px] leading-relaxed text-paper-muted">
               连接技术真知，沉淀极客声誉。登录后畅享私信互动、信任等级追踪、草稿多端续写与深度书签。
             </p>
           </div>
-          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-cinnabar/20 bg-cinnabar/10 text-cinnabar shadow-xs">
+          <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-cinnabar/20 bg-cinnabar/10 text-cinnabar-fg shadow-xs">
             <LockKeyhole size={26} />
           </div>
         </div>
@@ -215,7 +215,7 @@ export function AccountView({
               <button
                 type="button"
                 onClick={() => void cancelThirdPartyLogin()}
-                className="linuxdo-control mt-2 text-[10px] font-semibold text-cinnabar hover:underline"
+                className="linuxdo-control mt-2 text-[10px] font-semibold text-cinnabar-fg hover:underline"
               >
                 取消第三方登录
               </button>
@@ -249,7 +249,7 @@ export function AccountView({
           <button
             type="button"
             onClick={() => setAccountError('')}
-            className="mt-3.5 w-full rounded-xl border border-cinnabar/25 bg-cinnabar/[0.08] p-3 text-left text-[11px] leading-5 text-cinnabar"
+            className="mt-3.5 w-full rounded-xl border border-cinnabar/25 bg-cinnabar/[0.08] p-3 text-left text-[11px] leading-5 text-cinnabar-fg"
           >
             {accountError} · 点击关闭
           </button>
@@ -259,7 +259,7 @@ export function AccountView({
       {/* 极客特权矩阵 (Cyber Privilege Matrix) */}
       <section className="grid grid-cols-2 gap-2.5">
         <div className="linuxdo-key-card rounded-2xl p-3.5">
-          <Mail size={16} className="mb-2 text-cinnabar" />
+          <Mail size={16} className="mb-2 text-cinnabar-fg" />
           <div className="text-[12px] font-bold text-paper">个人私信</div>
           <div className="mt-1 text-[10px] leading-relaxed text-paper-faint">登录后即可收发社区私信与归档会话</div>
         </div>

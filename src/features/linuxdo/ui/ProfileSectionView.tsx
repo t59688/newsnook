@@ -76,7 +76,7 @@ export function ProfileSectionView({ section, username, session, onOpenTopic, on
         setError('')
         try { await onResumeDraft(item.draft) } catch (cause) { if (current === request.generation) setError(readableError(cause)) }
         finally { if (current === request.generation) setResuming(false) }
-      }} className="linuxdo-control mt-2 min-h-9 rounded-full border border-haze px-3 text-[11px] text-cinnabar disabled:opacity-50">{resuming ? '正在打开草稿…' : item.draft.data ? '继续编辑' : '草稿格式无法读取'}</button> : null}
+      }} className="linuxdo-control mt-2 min-h-9 rounded-full border border-haze px-3 text-[11px] text-cinnabar-fg disabled:opacity-50">{resuming ? '正在打开草稿…' : item.draft.data ? '继续编辑' : '草稿格式无法读取'}</button> : null}
     </article>)}
     {loading ? <div role="status" className="flex justify-center gap-2 py-8 text-[11px] text-paper-faint"><Loader2 size={15} className="animate-spin" />正在加载</div> : null}
     {error ? <LinuxDoRequestError error={requestError ?? new Error(error)} onVerify={onVerify} onRetry={() => load(request.failedPage)} busy={loading} /> : null}

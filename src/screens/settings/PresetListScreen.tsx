@@ -187,7 +187,7 @@ function ActivePresetHero({
         {/* 顶部状态条 */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/15 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.1em] text-cinnabar-soft">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/15 px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.1em] text-cinnabar-fg">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cinnabar" />
               正在使用
             </span>
@@ -266,7 +266,7 @@ function ActivePresetHero({
           <button
             type="button"
             onClick={onEditLayout}
-            className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/60 bg-cinnabar/15 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide text-cinnabar-soft shadow-sm transition-all hover:bg-cinnabar/25 active:scale-[0.98]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/60 bg-cinnabar/15 px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide text-cinnabar-fg shadow-sm transition-all hover:bg-cinnabar/25 active:scale-[0.98]"
           >
             <SlidersHorizontal size={12.5} strokeWidth={1.8} />
             调整分类与信源
@@ -314,7 +314,7 @@ function BuiltinPresetCard({
             <div
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                 isCurrent
-                  ? 'border-cinnabar/50 bg-cinnabar/15 text-cinnabar-soft'
+                  ? 'border-cinnabar/50 bg-cinnabar/15 text-cinnabar-fg'
                   : 'border-haze bg-paper/5 text-paper-muted group-hover:border-cinnabar/40 group-hover:text-paper'
               }`}
             >
@@ -324,7 +324,7 @@ function BuiltinPresetCard({
               <div className="flex items-center gap-2">
                 <h3 className="font-display text-[16.5px] leading-tight text-paper">{preset.name}</h3>
                 {isCurrent && (
-                  <span className="inline-flex items-center gap-0.5 rounded-full bg-cinnabar/20 px-1.5 py-0.5 font-mono text-[9px] font-medium text-cinnabar-soft">
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-cinnabar/20 px-1.5 py-0.5 font-mono text-[9px] font-medium text-cinnabar-fg">
                     <Check size={9} strokeWidth={2.4} />
                     使用中
                   </span>
@@ -381,7 +381,7 @@ function BuiltinPresetCard({
             <button
               type="button"
               onClick={onCustomize}
-              className="inline-flex items-center gap-1 rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2.5 py-1 font-mono text-[10px] tracking-wide text-cinnabar-soft transition-colors hover:bg-cinnabar/20"
+              className="inline-flex items-center gap-1 rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2.5 py-1 font-mono text-[10px] tracking-wide text-cinnabar-fg transition-colors hover:bg-cinnabar/20"
             >
               <SlidersHorizontal size={11} strokeWidth={1.7} />
               去编辑
@@ -402,7 +402,7 @@ function BuiltinPresetCard({
             <button
               type="button"
               onClick={onApply}
-              className="inline-flex items-center gap-1 rounded-full border border-haze bg-transparent px-3 py-1 font-mono text-[10px] tracking-wide text-paper transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10 hover:text-cinnabar"
+              className="inline-flex items-center gap-1 rounded-full border border-haze bg-transparent px-3 py-1 font-mono text-[10px] tracking-wide text-paper transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10 hover:text-cinnabar-fg"
             >
               应用此预设
             </button>
@@ -450,7 +450,7 @@ function UserPresetCard({
           <div className="flex items-center gap-2">
             <h3 className="font-display text-[17px] leading-tight text-paper">{preset.name}</h3>
             {isCurrent && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-cinnabar/20 px-1.5 py-0.5 font-mono text-[9px] font-medium text-cinnabar-soft">
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-cinnabar/20 px-1.5 py-0.5 font-mono text-[9px] font-medium text-cinnabar-fg">
                 <Check size={9} strokeWidth={2.4} />
                 使用中
               </span>
@@ -505,7 +505,7 @@ function UserPresetCard({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex items-center gap-1 rounded-full border border-cinnabar/50 bg-cinnabar/15 px-3 py-1 font-mono text-[10px] font-medium tracking-wide text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+              className="inline-flex items-center gap-1 rounded-full border border-cinnabar/50 bg-cinnabar/15 px-3 py-1 font-mono text-[10px] font-medium tracking-wide text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
             >
               <SlidersHorizontal size={11} strokeWidth={1.7} />
               编辑分类
@@ -515,7 +515,7 @@ function UserPresetCard({
               <button
                 type="button"
                 onClick={onApply}
-                className="inline-flex items-center gap-1 rounded-full border border-haze bg-transparent px-3 py-1 font-mono text-[10px] tracking-wide text-paper transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10 hover:text-cinnabar"
+                className="inline-flex items-center gap-1 rounded-full border border-haze bg-transparent px-3 py-1 font-mono text-[10px] tracking-wide text-paper transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10 hover:text-cinnabar-fg"
               >
                 应用
               </button>
@@ -546,7 +546,7 @@ function UserPresetCard({
               onClick={onDelete}
               title="删除预设"
               aria-label="删除预设"
-              className="flex h-6 w-6 items-center justify-center rounded-full border border-haze text-paper-faint transition-colors hover:border-cinnabar/40 hover:text-cinnabar"
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-haze text-paper-faint transition-colors hover:border-cinnabar/40 hover:text-cinnabar-fg"
             >
               <Trash2 size={11} strokeWidth={1.6} />
             </button>
@@ -569,7 +569,7 @@ function PresetEmptyState({
     <div className="page-x pt-2">
       <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-haze/90 bg-ink-raised/30 px-4 py-7 text-center">
         <div className="flex h-10 w-10 items-center justify-center rounded-full border border-haze bg-paper/5 text-paper-muted">
-          <FolderPlus size={18} strokeWidth={1.75} className="text-cinnabar-soft" />
+          <FolderPlus size={18} strokeWidth={1.75} className="text-cinnabar-fg" />
         </div>
         <h3 className="mt-3 font-display text-[16px] text-paper">还没有自定义预设</h3>
         <p className="mt-1 max-w-xs text-[12px] leading-relaxed text-paper-muted">
@@ -579,7 +579,7 @@ function PresetEmptyState({
           <button
             type="button"
             onClick={onCreateBlank}
-            className="inline-flex items-center gap-1.5 rounded-full border border-haze bg-transparent px-4 py-1.5 font-mono text-[11px] text-paper transition-colors hover:border-cinnabar/50 hover:text-cinnabar-soft"
+            className="inline-flex items-center gap-1.5 rounded-full border border-haze bg-transparent px-4 py-1.5 font-mono text-[11px] text-paper transition-colors hover:border-cinnabar/50 hover:text-cinnabar-fg"
           >
             <Plus size={13} strokeWidth={2} />
             创建空白
@@ -587,7 +587,7 @@ function PresetEmptyState({
           <button
             type="button"
             onClick={onSaveAs}
-            className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/60 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+            className="inline-flex items-center gap-1.5 rounded-full border border-cinnabar/60 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
           >
             <CopyPlus size={13} strokeWidth={2} />
             另存当前
@@ -630,7 +630,7 @@ export function PresetListScreen({
         <button
           type="button"
           onClick={() => setDialog({ type: 'createBlank' })}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-haze bg-ink-raised/60 px-3 py-1.5 font-mono text-[10.5px] tracking-[0.08em] text-paper transition-colors hover:border-cinnabar/50 hover:text-cinnabar-soft"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-haze bg-ink-raised/60 px-3 py-1.5 font-mono text-[10.5px] tracking-[0.08em] text-paper transition-colors hover:border-cinnabar/50 hover:text-cinnabar-fg"
         >
           <Plus size={12.5} strokeWidth={2} />
           创建空白

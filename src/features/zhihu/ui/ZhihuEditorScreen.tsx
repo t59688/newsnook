@@ -104,7 +104,7 @@ function DraftManager({ accountId, store, onOpenDraft }: Pick<Props, 'accountId'
     <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6">
       <header className="mb-5 border-b border-haze/55 pb-5">
         <div className="flex items-center gap-2">
-          <Pencil size={17} strokeWidth={1.6} className="text-cinnabar-soft" />
+          <Pencil size={17} strokeWidth={1.6} className="text-cinnabar-fg" />
           <h1 className="font-display text-[22px] font-medium text-paper">创作与草稿</h1>
         </div>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-paper-faint">继续已有草稿，或新建回答和想法。</p>
@@ -117,7 +117,7 @@ function DraftManager({ accountId, store, onOpenDraft }: Pick<Props, 'accountId'
             onClick={() => void create('pin')}
             aria-label="新建想法"
             title="新建想法"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-soft transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-fg transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
           >
             {creating ? <Loader2 size={15} className="animate-spin" /> : <Lightbulb size={17} strokeWidth={1.65} />}
           </button>
@@ -136,7 +136,7 @@ function DraftManager({ accountId, store, onOpenDraft }: Pick<Props, 'accountId'
               onClick={() => void create('answer')}
               aria-label="新建回答草稿"
               title="新建回答草稿"
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-soft disabled:opacity-30"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-fg disabled:opacity-30"
             >
               <ChevronRight size={16} strokeWidth={1.6} />
             </button>
@@ -523,9 +523,9 @@ export function ZhihuEditorScreen(props: Props) {
           </div>
           <button type="button" disabled={saving} onClick={() => void saveLocal(false)} aria-label="保存到本机" title="保存到本机" className="flex size-9 items-center justify-center rounded-xl border border-haze/70 text-paper-muted transition-colors hover:bg-paper/5 disabled:opacity-35">{saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}</button>
           <button type="button" disabled={remoteBusy || !remoteDraftWritable} onClick={() => void saveRemote()} aria-label="保存远端草稿" title={remoteDraftWritable ? '保存远端草稿' : '当前版本暂不可保存远端草稿'} className="flex size-9 items-center justify-center rounded-xl border border-haze/70 text-paper-muted transition-colors hover:bg-paper/5 disabled:opacity-35"><RotateCcw size={14} /></button>
-          <button type="button" disabled={remoteBusy || !publishWritable} onClick={() => void publish()} aria-label="发布" title={publishWritable ? '发布' : '当前版本暂不可发布'} className="flex size-9 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/14 text-cinnabar-soft transition-colors hover:bg-cinnabar/20 disabled:opacity-35">{remoteBusy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}</button>
+          <button type="button" disabled={remoteBusy || !publishWritable} onClick={() => void publish()} aria-label="发布" title={publishWritable ? '发布' : '当前版本暂不可发布'} className="flex size-9 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/14 text-cinnabar-fg transition-colors hover:bg-cinnabar/20 disabled:opacity-35">{remoteBusy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}</button>
         </div>
-        {notice && <div className="mt-3 flex items-center gap-2 rounded-xl border border-haze/60 bg-ink px-3 py-2 text-[10.5px] text-paper-muted"><Check size={13} className="text-cinnabar" />{notice}</div>}
+        {notice && <div className="mt-3 flex items-center gap-2 rounded-xl border border-haze/60 bg-ink px-3 py-2 text-[10.5px] text-paper-muted"><Check size={13} className="text-cinnabar-fg" />{notice}</div>}
         {error && <div role="alert" className="mt-3 rounded-xl border border-cinnabar/35 bg-cinnabar/8 px-3 py-2 text-[11px] leading-5 text-paper-muted">{error}</div>}
       </div>
 
@@ -534,14 +534,14 @@ export function ZhihuEditorScreen(props: Props) {
           <input value={title} onChange={(event) => { setTitle(event.target.value); setEditVersion((value) => value + 1) }} maxLength={100} placeholder="想法标题（可选）" className="mt-3 min-h-12 w-full rounded-xl border border-haze/70 bg-ink-raised/45 px-3 text-[15px] font-medium text-paper outline-none focus:border-cinnabar/50" />
           <div className="mt-3 rounded-2xl border border-haze/70 bg-ink-raised/40 p-3">
             <div className="flex items-center gap-2 text-[11px] font-medium text-paper-muted">
-              <Hash size={14} strokeWidth={1.7} className="text-cinnabar-soft" />
+              <Hash size={14} strokeWidth={1.7} className="text-cinnabar-fg" />
               <span>想法话题</span>
               {(draft.topics?.length ?? 0) > 0 && <span className="font-mono text-[9px] text-paper-faint">{draft.topics?.length} 个</span>}
             </div>
             {(draft.topics?.length ?? 0) > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {draft.topics?.map((topic) => (
-                  <span key={topic.topicId} className="inline-flex items-center gap-1 rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2.5 py-1 text-[10.5px] text-cinnabar-soft">
+                  <span key={topic.topicId} className="inline-flex items-center gap-1 rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2.5 py-1 text-[10.5px] text-cinnabar-fg">
                     #{topic.name.replace(/^#+|#+$/g, '')}
                     <button type="button" disabled={topicSaving} onClick={() => void removeTopic(topic.topicId)} aria-label={`移除话题 ${topic.name}`} title="移除话题" className="rounded-full p-0.5 text-paper-faint hover:bg-paper/8 hover:text-paper disabled:opacity-35">
                       <X size={11} strokeWidth={1.8} />
@@ -561,7 +561,7 @@ export function ZhihuEditorScreen(props: Props) {
               />
               {(topicBusy || topicSaving) && <Loader2 size={13} className="shrink-0 animate-spin text-paper-faint" />}
             </div>
-            {topicError && <div className="mt-2 text-[10px] leading-4 text-cinnabar-soft">{topicError}</div>}
+            {topicError && <div className="mt-2 text-[10px] leading-4 text-cinnabar-fg">{topicError}</div>}
             {topicQuery.trim() && !topicBusy && !topicError && topicSuggestions.length === 0 && (
               <div className="mt-2 text-[10px] text-paper-faint">没有找到可添加的话题</div>
             )}
@@ -577,10 +577,10 @@ export function ZhihuEditorScreen(props: Props) {
                       onClick={() => void addTopic(suggestion)}
                       className="flex w-full items-center gap-2 border-b border-haze/45 px-3 py-2.5 text-left last:border-b-0 hover:bg-paper/5 disabled:opacity-45"
                     >
-                      <Hash size={13} strokeWidth={1.6} className="shrink-0 text-cinnabar-soft" />
+                      <Hash size={13} strokeWidth={1.6} className="shrink-0 text-cinnabar-fg" />
                       <span className="min-w-0 flex-1 truncate text-[11.5px] text-paper">{suggestion.name}</span>
                       {suggestion.discussCount && <span className="shrink-0 font-mono text-[9px] text-paper-faint">{suggestion.discussCount}</span>}
-                      {selected && <Check size={12} className="shrink-0 text-cinnabar-soft" />}
+                      {selected && <Check size={12} className="shrink-0 text-cinnabar-fg" />}
                     </button>
                   )
                 })}
@@ -603,7 +603,7 @@ export function ZhihuEditorScreen(props: Props) {
         <span className="mx-1 w-px bg-haze" />
         <button type="button" onClick={() => setPreview((value) => !value)} aria-label={preview ? '继续编辑' : '预览'} title={preview ? '继续编辑' : '预览'} className="flex size-9 items-center justify-center rounded-lg text-paper-muted hover:bg-ink">{preview ? <Pencil size={14} /> : <Eye size={14} />}</button>
         <button type="button" onClick={() => void copy()} className="ml-auto flex size-9 items-center justify-center rounded-lg text-paper-muted hover:bg-ink" title="复制草稿"><Copy size={14} /></button>
-        <button type="button" onClick={() => setDeletePromptOpen(true)} className="flex size-9 items-center justify-center rounded-lg text-paper-faint hover:bg-ink hover:text-cinnabar" title="删除本机草稿"><Trash2 size={14} /></button>
+        <button type="button" onClick={() => setDeletePromptOpen(true)} className="flex size-9 items-center justify-center rounded-lg text-paper-faint hover:bg-ink hover:text-cinnabar-fg" title="删除本机草稿"><Trash2 size={14} /></button>
       </div>
 
       {preview ? (

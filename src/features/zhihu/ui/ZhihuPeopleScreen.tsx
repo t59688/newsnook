@@ -411,7 +411,7 @@ export function ZhihuPeopleScreen({ token, service, onOpen, interaction, authent
                 onClick={() => void toggleBlock()}
                 aria-label={profile.isBlocking ? '取消屏蔽' : '屏蔽'}
                 title={profile.isBlocking ? '取消屏蔽' : '屏蔽'}
-                className={`ml-auto flex size-9 items-center justify-center rounded-full border transition-colors disabled:opacity-35 ${profile.isBlocking ? 'border-cinnabar/35 bg-cinnabar/8 text-cinnabar-soft' : 'border-haze/60 text-paper-faint hover:bg-paper/5 hover:text-paper-muted active:scale-95'}`}
+                className={`ml-auto flex size-9 items-center justify-center rounded-full border transition-colors disabled:opacity-35 ${profile.isBlocking ? 'border-cinnabar/35 bg-cinnabar/8 text-cinnabar-fg' : 'border-haze/60 text-paper-faint hover:bg-paper/5 hover:text-paper-muted active:scale-95'}`}
               >
                 {blockBusy ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14.5} strokeWidth={1.7} />}
               </button>
@@ -453,7 +453,7 @@ export function ZhihuPeopleScreen({ token, service, onOpen, interaction, authent
                 onClick={() => setReloadNonce((value) => value + 1)}
                 aria-label="重试读取用户内容"
                 title="重试"
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-cinnabar/25 text-cinnabar-soft transition-colors hover:bg-cinnabar/10"
+                className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-cinnabar/25 text-cinnabar-fg transition-colors hover:bg-cinnabar/10"
               >
                 <RefreshCw size={14} strokeWidth={1.7} />
               </button>
@@ -503,7 +503,7 @@ export function ZhihuPeopleScreen({ token, service, onOpen, interaction, authent
                 <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[9.5px] text-paper-faint">
                   <span>{formatZhihuCount(column.articlesCount)} 文章</span>
                   <span>{formatZhihuCount(column.followerCount)} 关注</span>
-                  {column.isFollowing && <span className="text-cinnabar-soft">已关注</span>}
+                  {column.isFollowing && <span className="text-cinnabar-fg">已关注</span>}
                 </span>
               </span>
             </button>
@@ -521,7 +521,7 @@ export function ZhihuPeopleScreen({ token, service, onOpen, interaction, authent
       )}
       {hasMore && (
         <button type="button" onClick={loadMore} disabled={loadingMore} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 font-mono text-[10.5px] text-paper-muted transition-colors hover:bg-ink-raised disabled:opacity-45">
-          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '正在加载…' : '加载更多'}</span>
         </button>
       )}

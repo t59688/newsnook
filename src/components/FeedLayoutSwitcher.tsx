@@ -51,7 +51,7 @@ export const FeedLayoutSwitcher = memo(function FeedLayoutSwitcher({
         title="双栏卡片"
         onClick={() => handleSelect('cards')}
         className={`relative z-10 flex h-[27px] w-[27px] items-center justify-center rounded-full transition-colors duration-200 active:scale-95 ${
-          isCards ? 'text-cinnabar' : 'text-paper-muted/80 hover:text-paper'
+          isCards ? 'text-cinnabar-fg' : 'text-paper-muted/80 hover:text-paper'
         }`}
       >
         <LayoutGrid size={14} strokeWidth={1.7} />
@@ -66,7 +66,7 @@ export const FeedLayoutSwitcher = memo(function FeedLayoutSwitcher({
         title="经典列表"
         onClick={() => handleSelect('classic')}
         className={`relative z-10 flex h-[27px] w-[27px] items-center justify-center rounded-full transition-colors duration-200 active:scale-95 ${
-          !isCards ? 'text-cinnabar' : 'text-paper-muted/80 hover:text-paper'
+          !isCards ? 'text-cinnabar-fg' : 'text-paper-muted/80 hover:text-paper'
         }`}
       >
         <List size={14} strokeWidth={1.7} />

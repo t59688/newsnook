@@ -148,7 +148,7 @@ export function ContextActionMenu({
               }}
               className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] outline-none transition-colors focus-visible:bg-paper/10 ${
                 tone === 'danger'
-                  ? 'text-cinnabar-soft hover:bg-cinnabar/12 active:bg-cinnabar/18'
+                  ? 'text-cinnabar-fg hover:bg-cinnabar/12 active:bg-cinnabar/18'
                   : tone === 'accent'
                     ? 'text-paper hover:bg-paper/8 active:bg-paper/12'
                     : 'text-paper-muted hover:bg-paper/8 hover:text-paper active:bg-paper/12'
@@ -157,7 +157,7 @@ export function ContextActionMenu({
               <Icon
                 size={15.5}
                 strokeWidth={1.7}
-                className={tone === 'accent' ? 'text-cinnabar-soft' : undefined}
+                className={tone === 'accent' ? 'text-cinnabar-fg' : undefined}
               />
               <span className="min-w-0 flex-1 truncate">{label}</span>
             </button>

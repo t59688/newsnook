@@ -170,7 +170,7 @@ export function CommentsDrawer({ open, onClose, article }: Props) {
           style={{ paddingTop: 'calc(0.875rem + var(--sat, 0px))' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <MessageSquare size={18} className="text-cinnabar shrink-0" />
+            <MessageSquare size={18} className="text-cinnabar-fg shrink-0" />
             <div className="min-w-0">
               <h2 className="text-[15px] font-semibold text-paper truncate">
                 网友跟贴讨论
@@ -234,14 +234,14 @@ export function CommentsDrawer({ open, onClose, article }: Props) {
         >
           {loading && comments.length === 0 && (
             <div className="flex flex-col items-center justify-center py-20 text-paper-faint">
-              <LoaderCircle size={28} className="animate-spin text-cinnabar" />
+              <LoaderCircle size={28} className="animate-spin text-cinnabar-fg" />
               <p className="mt-3 text-[13px]">正在探索跟贴与讨论...</p>
             </div>
           )}
 
           {error && comments.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <AlertCircle size={32} className="text-cinnabar" />
+              <AlertCircle size={32} className="text-cinnabar-fg" />
               <p className="mt-2 text-[13px] text-paper-muted">{error}</p>
               <button
                 type="button"
@@ -269,7 +269,7 @@ export function CommentsDrawer({ open, onClose, article }: Props) {
             <div className="py-4 text-center">
               {loadingMore ? (
                 <div className="inline-flex items-center gap-2 rounded-xl border border-haze bg-ink-raised px-4 py-2 text-[12px] font-medium text-paper-muted">
-                  <LoaderCircle size={13} className="animate-spin text-cinnabar" />
+                  <LoaderCircle size={13} className="animate-spin text-cinnabar-fg" />
                   <span>正在加载更多跟贴...</span>
                 </div>
               ) : (

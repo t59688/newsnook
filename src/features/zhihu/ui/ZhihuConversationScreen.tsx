@@ -147,7 +147,7 @@ export function ZhihuConversationScreen({ peerId, accountId, service, draftStore
 
       {hasMore && (
         <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mb-4 flex min-h-9 items-center justify-center gap-1.5 rounded-lg font-mono text-[10px] text-paper-faint transition-colors hover:bg-paper/5 hover:text-paper-muted disabled:opacity-40">
-          {loadingMore && <Loader2 size={12} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={12} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '加载中…' : '更早的消息'}</span>
         </button>
       )}
@@ -159,7 +159,7 @@ export function ZhihuConversationScreen({ peerId, accountId, service, draftStore
             <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-[var(--shadow-lift)] ${mine ? 'bg-cinnabar/18 text-paper' : 'border border-haze/65 bg-ink-raised/50 text-paper'}`}>
                 <div className="whitespace-pre-wrap break-words text-[13px] leading-[1.65]">{message.content}</div>
-                <div className={`mt-1 font-mono text-[8.5px] ${mine ? 'text-cinnabar-soft/75' : 'text-paper-faint'}`}>{messageTime(message.createdAt)}</div>
+                <div className={`mt-1 font-mono text-[8.5px] ${mine ? 'text-cinnabar-fg/75' : 'text-paper-faint'}`}>{messageTime(message.createdAt)}</div>
               </div>
             </div>
           )
@@ -183,7 +183,7 @@ export function ZhihuConversationScreen({ peerId, accountId, service, draftStore
             onClick={() => void send()}
             aria-label="发送私信"
             title="发送私信"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-soft transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-fg transition-colors hover:bg-cinnabar/20 disabled:opacity-35"
           >
             {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} strokeWidth={1.7} />}
           </button>

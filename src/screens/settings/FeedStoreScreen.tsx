@@ -367,19 +367,19 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
               type="button"
               aria-pressed={discoveryMode === 'catalog'}
               onClick={() => switchDiscoveryMode('catalog')}
-              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar active:scale-[0.98] ${
+              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar-fg active:scale-[0.98] ${
                 discoveryMode === 'catalog'
                   ? 'border-cinnabar/50 bg-cinnabar/10 text-paper shadow-sm ring-1 ring-cinnabar/20'
                   : 'border-haze/80 bg-ink-raised/50 text-paper-muted hover:border-cinnabar/30 hover:bg-ink-raised'
               }`}
             >
               <div className={`mb-1.5 grid size-8 place-items-center rounded-xl transition-colors ${
-                discoveryMode === 'catalog' ? 'bg-cinnabar/20 text-cinnabar-soft' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
+                discoveryMode === 'catalog' ? 'bg-cinnabar/20 text-cinnabar-fg' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
               }`}>
                 <BookOpen size={16} strokeWidth={1.8} />
               </div>
               <div className="min-w-0">
-                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'catalog' ? 'text-cinnabar-soft' : 'text-paper'}`}>
+                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'catalog' ? 'text-cinnabar-fg' : 'text-paper'}`}>
                   RSS 目录
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] text-paper-faint">
@@ -392,19 +392,19 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
               type="button"
               aria-pressed={discoveryMode === 'keyword'}
               onClick={() => switchDiscoveryMode('keyword')}
-              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar active:scale-[0.98] ${
+              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar-fg active:scale-[0.98] ${
                 discoveryMode === 'keyword'
                   ? 'border-cinnabar/50 bg-cinnabar/10 text-paper shadow-sm ring-1 ring-cinnabar/20'
                   : 'border-haze/80 bg-ink-raised/50 text-paper-muted hover:border-cinnabar/30 hover:bg-ink-raised'
               }`}
             >
               <div className={`mb-1.5 grid size-8 place-items-center rounded-xl transition-colors ${
-                discoveryMode === 'keyword' ? 'bg-cinnabar/20 text-cinnabar-soft' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
+                discoveryMode === 'keyword' ? 'bg-cinnabar/20 text-cinnabar-fg' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
               }`}>
                 <Search size={16} strokeWidth={1.8} />
               </div>
               <div className="min-w-0">
-                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'keyword' ? 'text-cinnabar-soft' : 'text-paper'}`}>
+                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'keyword' ? 'text-cinnabar-fg' : 'text-paper'}`}>
                   按名称搜索
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] text-paper-faint">
@@ -417,19 +417,19 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
               type="button"
               aria-pressed={discoveryMode === 'website'}
               onClick={() => switchDiscoveryMode('website')}
-              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar active:scale-[0.98] ${
+              className={`group relative flex flex-col items-center justify-between rounded-2xl border px-2 py-3 text-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinnabar-fg active:scale-[0.98] ${
                 discoveryMode === 'website'
                   ? 'border-cinnabar/50 bg-cinnabar/10 text-paper shadow-sm ring-1 ring-cinnabar/20'
                   : 'border-haze/80 bg-ink-raised/50 text-paper-muted hover:border-cinnabar/30 hover:bg-ink-raised'
               }`}
             >
               <div className={`mb-1.5 grid size-8 place-items-center rounded-xl transition-colors ${
-                discoveryMode === 'website' ? 'bg-cinnabar/20 text-cinnabar-soft' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
+                discoveryMode === 'website' ? 'bg-cinnabar/20 text-cinnabar-fg' : 'bg-ink/40 text-paper-faint group-hover:text-paper'
               }`}>
                 <Link2 size={16} strokeWidth={1.8} />
               </div>
               <div className="min-w-0">
-                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'website' ? 'text-cinnabar-soft' : 'text-paper'}`}>
+                <span className={`block text-[13px] font-medium leading-snug ${discoveryMode === 'website' ? 'text-cinnabar-fg' : 'text-paper'}`}>
                   通过网站订阅
                 </span>
                 <span className="mt-0.5 block truncate text-[10px] text-paper-faint">
@@ -491,7 +491,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                   : '通过 Feedly 搜索已有 RSS 源；订阅具体网站或 UP 主，请选择「通过网站订阅」。'}
               </p>
               {websiteInputInvalid ? (
-                <p role="status" className="px-0.5 text-[11px] leading-relaxed text-cinnabar-soft">
+                <p role="status" className="px-0.5 text-[11px] leading-relaxed text-cinnabar-fg">
                   这里需要完整的网址，不是网站名称。
                   <button type="button" onClick={() => switchDiscoveryMode('keyword')} className="ml-1 min-h-8 underline underline-offset-2">
                     改为按名称搜索
@@ -503,12 +503,12 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                   <span className="text-[10.5px] text-paper-faint">试一试</span>
                   {discoveryMode === 'website' ? WEBSITE_EXAMPLES.map((example) => (
                     <button key={example.value} type="button" onClick={() => changeQuery(example.value)}
-                      className="min-h-8 rounded-full border border-haze/80 bg-ink-raised/50 px-3 text-[11.5px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-soft">
+                      className="min-h-8 rounded-full border border-haze/80 bg-ink-raised/50 px-3 text-[11.5px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-fg">
                       {example.label}
                     </button>
                   )) : KEYWORD_EXAMPLES.map((example) => (
                     <button key={example} type="button" onClick={() => changeQuery(example)}
-                      className="min-h-8 rounded-full border border-haze/80 bg-ink-raised/50 px-3 text-[11.5px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-soft">
+                      className="min-h-8 rounded-full border border-haze/80 bg-ink-raised/50 px-3 text-[11.5px] text-paper-muted transition-colors hover:border-cinnabar/35 hover:text-cinnabar-fg">
                       {example}
                     </button>
                   ))}
@@ -521,19 +521,19 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
 
       {tab === 'discover' && discoveryMode === 'website' && onUpdateRssHubInstances ? (
         <div className="flex items-center gap-2.5 rounded-2xl border border-haze/75 bg-ink-raised/40 px-3.5 py-2.5 shadow-xs">
-          <RadioTower size={15} strokeWidth={1.7} className="shrink-0 text-cinnabar-soft" />
+          <RadioTower size={15} strokeWidth={1.7} className="shrink-0 text-cinnabar-fg" />
           <p className="min-w-0 flex-1 text-[11px] text-paper-muted">
             RSSHub · {instances.filter((item) => item.enabled).length} 个已启用实例
           </p>
           <button type="button" onClick={() => setShowInstances(true)}
-            className="inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/8">
+            className="inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/8">
             管理服务 <ChevronRight size={12} />
           </button>
         </div>
       ) : null}
 
       {error && !entry ? (
-        <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-soft">
+        <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-fg">
           <AlertCircle size={15} strokeWidth={1.8} className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </div>
@@ -541,12 +541,12 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
 
       {savedId ? (
         <div role="status" className="flex items-center gap-3 rounded-2xl border border-haze bg-ink-raised/80 px-4 py-3.5 shadow-[var(--shadow-lift)]">
-          <CheckCircle2 size={16} strokeWidth={1.8} className="shrink-0 text-cinnabar-soft" />
+          <CheckCircle2 size={16} strokeWidth={1.8} className="shrink-0 text-cinnabar-fg" />
           <span className="min-w-0 flex-1 text-[12.5px] text-paper-muted">订阅已保存</span>
-          <button type="button" onClick={() => onOpenSource(savedId)} className="min-h-9 rounded-full border border-cinnabar/35 bg-cinnabar/10 px-3 text-[11.5px] text-cinnabar-soft transition-colors hover:bg-cinnabar/16">
+          <button type="button" onClick={() => onOpenSource(savedId)} className="min-h-9 rounded-full border border-cinnabar/35 bg-cinnabar/10 px-3 text-[11.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/16">
             查看订阅
           </button>
-          <button type="button" onClick={() => { setSavedId(null); setTab('discover') }} className="min-h-9 px-1 text-[11.5px] text-cinnabar transition-opacity hover:opacity-80">
+          <button type="button" onClick={() => { setSavedId(null); setTab('discover') }} className="min-h-9 px-1 text-[11.5px] text-cinnabar-fg transition-opacity hover:opacity-80">
             继续发现
           </button>
         </div>
@@ -558,7 +558,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
         <div aria-live="polite" className="page-x pb-2">
           {searching && !results.length ? (
             <div className="flex items-center justify-center gap-2 rounded-2xl border border-haze/70 bg-ink-raised/40 py-10 text-[12.5px] text-paper-faint">
-              <Loader2 size={15} className="animate-spin text-cinnabar-soft" />
+              <Loader2 size={15} className="animate-spin text-cinnabar-fg" />
               {discoveryMode === 'website' ? '正在检查网站和 RSSHub 路由…' : '正在搜索 RSS 订阅源…'}
             </div>
           ) : orderedResults.length ? (
@@ -592,16 +592,16 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                           </label>
                         ) : null}
                       <button type="button" onClick={() => openEntry(item)}
-                        className={`group flex min-h-[72px] w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-paper/4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cinnabar ${
+                        className={`group flex min-h-[72px] w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-paper/4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cinnabar-fg ${
                           index > 0 && !firstOfGroup ? 'border-t border-haze/70' : ''
                         }`}>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-start gap-2">
                             <span className="min-w-0 flex-1 text-[13.5px] font-medium leading-snug text-paper">{item.title}</span>
                             {item.type === 'rsshub' ? (
-                              <span className="mt-0.5 shrink-0 rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2 py-0.5 text-[10px] text-cinnabar-soft">RSSHub</span>
+                              <span className="mt-0.5 shrink-0 rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2 py-0.5 text-[10px] text-cinnabar-fg">RSSHub</span>
                             ) : null}
-                            {badge ? <span className="mt-0.5 shrink-0 rounded-full bg-cinnabar/10 px-2 py-0.5 text-[10px] text-cinnabar-soft">{badge}</span> : null}
+                            {badge ? <span className="mt-0.5 shrink-0 rounded-full bg-cinnabar/10 px-2 py-0.5 text-[10px] text-cinnabar-fg">{badge}</span> : null}
                           </span>
                           {item.discoveryContext === 'author-from-content' ? (
                             <span className="mt-1 block text-[11px] leading-relaxed text-paper-muted">根据分享内容中的作者信息识别；订阅后持续获取该发布者的更新。</span>
@@ -611,7 +611,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                           <span className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[10.5px] text-paper-faint">
                             <Globe2 size={12} strokeWidth={1.6} className="shrink-0" />
                             <span className="truncate">{hostname || (item.routeTemplate ?? '待检测地址')}</span>
-                            {item.type === 'rsshub' && item.missingParameters?.length ? <span className="shrink-0 text-cinnabar-soft">· 需补参数</span> : null}
+                            {item.type === 'rsshub' && item.missingParameters?.length ? <span className="shrink-0 text-cinnabar-fg">· 需补参数</span> : null}
                           </span>
                           {item.type === 'rsshub' ? <span aria-live="polite" className="mt-1 block text-[11px] text-paper-faint">{
                             check?.state === 'available' ? '可订阅 · ' + check.feed?.itemCount + ' 篇文章 · 自动选择 ' + new URL(check.feedUrl!).hostname :
@@ -622,7 +622,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                             <span className="mt-1 block text-[10.5px] text-paper-faint">{item.statusNote}</span>
                           ) : null}
                         </span>
-                        <ChevronRight size={15} strokeWidth={1.6} className="mt-1 shrink-0 text-paper-faint/70 transition-colors group-hover:text-cinnabar-soft" />
+                        <ChevronRight size={15} strokeWidth={1.6} className="mt-1 shrink-0 text-paper-faint/70 transition-colors group-hover:text-cinnabar-fg" />
                       </button>
                       </div>
                     </div>
@@ -649,13 +649,13 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
           )}
           {discoveryMode === 'keyword' && !searching ? (
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-haze/70 bg-ink-raised/35 px-3.5 py-3">
-              <RadioTower size={16} strokeWidth={1.6} className="shrink-0 text-cinnabar-soft" />
+              <RadioTower size={16} strokeWidth={1.6} className="shrink-0 text-cinnabar-fg" />
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] font-medium text-paper">想订阅某个 UP 主或作者？</p>
                 <p className="mt-0.5 text-[10.5px] text-paper-faint">复制他的主页网址，发现更多 RSSHub 订阅方式。</p>
               </div>
               <button type="button" onClick={() => switchDiscoveryMode('website')}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[11px] text-cinnabar-soft">
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[11px] text-cinnabar-fg">
                 粘贴网址 <ArrowRight size={13} />
               </button>
             </div>
@@ -696,7 +696,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                     {source.discovery?.generator === 'rsshub' && source.discovery.routeKey ? (
                       <button type="button" onClick={() => { setError(null); setRebindSource(source) }}
                         aria-label={'更换 ' + source.name + ' 的 RSSHub 服务'}
-                        className="min-h-9 shrink-0 rounded-full border border-haze px-2.5 text-[10.5px] text-paper-muted transition-colors hover:border-cinnabar/30 hover:text-cinnabar-soft">
+                        className="min-h-9 shrink-0 rounded-full border border-haze px-2.5 text-[10.5px] text-paper-muted transition-colors hover:border-cinnabar/30 hover:text-cinnabar-fg">
                         服务
                       </button>
                     ) : null}
@@ -708,7 +708,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                           const outcome = onAddBuiltinToCategory(source.id, destination?.id ?? FOLLOWS_ENABLED_SOURCES, currentPresetId)
                           setError(outcome.ok ? null : outcome.message ?? '保存失败')
                         }}
-                        className="min-h-9 shrink-0 rounded-full border border-cinnabar/30 bg-cinnabar/8 px-2.5 text-[10.5px] text-cinnabar-soft"
+                        className="min-h-9 shrink-0 rounded-full border border-cinnabar/30 bg-cinnabar/8 px-2.5 text-[10.5px] text-cinnabar-fg"
                       >
                         加入当前分类
                       </button>
@@ -720,7 +720,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                         const outcome = onPause(source.id, !source.paused)
                         setError(outcome.ok ? null : outcome.message ?? '订阅保存失败')
                       }}
-                      className="min-h-9 min-w-9 shrink-0 rounded-full px-2 text-[10.5px] text-cinnabar transition-colors hover:bg-cinnabar/8"
+                      className="min-h-9 min-w-9 shrink-0 rounded-full px-2 text-[10.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/8"
                     >
                       {source.paused ? '已暂停' : '启用'}
                     </button>
@@ -728,7 +728,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                       type="button"
                       aria-label={'删除 ' + source.name}
                       onClick={() => { setError(null); setDeleteSource(source) }}
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-paper-faint transition-colors hover:bg-paper/6 hover:text-cinnabar"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-paper-faint transition-colors hover:bg-paper/6 hover:text-cinnabar-fg"
                     >
                       <Trash2 size={14} strokeWidth={1.7} />
                     </button>
@@ -766,7 +766,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
             {entry.type === 'rsshub' ? (
               <section className="space-y-3.5 rounded-2xl border border-haze bg-ink-raised/75 p-4 shadow-[var(--shadow-lift)]">
                 <div className="flex items-start gap-2.5">
-                  <RadioTower size={17} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+                  <RadioTower size={17} className="mt-0.5 shrink-0 text-cinnabar-fg" />
                   <div>
                     <p className="text-[13.5px] font-medium text-paper">RSSHub 路由设置</p>
                     <p className="mt-1 text-[11px] leading-relaxed text-paper-faint">匹配规则不等于可访问。服务由第三方运行，提交前请检测内容。</p>
@@ -804,13 +804,13 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                       }}
                     />
                     {onUpdateRssHubInstances ? <button type="button" onClick={() => setShowInstances(true)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-full text-[11.5px] text-cinnabar-soft">
+                      className="inline-flex min-h-9 items-center gap-1 rounded-full text-[11.5px] text-cinnabar-fg">
                       管理服务 <ChevronRight size={12} />
                     </button> : null}
                   </div>
                 </details>
                 {routeResolution?.missing.length ? (
-                  <p role="status" className="text-[11.5px] text-cinnabar-soft">还需填写：{routeResolution.missing.join('、')}</p>
+                  <p role="status" className="text-[11.5px] text-cinnabar-fg">还需填写：{routeResolution.missing.join('、')}</p>
                 ) : null}
               </section>
             ) : null}
@@ -856,7 +856,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                   type="button"
                   disabled={previewing || !effectiveFeedUrl}
                   onClick={() => void runPreview()}
-                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-3.5 text-[12px] text-cinnabar-soft transition-colors hover:bg-cinnabar/16 disabled:opacity-40"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-3.5 text-[12px] text-cinnabar-fg transition-colors hover:bg-cinnabar/16 disabled:opacity-40"
                 >
                   {previewing ? <Loader2 size={13} className="animate-spin" /> : null}
                   {previewing ? '正在检测与预览' : '检测与预览'}
@@ -867,7 +867,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                 {preview?.ok ? (
                   <div>
                     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px]">
-                      <span className="inline-flex items-center gap-1.5 text-cinnabar-soft">
+                      <span className="inline-flex items-center gap-1.5 text-cinnabar-fg">
                         <CheckCircle2 size={13} strokeWidth={1.8} />
                         本次检测成功
                       </span>
@@ -893,7 +893,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                     )}
                   </div>
                 ) : preview ? (
-                  <p role="alert" className="flex items-start gap-2.5 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-soft">
+                  <p role="alert" className="flex items-start gap-2.5 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-fg">
                     <AlertCircle size={15} strokeWidth={1.8} className="mt-0.5 shrink-0" />
                     <span>{preview.message}</span>
                   </p>
@@ -903,7 +903,7 @@ export function FeedStoreScreen({ prefs, currentCategoryId, currentPresetId, cur
                   </p>
                 )}
                 {error ? (
-                  <p role="alert" className="mt-3 flex items-start gap-2.5 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-soft">
+                  <p role="alert" className="mt-3 flex items-start gap-2.5 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12.5px] leading-relaxed text-cinnabar-fg">
                     <AlertCircle size={15} strokeWidth={1.8} className="mt-0.5 shrink-0" />
                     <span>{error}</span>
                   </p>

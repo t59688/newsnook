@@ -19,7 +19,7 @@ export function ReadSyncStatus({ failure, busy, onRetry, onVerify, onLogin, onCo
   return (
     <aside data-linuxdo-read-sync role="status" className="border-b border-cinnabar/20 bg-cinnabar/[0.06] page-x py-2 text-[11px] text-paper-muted">
       <div className="flex items-start gap-2">
-        <TriangleAlert size={14} className="mt-0.5 shrink-0 text-cinnabar" aria-hidden="true" />
+        <TriangleAlert size={14} className="mt-0.5 shrink-0 text-cinnabar-fg" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-medium text-paper">{busy ? '正在恢复 Linux.do 会话…' : failure.retrying ? '阅读记录正在等待重试' : '阅读记录尚未同步，蓝点暂时保留'}</p>
           <p className="mt-0.5 break-all font-mono text-[10px]">{stage}{error?.status ? ` · HTTP ${error.status}` : ''}{detail ? ` · ${detail.method} ${detail.path} · ${detail.transport ?? 'unknown'}` : ''}</p>

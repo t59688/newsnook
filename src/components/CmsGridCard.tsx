@@ -81,8 +81,8 @@ export const CmsGridCard = memo(function CmsGridCard({
           <span
             className={`flex size-7 shrink-0 items-center justify-center rounded-lg border transition-all duration-200 ${
               active
-                ? 'border-cinnabar bg-cinnabar text-white shadow-xs'
-                : 'border-haze bg-ink-raised text-paper-muted group-hover:border-cinnabar/35 group-hover:text-cinnabar'
+                ? 'border-cinnabar-fg bg-cinnabar text-white shadow-xs'
+                : 'border-haze bg-ink-raised text-paper-muted group-hover:border-cinnabar/35 group-hover:text-cinnabar-fg'
             }`}
           >
             {fw.isVideo ? (
@@ -98,7 +98,7 @@ export const CmsGridCard = memo(function CmsGridCard({
 
           <span
             className={`min-w-0 flex-1 break-words pb-[2px] font-display text-[13px] font-semibold leading-[1.4] transition-colors ${
-              active ? 'text-cinnabar' : 'text-paper group-hover:text-cinnabar'
+              active ? 'text-cinnabar-fg' : 'text-paper group-hover:text-cinnabar-fg'
             }`}
           >
             {name}
@@ -113,8 +113,8 @@ export const CmsGridCard = memo(function CmsGridCard({
           <span
             className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[8.5px] font-semibold leading-none tracking-[0.06em] transition-colors ${
               active
-                ? 'bg-cinnabar/15 text-cinnabar'
-                : 'border border-haze/80 bg-ink-raised/70 text-paper-faint group-hover:border-cinnabar/30 group-hover:text-cinnabar'
+                ? 'bg-cinnabar/15 text-cinnabar-fg'
+                : 'border border-haze/80 bg-ink-raised/70 text-paper-faint group-hover:border-cinnabar/30 group-hover:text-cinnabar-fg'
             }`}
           >
             {active ? (

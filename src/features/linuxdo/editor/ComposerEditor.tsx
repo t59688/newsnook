@@ -190,7 +190,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         <div className="shrink-0 border-b border-haze/55 bg-paper/[0.025] px-3 py-2" role="status" aria-live="polite">
           <div className="flex items-center justify-between gap-3 text-[10px]">
             <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-paper-muted">
-              <Loader2 size={12} className="shrink-0 animate-spin text-cinnabar-soft" />
+              <Loader2 size={12} className="shrink-0 animate-spin text-cinnabar-fg" />
               <span className="truncate">正在上传 {uploadItems.length} 个文件 · 已完成 {uploadCompleted}/{uploadItems.length}</span>
             </span>
             <span className="shrink-0 font-mono text-paper-faint">{uploadPercent}%</span>
@@ -200,14 +200,14 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
           </div>
           <div className="scrollbar-none mt-2 flex gap-1.5 overflow-x-auto pb-0.5">
             {uploadItems.map((item) => (
-              <span key={item.id} className={'inline-flex max-w-[12rem] shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[9px] ' + (item.state === 'error' ? 'border-cinnabar/25 bg-cinnabar/[0.06] text-cinnabar-soft' : 'border-haze/55 bg-paper/[0.035] text-paper-faint')}>
-                {item.state === 'success' ? <CheckCircle2 size={10} className="shrink-0 text-cinnabar-soft" /> : item.state === 'error' ? <TriangleAlert size={10} className="shrink-0" /> : item.state === 'uploading' ? <Loader2 size={10} className="shrink-0 animate-spin" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-paper-faint/50" />}
+              <span key={item.id} className={'inline-flex max-w-[12rem] shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[9px] ' + (item.state === 'error' ? 'border-cinnabar/25 bg-cinnabar/[0.06] text-cinnabar-fg' : 'border-haze/55 bg-paper/[0.035] text-paper-faint')}>
+                {item.state === 'success' ? <CheckCircle2 size={10} className="shrink-0 text-cinnabar-fg" /> : item.state === 'error' ? <TriangleAlert size={10} className="shrink-0" /> : item.state === 'uploading' ? <Loader2 size={10} className="shrink-0 animate-spin" /> : <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-paper-faint/50" />}
                 <span className="truncate">{item.name}</span>
                 {item.state === 'uploading' ? <span className="shrink-0 font-mono">{Math.round(item.progress * 100)}%</span> : null}
               </span>
             ))}
           </div>
-          {uploadFailed ? <div className="mt-1.5 text-[9px] text-cinnabar-soft">已有 {uploadFailed} 个文件失败，其余文件继续上传</div> : null}
+          {uploadFailed ? <div className="mt-1.5 text-[9px] text-cinnabar-fg">已有 {uploadFailed} 个文件失败，其余文件继续上传</div> : null}
         </div>
       ) : null}
 

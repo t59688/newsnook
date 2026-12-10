@@ -244,7 +244,7 @@ export function ZhihuSearchScreen({
 
       {restrictedMemberHashId && (
         <div className="mt-3 flex items-center gap-2 rounded-xl border border-cinnabar/25 bg-cinnabar/7 px-3 py-2.5 text-[11px] text-paper-muted">
-          <UserRound size={14} strokeWidth={1.6} className="shrink-0 text-cinnabar-soft" />
+          <UserRound size={14} strokeWidth={1.6} className="shrink-0 text-cinnabar-fg" />
           <span className="min-w-0 flex-1 truncate">只搜索 {restrictedMemberName?.trim() || 'TA'} 的创作</span>
           {onClearRestriction && (
             <button

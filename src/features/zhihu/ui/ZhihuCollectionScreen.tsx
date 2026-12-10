@@ -68,7 +68,7 @@ export function ZhihuCollectionScreen({ collectionId, service, onOpen }: Props) 
     <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6">
       {detail && (
         <header className="mb-5 border-b border-haze/55 pb-5">
-          <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] text-cinnabar-soft"><Bookmark size={12} /><span>收藏夹</span></div>
+          <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] text-cinnabar-fg"><Bookmark size={12} /><span>收藏夹</span></div>
           <h1 className="mt-2 font-display text-[26px] font-medium leading-[1.35] text-paper">{detail.title}</h1>
           {detail.creator?.name && <div className="mt-1.5 text-[11.5px] text-paper-muted">{detail.creator.name}</div>}
           {detail.description && <p className="mt-3 whitespace-pre-wrap text-[13px] leading-[1.75] text-paper-muted">{detail.description}</p>}
@@ -91,7 +91,7 @@ export function ZhihuCollectionScreen({ collectionId, service, onOpen }: Props) 
       )}
       {hasMore && nextCursor && (
         <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 font-mono text-[10.5px] text-paper-muted transition-colors hover:bg-ink-raised disabled:opacity-45">
-          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '正在加载…' : '加载更多'}</span>
         </button>
       )}

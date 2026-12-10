@@ -108,14 +108,14 @@ export function ZhihuCollectionPicker({ refValue, service, authenticated, onColl
           >
             <div className="flex justify-center pb-1 pt-2.5 md:hidden" aria-hidden><span className="h-1 w-10 rounded-full bg-haze" /></div>
             <div className="flex items-center gap-3 border-b border-haze/55 px-4 py-3">
-              <Bookmark size={16} strokeWidth={1.6} className="text-cinnabar-soft" />
+              <Bookmark size={16} strokeWidth={1.6} className="text-cinnabar-fg" />
               <h2 className="min-w-0 flex-1 font-display text-[17px] font-medium text-paper">收藏到</h2>
               <button type="button" onClick={() => setOpen(false)} aria-label="关闭" title="关闭" className="flex size-8 items-center justify-center rounded-lg text-paper-faint hover:bg-paper/5 hover:text-paper"><X size={16} /></button>
             </div>
 
             {error && <div className="mx-4 mt-3"><ZhihuErrorBanner>{error}</ZhihuErrorBanner></div>}
             <div className="scroll-hidden min-h-0 flex-1 overflow-y-auto px-3 py-2">
-              {loading && <div className="flex min-h-28 items-center justify-center gap-2 font-mono text-[10.5px] text-paper-faint"><Loader2 size={14} className="animate-spin text-cinnabar-soft" />正在读取收藏夹…</div>}
+              {loading && <div className="flex min-h-28 items-center justify-center gap-2 font-mono text-[10.5px] text-paper-faint"><Loader2 size={14} className="animate-spin text-cinnabar-fg" />正在读取收藏夹…</div>}
               {!loading && items.map((item) => (
                 <button
                   key={item.id}
@@ -124,7 +124,7 @@ export function ZhihuCollectionPicker({ refValue, service, authenticated, onColl
                   onClick={() => void toggle(item)}
                   className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left transition-colors hover:bg-paper/5 disabled:opacity-50"
                 >
-                  <span className={`flex size-5 shrink-0 items-center justify-center rounded-md border ${item.isFavorited ? 'border-cinnabar/55 bg-cinnabar/15 text-cinnabar-soft' : 'border-haze text-transparent'}`}><Check size={12} /></span>
+                  <span className={`flex size-5 shrink-0 items-center justify-center rounded-md border ${item.isFavorited ? 'border-cinnabar/55 bg-cinnabar/15 text-cinnabar-fg' : 'border-haze text-transparent'}`}><Check size={12} /></span>
                   <span className="min-w-0 flex-1 truncate text-[12.5px] text-paper">{item.title}</span>
                   {busyId === item.id && <Loader2 size={13} className="animate-spin text-paper-faint" />}
                 </button>
@@ -145,7 +145,7 @@ export function ZhihuCollectionPicker({ refValue, service, authenticated, onColl
                 onClick={() => void createAndAdd()}
                 aria-label="新建并收藏"
                 title="新建并收藏"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-soft disabled:opacity-35"
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-fg disabled:opacity-35"
               >
                 {busyId === '__new__' ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} strokeWidth={1.7} />}
               </button>

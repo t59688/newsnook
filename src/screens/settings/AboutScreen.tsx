@@ -111,7 +111,7 @@ export function AboutScreen({
             </span>
           </h2>
 
-          <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-cinnabar">
+          <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-cinnabar-fg">
             {ABOUT_CONFIG.subtitle}
           </p>
 
@@ -323,7 +323,7 @@ export function AboutScreen({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[14px] font-medium text-paper">公众号</span>
-                  <span className="inline-flex items-center rounded bg-cinnabar/10 px-1.5 py-0.5 font-mono text-[9px] text-cinnabar">
+                  <span className="inline-flex items-center rounded bg-cinnabar/10 px-1.5 py-0.5 font-mono text-[9px] text-cinnabar-fg">
                     专栏
                   </span>
                 </div>
@@ -360,7 +360,7 @@ export function AboutScreen({
       <SettingsSection variant="plain" title="架构特性">
         <div className="page-x grid grid-cols-2 gap-2.5 pt-1">
           <div className="rounded-xl border border-haze bg-ink/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-cinnabar">
+            <div className="flex items-center gap-1.5 text-cinnabar-fg">
               <ShieldCheck size={15} strokeWidth={1.75} />
               <span className="font-mono text-[10px] tracking-wider">本地存储 / LOCAL</span>
             </div>
@@ -371,7 +371,7 @@ export function AboutScreen({
           </div>
 
           <div className="rounded-xl border border-haze bg-ink/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-cinnabar">
+            <div className="flex items-center gap-1.5 text-cinnabar-fg">
               <HardDrive size={15} strokeWidth={1.75} />
               <span className="font-mono text-[10px] tracking-wider">离线优先 / OFFLINE</span>
             </div>
@@ -382,7 +382,7 @@ export function AboutScreen({
           </div>
 
           <div className="rounded-xl border border-haze bg-ink/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-cinnabar">
+            <div className="flex items-center gap-1.5 text-cinnabar-fg">
               <Layers size={15} strokeWidth={1.75} />
               <span className="font-mono text-[10px] tracking-wider">静态源表 / REGISTRY</span>
             </div>
@@ -393,7 +393,7 @@ export function AboutScreen({
           </div>
 
           <div className="rounded-xl border border-haze bg-ink/60 p-3.5">
-            <div className="flex items-center gap-1.5 text-cinnabar">
+            <div className="flex items-center gap-1.5 text-cinnabar-fg">
               <Languages size={15} strokeWidth={1.75} />
               <span className="font-mono text-[10px] tracking-wider">双语翻译 / TRANSLATION</span>
             </div>

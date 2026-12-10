@@ -47,7 +47,7 @@ export function TypographyScreen({ prefs, onChange, onReset, onBack }: Props) {
     >
       <div className="page-x pt-5">
         <div className="mx-auto max-w-3xl rounded-2xl border border-haze bg-ink-raised/60 px-5 py-5">
-          <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-soft">
+          <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
             <span className="h-px w-5 bg-cinnabar" aria-hidden />
             预览
           </p>

@@ -272,7 +272,7 @@ export function WikiSearchBrowserSheet({
               className="wiki-nav-btn"
             >
               {session.state.loading ? (
-                <Square size={13} className="text-cinnabar" />
+                <Square size={13} className="text-cinnabar-fg" />
               ) : (
                 <RefreshCw size={14} />
               )}
@@ -302,7 +302,7 @@ export function WikiSearchBrowserSheet({
       <div className="relative min-h-0 flex-1 overflow-hidden bg-ink">
         {!isAndroid ? (
           <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center text-paper">
-            <div className="mb-3 rounded-full bg-haze/25 p-3 text-cinnabar-soft">
+            <div className="mb-3 rounded-full bg-haze/25 p-3 text-cinnabar-fg">
               <Search size={26} />
             </div>
             <h3 className="mb-1 text-[15px] font-semibold">Web 开发预览</h3>

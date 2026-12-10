@@ -107,7 +107,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cinnabar);
+    outline: 2px solid var(--color-cinnabar-fg);
     outline-offset: 2px;
   }
 

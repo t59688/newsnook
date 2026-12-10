@@ -136,7 +136,7 @@ export function CategoryEditScreen({
           type="button"
           disabled={!isValid}
           onClick={() => handleSubmit()}
-          className="shrink-0 rounded-full border border-cinnabar bg-cinnabar/20 px-4 py-1.5 font-mono text-[11px] font-medium tracking-[0.12em] text-cinnabar-soft transition-all duration-150 hover:bg-cinnabar/30 disabled:border-haze disabled:bg-transparent disabled:text-paper-faint/50"
+          className="shrink-0 rounded-full border border-cinnabar-fg bg-cinnabar/20 px-4 py-1.5 font-mono text-[11px] font-medium tracking-[0.12em] text-cinnabar-fg transition-all duration-150 hover:bg-cinnabar/30 disabled:border-haze disabled:bg-transparent disabled:text-paper-faint/50"
         >
           {isEditing ? '保存' : '创建'}
         </button>
@@ -146,7 +146,7 @@ export function CategoryEditScreen({
       <div className="page-x pt-3 pb-1">
         <div className="rounded-2xl border border-haze/80 bg-ink-raised/60 p-3.5 backdrop-blur-sm">
           <div className="flex items-center gap-1.5 text-[11px] text-paper-faint">
-            <PanelTop size={13} className="text-cinnabar-soft" />
+            <PanelTop size={13} className="text-cinnabar-fg" />
             <span className="font-mono tracking-wider">顶栏预览</span>
           </div>
 
@@ -186,7 +186,7 @@ export function CategoryEditScreen({
               maxLength={16}
               onChange={(e) => handleLabelChange(e.target.value)}
               placeholder="例如：海外精选、深度阅读、我的专栏"
-              className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14.5px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14.5px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
             />
             {reservedLabel && (
               <p className="mt-1.5 flex items-center gap-1 font-mono text-[11px] text-rose-400">
@@ -229,7 +229,7 @@ export function CategoryEditScreen({
               maxLength={6}
               onChange={(e) => handleShortChange(e.target.value)}
               placeholder={label.trim().slice(0, 4) || '自动截取前 4 字'}
-              className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14.5px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14.5px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
             />
             {reservedShort && (
               <p className="mt-1.5 flex items-center gap-1 font-mono text-[11px] text-rose-400">

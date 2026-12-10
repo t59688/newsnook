@@ -76,7 +76,7 @@ function MediaResourceRow({
           <span className="min-w-0 break-words font-medium text-paper">{title}</span>
           <span className="rounded border border-paper/15 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-paper/65">{mediaResourceFormatLabel(resource)}</span>
           {resource.isAd && (
-            <span className="rounded bg-cinnabar/20 px-1.5 py-0.5 text-[9px] text-cinnabar-soft">疑似广告</span>
+            <span className="rounded bg-cinnabar/20 px-1.5 py-0.5 text-[9px] text-cinnabar-fg">疑似广告</span>
           )}
           {active && (
             <span className="rounded-full border border-paper/25 px-1.5 py-0.5 text-[9px] leading-none text-paper/85">
@@ -164,7 +164,7 @@ export function MediaResourceOverlay({
             right: 'calc(var(--sar, 0px) + 1rem)',
           }}
         >
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar-fg">
             <ListVideo size={13} strokeWidth={2} />
           </span>
           <span className="font-mono text-[12px] font-medium tracking-[0.03em]">嗅探 {resources.length}</span>

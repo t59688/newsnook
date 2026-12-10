@@ -35,12 +35,12 @@ function ProgressRing({ metric }: { metric: LinuxDoTrustMetric }) {
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
-            className={metric.met ? 'text-[#20c36b]' : 'text-cinnabar'}
+            className={metric.met ? 'text-[#20c36b]' : 'text-cinnabar-fg'}
           />
         </svg>
         <div className="absolute inset-0 grid place-items-center">
           <div className="leading-none">
-            <div className={'font-mono text-[12px] font-bold ' + (metric.met ? 'text-[#20c36b]' : 'text-cinnabar')}>
+            <div className={'font-mono text-[12px] font-bold ' + (metric.met ? 'text-[#20c36b]' : 'text-cinnabar-fg')}>
               {displayNumber(metric.current, metric.currentText)}
             </div>
             <div className="mt-1 font-mono text-[8.5px] text-paper-faint">/ {displayNumber(metric.target, metric.targetText)}</div>
@@ -58,7 +58,7 @@ function ProgressRow({ metric }: { metric: LinuxDoTrustMetric }) {
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3 text-[10.5px] sm:text-[11px]">
         <span className="font-medium text-paper-muted">{metric.label}</span>
-        <span className={'shrink-0 font-mono font-semibold ' + (metric.met ? 'text-[#20c36b]' : 'text-cinnabar')}>
+        <span className={'shrink-0 font-mono font-semibold ' + (metric.met ? 'text-[#20c36b]' : 'text-cinnabar-fg')}>
           {displayNumber(metric.current, metric.currentText)}/{displayNumber(metric.target, metric.targetText)}
         </span>
       </div>
@@ -78,7 +78,7 @@ function QuotaCard({ metric }: { metric: LinuxDoTrustMetric }) {
     <div className="rounded-2xl border border-haze/65 bg-ink-raised/55 px-3.5 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[10.5px] font-medium text-paper-muted">{metric.label}</span>
-        <span className={'font-mono text-[10px] font-semibold ' + (metric.met ? 'text-paper-faint' : 'text-cinnabar')}>
+        <span className={'font-mono text-[10px] font-semibold ' + (metric.met ? 'text-paper-faint' : 'text-cinnabar-fg')}>
           {displayNumber(metric.current, metric.currentText)} / {displayNumber(metric.target, metric.targetText)}
         </span>
       </div>
@@ -97,14 +97,14 @@ function QuotaCard({ metric }: { metric: LinuxDoTrustMetric }) {
 function VetoCard({ item }: { item: LinuxDoTrustVeto }) {
   return (
     <div className={'flex items-center gap-3 rounded-2xl border px-3.5 py-3 ' + (item.met ? 'border-[#20c36b]/25 bg-[#20c36b]/[0.07]' : 'border-cinnabar/25 bg-cinnabar/[0.07]')}>
-      <span className={'grid h-7 w-7 shrink-0 place-items-center rounded-full ' + (item.met ? 'bg-[#20c36b]/12 text-[#20c36b]' : 'bg-cinnabar/12 text-cinnabar')}>
+      <span className={'grid h-7 w-7 shrink-0 place-items-center rounded-full ' + (item.met ? 'bg-[#20c36b]/12 text-[#20c36b]' : 'bg-cinnabar/12 text-cinnabar-fg')}>
         <Check size={14} strokeWidth={2.4} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[10.5px] font-semibold text-paper">{item.label}</span>
         {item.description ? <span className="mt-0.5 block truncate text-[9px] text-paper-faint">{item.description}</span> : null}
       </span>
-      <span className={'shrink-0 font-mono text-[11px] font-bold ' + (item.met ? 'text-[#20c36b]' : 'text-cinnabar')}>{item.valueText}</span>
+      <span className={'shrink-0 font-mono text-[11px] font-bold ' + (item.met ? 'text-[#20c36b]' : 'text-cinnabar-fg')}>{item.valueText}</span>
     </div>
   )
 }
@@ -197,7 +197,7 @@ export function TrustLevelView({ session }: { session: LinuxDoSessionSnapshot })
             <h2 className="truncate text-[15px] font-bold tracking-[-0.02em] text-paper sm:text-[17px]">{data.title}</h2>
             <p className="mt-1 truncate text-[9.5px] text-paper-faint sm:text-[10px]">{subtitle}</p>
           </div>
-          <span className={'shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold ' + (data.achieved ? 'bg-[#20c36b]/10 text-[#20c36b]' : 'bg-cinnabar/10 text-cinnabar')}>
+          <span className={'shrink-0 rounded-full px-2.5 py-1 text-[9px] font-semibold ' + (data.achieved ? 'bg-[#20c36b]/10 text-[#20c36b]' : 'bg-cinnabar/10 text-cinnabar-fg')}>
             {data.statusLabel}
           </span>
         </header>
@@ -229,7 +229,7 @@ export function TrustLevelView({ session }: { session: LinuxDoSessionSnapshot })
 
           <footer className="mt-4 border-t border-haze/55 pt-3">
             {data.footnote ? <p className="text-[9px] leading-5 text-paper-faint">{data.footnote}</p> : null}
-            <p className={'mt-1 text-[10px] font-semibold ' + (data.achieved ? 'text-[#20c36b]' : 'text-cinnabar')}>{data.resultText}</p>
+            <p className={'mt-1 text-[10px] font-semibold ' + (data.achieved ? 'text-[#20c36b]' : 'text-cinnabar-fg')}>{data.resultText}</p>
           </footer>
 
           {error ? (

@@ -82,7 +82,7 @@ export function RssHubSubscriptionRebindScreen({ source, instances, onChange, on
     <div className="page-x space-y-4 pt-4 pb-7">
       <section className="rounded-2xl border border-haze bg-ink-raised/75 p-4 shadow-[var(--shadow-lift)]">
         <div className="flex items-center gap-2.5">
-          <RadioTower size={17} className="text-cinnabar-soft" strokeWidth={1.7} />
+          <RadioTower size={17} className="text-cinnabar-fg" strokeWidth={1.7} />
           <p className="min-w-0 truncate text-[13.5px] font-medium text-paper">{source.name}</p>
         </div>
         <p className="mt-2 break-all font-mono text-[10.5px] leading-relaxed text-paper-faint">{route}</p>
@@ -92,7 +92,7 @@ export function RssHubSubscriptionRebindScreen({ source, instances, onChange, on
       </section>
 
       {isSensitive ? (
-        <p role="alert" className="rounded-2xl border border-cinnabar/30 bg-cinnabar/8 px-4 py-3 text-[12px] leading-relaxed text-cinnabar-soft">
+        <p role="alert" className="rounded-2xl border border-cinnabar/30 bg-cinnabar/8 px-4 py-3 text-[12px] leading-relaxed text-cinnabar-fg">
           此订阅含有可能敏感的参数。为避免向其他服务器泄露信息，不支持跨实例迁移。
         </p>
       ) : (
@@ -109,17 +109,17 @@ export function RssHubSubscriptionRebindScreen({ source, instances, onChange, on
             {candidateUrl ?? '尚无已启用的 RSSHub 实例'}
           </p>
           <button type="button" onClick={() => void check()} disabled={!candidateUrl || loading}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-cinnabar/35 bg-cinnabar/10 px-4 text-[12px] text-cinnabar-soft transition-colors hover:bg-cinnabar/15 disabled:opacity-40">
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-cinnabar/35 bg-cinnabar/10 px-4 text-[12px] text-cinnabar-fg transition-colors hover:bg-cinnabar/15 disabled:opacity-40">
             {loading ? <Loader2 size={14} className="animate-spin" /> : null}
             {loading ? '正在检测…' : '检测订阅'}
           </button>
           {preview?.ok ? (
             <div role="status" className="flex items-start gap-2 rounded-xl bg-cinnabar/8 px-3.5 py-3 text-[12px] text-paper-muted">
-              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+              <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-cinnabar-fg" />
               <span>检测成功 · 本次返回 {preview.itemCount} 条文章</span>
             </div>
           ) : preview || error ? (
-            <p role="alert" className="flex items-start gap-2 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12px] text-cinnabar-soft">
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12px] text-cinnabar-fg">
               <AlertCircle size={15} className="mt-0.5 shrink-0" />
               <span>{error ?? (preview && !preview.ok ? preview.message : '检测失败')}</span>
             </p>

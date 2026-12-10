@@ -144,7 +144,7 @@ function PrestoreControls({ prestore }: { prestore: PrestoreStorageState }) {
 
           {prestore.enabled && (
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-haze pt-4">
-              <span className={`min-w-0 flex-1 font-mono text-[10px] ${prestore.error ? 'text-cinnabar-soft' : 'text-paper-faint'}`}>
+              <span className={`min-w-0 flex-1 font-mono text-[10px] ${prestore.error ? 'text-cinnabar-fg' : 'text-paper-faint'}`}>
                 {prestore.error ?? progressText}
               </span>
               <button

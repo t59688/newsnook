@@ -62,7 +62,7 @@ export function CommentCard({ comment }: Props) {
                 </span>
               )}
               {comment.isHot && (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.2 text-[9px] font-medium bg-cinnabar/15 text-cinnabar">
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.2 text-[9px] font-medium bg-cinnabar/15 text-cinnabar-fg">
                   <Flame size={10} />
                   热门
                 </span>
@@ -78,7 +78,7 @@ export function CommentCard({ comment }: Props) {
         <div className="flex shrink-0 items-center gap-2 text-[11px] text-paper-faint">
           {comment.voteCount > 0 && (
             <span className="inline-flex items-center gap-0.5 text-paper-muted">
-              <ThumbsUp size={12} className="text-cinnabar/80" />
+              <ThumbsUp size={12} className="text-cinnabar-fg/80" />
               {comment.voteCount}
             </span>
           )}

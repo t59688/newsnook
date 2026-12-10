@@ -70,16 +70,16 @@ const SOCIAL_PROVIDERS: Array<{ id: SocialProvider; label: string; monogram: str
 ]
 
 const PRIMARY_BUTTON =
-  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-2 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25 disabled:opacity-40'
+  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-2 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25 disabled:opacity-40'
 const SECONDARY_BUTTON =
   'rounded-full border border-haze px-4 py-2 font-mono text-[11px] text-paper-muted transition-colors hover:text-paper disabled:opacity-40'
 /** 表单主动作：整行可点，拇指友好 */
 const CTA_BUTTON =
-  'flex w-full items-center justify-center gap-2 rounded-xl border border-cinnabar/70 bg-cinnabar/15 px-4 py-3 text-[13.5px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25 disabled:opacity-40'
+  'flex w-full items-center justify-center gap-2 rounded-xl border border-cinnabar/70 bg-cinnabar/15 px-4 py-3 text-[13.5px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25 disabled:opacity-40'
 const FIELD_CLASS =
   'w-full rounded-xl border bg-ink px-3.5 py-3 text-[14px] text-paper outline-none placeholder:text-paper-faint focus:border-cinnabar/50'
 const FIELD_LABEL = 'mb-1.5 block font-mono text-[10px] tracking-[0.16em] text-paper-faint'
-const FIELD_HINT = 'mt-1.5 text-[11px] leading-relaxed text-cinnabar-soft'
+const FIELD_HINT = 'mt-1.5 text-[11px] leading-relaxed text-cinnabar-fg'
 
 type AuthMode = 'sign-in' | 'sign-up' | 'forgot'
 
@@ -116,9 +116,9 @@ function StatusIcon({ status }: { status: SyncStatus }) {
   if (status.phase === 'offline')
     return <CloudOff size={13} strokeWidth={1.8} className="text-paper-faint" />
   if (status.phase === 'paused' || status.phase === 'error')
-    return <CircleAlert size={13} strokeWidth={1.8} className="text-cinnabar-soft" />
+    return <CircleAlert size={13} strokeWidth={1.8} className="text-cinnabar-fg" />
   if (status.conflictCount > 0)
-    return <AlertTriangle size={13} strokeWidth={1.8} className="text-cinnabar-soft" />
+    return <AlertTriangle size={13} strokeWidth={1.8} className="text-cinnabar-fg" />
   return <Check size={13} strokeWidth={1.8} className="text-paper-faint" />
 }
 
@@ -615,7 +615,7 @@ export function AccountSyncScreen({ account, sync, runtime, onBack }: Props) {
           <div className="mx-auto w-full max-w-md">
             <Card>
               {bootstrapError && (
-                <p className="mb-3 flex items-start gap-2 rounded-xl border border-cinnabar/40 bg-cinnabar/10 px-3 py-2.5 text-[12px] leading-relaxed text-cinnabar-soft">
+                <p className="mb-3 flex items-start gap-2 rounded-xl border border-cinnabar/40 bg-cinnabar/10 px-3 py-2.5 text-[12px] leading-relaxed text-cinnabar-fg">
                   <CircleAlert size={14} strokeWidth={1.8} className="mt-0.5 shrink-0" />
                   <span className="min-w-0">{bootstrapError}</span>
                 </p>
@@ -755,7 +755,7 @@ export function AccountSyncScreen({ account, sync, runtime, onBack }: Props) {
                     <AlertTriangle
                       size={17}
                       strokeWidth={1.6}
-                      className="mt-0.5 shrink-0 text-cinnabar-soft"
+                      className="mt-0.5 shrink-0 text-cinnabar-fg"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-[13.5px] font-medium text-paper">
@@ -786,7 +786,7 @@ export function AccountSyncScreen({ account, sync, runtime, onBack }: Props) {
               <Card>
                 {deviceError && (
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <p className="min-w-0 text-[12px] text-cinnabar-soft">{deviceError}</p>
+                    <p className="min-w-0 text-[12px] text-cinnabar-fg">{deviceError}</p>
                     <button type="button" onClick={() => void loadDevices()} className={SECONDARY_BUTTON}>
                       重试
                     </button>
@@ -828,7 +828,7 @@ export function AccountSyncScreen({ account, sync, runtime, onBack }: Props) {
                                       {formatDeviceLabel(device)}
                                     </span>
                                     {device.current && (
-                                      <span className="shrink-0 rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] tracking-[0.1em] text-cinnabar-soft">
+                                      <span className="shrink-0 rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] tracking-[0.1em] text-cinnabar-fg">
                                         本机
                                       </span>
                                     )}
@@ -1078,7 +1078,7 @@ function FirstSyncOption({
           <Icon
             size={16}
             strokeWidth={1.6}
-            className={recommended ? 'text-cinnabar-soft' : 'text-paper-muted'}
+            className={recommended ? 'text-cinnabar-fg' : 'text-paper-muted'}
           />
         )}
       </span>
@@ -1086,7 +1086,7 @@ function FirstSyncOption({
         <span className="flex items-center gap-2">
           <span className="text-[13.5px] font-medium text-paper">{title}</span>
           {recommended && (
-            <span className="rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] tracking-[0.1em] text-cinnabar-soft">
+            <span className="rounded-full border border-cinnabar/50 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] tracking-[0.1em] text-cinnabar-fg">
               推荐
             </span>
           )}

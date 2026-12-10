@@ -259,7 +259,7 @@ const SpeedReadThinkingBlock = memo(function SpeedReadThinkingBlock({
         <Lightbulb
           size={14}
           strokeWidth={1.6}
-          className={`mt-0.5 shrink-0 ${thinkingPhase ? 'text-cinnabar-soft' : 'text-paper-faint'}`}
+          className={`mt-0.5 shrink-0 ${thinkingPhase ? 'text-cinnabar-fg' : 'text-paper-faint'}`}
         />
         <div className="min-w-0 flex-1">
           <div className="flex min-h-[19px] items-center gap-2">
@@ -268,7 +268,7 @@ const SpeedReadThinkingBlock = memo(function SpeedReadThinkingBlock({
               <ThinkingElapsedLabel active={thinkingPhase} />
               秒）
             </span>
-            {thinkingPhase && <LoaderCircle size={11} className="shrink-0 animate-spin text-cinnabar-soft" />}
+            {thinkingPhase && <LoaderCircle size={11} className="shrink-0 animate-spin text-cinnabar-fg" />}
           </div>
           <ThinkingPreviewRail text={previewText} active={thinkingPhase} expanded={expanded} />
         </div>
@@ -473,19 +473,19 @@ export function AiSpeedReadPanel({
         }}
       >
         <div className="flex items-center gap-3 border-b border-haze px-4 py-3.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cinnabar/10 text-cinnabar-soft">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cinnabar/10 text-cinnabar-fg">
             <ScrollText size={17} strokeWidth={1.7} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h2 className="text-[15px] font-semibold tracking-[0.01em] text-paper">AI 速读</h2>
               {scopeLabel && (
-                <span className="rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2 py-0.5 font-mono text-[9px] tracking-[0.08em] text-cinnabar-soft">
+                <span className="rounded-full border border-cinnabar/25 bg-cinnabar/8 px-2 py-0.5 font-mono text-[9px] tracking-[0.08em] text-cinnabar-fg">
                   {scopeLabel}
                 </span>
               )}
               {state === 'loading' && (
-                <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.08em] text-cinnabar-soft">
+                <span className="inline-flex items-center gap-1 font-mono text-[9.5px] tracking-[0.08em] text-cinnabar-fg">
                   <LoaderCircle size={10} className="animate-spin" />
                   生成中
                 </span>
@@ -519,11 +519,11 @@ export function AiSpeedReadPanel({
         <div ref={contentRef} className="scroll-hidden min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
           {state === 'error' ? (
             <div role="alert" className="rounded-xl border border-cinnabar/30 bg-cinnabar/10 p-4">
-              <p className="text-[13px] leading-relaxed text-cinnabar-soft">{error}</p>
+              <p className="text-[13px] leading-relaxed text-cinnabar-fg">{error}</p>
               <button
                 type="button"
                 onClick={onRetry}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cinnabar/35 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-soft hover:bg-cinnabar/15"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-cinnabar/35 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-fg hover:bg-cinnabar/15"
               >
                 <RefreshCw size={11} strokeWidth={1.8} />
                 重新生成
@@ -541,12 +541,12 @@ export function AiSpeedReadPanel({
 
               {safeHtml ? (
                 <div
-                  className="speed-read-markdown text-[15px] leading-[1.82] text-paper-muted [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:font-mono [&_h2]:text-[11px] [&_h2]:font-semibold [&_h2]:tracking-[0.12em] [&_h2]:text-paper [&_h2:first-child]:mt-0 [&_p]:my-2.5 [&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_li]:pl-0.5 [&_strong]:font-semibold [&_strong]:text-paper [&_a]:text-cinnabar-soft [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-ink [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-cinnabar/35 [&_blockquote]:pl-3 [&_blockquote]:text-paper-faint"
+                  className="speed-read-markdown text-[15px] leading-[1.82] text-paper-muted [&_h2]:mt-6 [&_h2]:mb-2.5 [&_h2]:font-mono [&_h2]:text-[11px] [&_h2]:font-semibold [&_h2]:tracking-[0.12em] [&_h2]:text-paper [&_h2:first-child]:mt-0 [&_p]:my-2.5 [&_ul]:my-2.5 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5 [&_ol]:my-2.5 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_li]:pl-0.5 [&_strong]:font-semibold [&_strong]:text-paper [&_a]:text-cinnabar-fg [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-ink [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[12px] [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-cinnabar/35 [&_blockquote]:pl-3 [&_blockquote]:text-paper-faint"
                   dangerouslySetInnerHTML={{ __html: safeHtml }}
                 />
               ) : (
                 <div className="flex items-center gap-2 py-6 font-mono text-[11px] text-paper-faint">
-                  <LoaderCircle size={13} className={state === 'loading' ? 'animate-spin text-cinnabar-soft' : ''} />
+                  <LoaderCircle size={13} className={state === 'loading' ? 'animate-spin text-cinnabar-fg' : ''} />
                   {state === 'cancelled' ? '生成已停止' : status || '正在阅读全文并提炼重点…'}
                 </div>
               )}
@@ -561,7 +561,7 @@ export function AiSpeedReadPanel({
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="shrink-0 font-mono text-[10px] text-cinnabar-soft hover:text-cinnabar"
+                    className="shrink-0 font-mono text-[10px] text-cinnabar-fg hover:text-cinnabar-fg"
                   >
                     重新生成
                   </button>

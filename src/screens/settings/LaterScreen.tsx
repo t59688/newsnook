@@ -48,7 +48,7 @@ export function LaterScreen({ later, onOpen, onRemoveLater, onBack }: Props) {
                 type="button"
                 aria-label="移出稍后读"
                 onClick={() => onRemoveLater(article.id)}
-                className="mt-1 p-1.5 text-paper-faint transition-colors hover:text-cinnabar"
+                className="mt-1 p-1.5 text-paper-faint transition-colors hover:text-cinnabar-fg"
               >
                 <X size={15} strokeWidth={1.6} />
               </button>

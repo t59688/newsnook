@@ -720,7 +720,7 @@ export function CustomSourcesScreen({
             <button
               type="button"
               onClick={openAddModal}
-              className="flex items-center gap-1 shrink-0 rounded-full border border-cinnabar bg-cinnabar/20 px-3.5 py-1.5 font-mono text-[10.5px] font-medium tracking-[0.1em] text-cinnabar-soft transition-colors hover:bg-cinnabar/30"
+              className="flex items-center gap-1 shrink-0 rounded-full border border-cinnabar-fg bg-cinnabar/20 px-3.5 py-1.5 font-mono text-[10.5px] font-medium tracking-[0.1em] text-cinnabar-fg transition-colors hover:bg-cinnabar/30"
             >
               <Plus size={13} strokeWidth={2.4} />
               添加订阅
@@ -746,7 +746,7 @@ export function CustomSourcesScreen({
             onClick={openAddModal}
             className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-haze/90 bg-ink-raised/60 p-4 text-center transition-all hover:border-cinnabar/60 hover:bg-cinnabar/5"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-cinnabar/40 bg-cinnabar/15 text-cinnabar-soft">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-cinnabar/40 bg-cinnabar/15 text-cinnabar-fg">
               <Rss size={18} />
             </div>
             <div>
@@ -765,7 +765,7 @@ export function CustomSourcesScreen({
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-full border border-haze bg-paper/5 text-paper-muted">
               {importing ? (
-                <Loader2 size={18} className="animate-spin text-cinnabar-soft" />
+                <Loader2 size={18} className="animate-spin text-cinnabar-fg" />
               ) : (
                 <Upload size={18} />
               )}
@@ -833,7 +833,7 @@ export function CustomSourcesScreen({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="搜索自建信源名称、网址或标签..."
-                    className="w-full rounded-xl border border-haze bg-ink-raised/60 py-2 pr-9 pl-9 text-[13px] text-paper placeholder-paper-faint/50 transition-colors focus:border-cinnabar focus:outline-none"
+                    className="w-full rounded-xl border border-haze bg-ink-raised/60 py-2 pr-9 pl-9 text-[13px] text-paper placeholder-paper-faint/50 transition-colors focus:border-cinnabar-fg focus:outline-none"
                   />
                   {searchQuery && (
                     <button
@@ -1001,7 +1001,7 @@ export function CustomSourcesScreen({
                             aria-hidden
                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
                               selected
-                                ? 'border-cinnabar bg-cinnabar text-ink'
+                                ? 'border-cinnabar-fg bg-cinnabar text-ink'
                                 : 'border-haze bg-paper/5 text-transparent'
                             }`}
                           >
@@ -1010,7 +1010,7 @@ export function CustomSourcesScreen({
                         )}
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
-                            <span className="rounded-md border border-cinnabar/30 bg-cinnabar/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-cinnabar-soft">
+                            <span className="rounded-md border border-cinnabar/30 bg-cinnabar/10 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-cinnabar-fg">
                               {source.kind === 'web-catalog' ? '目录' : source.label || '自定义'}
                             </span>
                             <span className="truncate text-[14.5px] font-medium text-paper">
@@ -1120,7 +1120,7 @@ export function CustomSourcesScreen({
                     value={inputUrl}
                     onChange={(e) => { probeController.current?.abort(); probeController.current = null; setProbing(false); setInputUrl(e.target.value); setProbedRssHub(null); setProbeError(null); setProbeCatalogHit(null); setProbeDiscoveredFeeds([]) }}
                     placeholder="https://example.com/feed.xml 或 rsshub://站点/路由"
-                    className="min-w-0 flex-1 rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
                   />
                   <button
                     type="button"
@@ -1134,7 +1134,7 @@ export function CustomSourcesScreen({
                 </div>
 
                 {probedRssHub && (
-                  <p role="status" className="mt-1.5 text-[11px] text-cinnabar-soft">
+                  <p role="status" className="mt-1.5 text-[11px] text-cinnabar-fg">
                     RSSHub 已验证 · {new URL(probedRssHub.url).hostname}
                   </p>
                 )}
@@ -1171,7 +1171,7 @@ export function CustomSourcesScreen({
 
                 {probeDiscoveredFeeds.length > 0 && (
                   <div className="mt-2 rounded-xl border border-cinnabar/30 bg-cinnabar/5 p-2.5">
-                    <span className="block font-mono text-[10px] text-cinnabar-soft">
+                    <span className="block font-mono text-[10px] text-cinnabar-fg">
                       发现以下 Feed，点击应用：
                     </span>
                     <div className="mt-1 space-y-1">
@@ -1215,7 +1215,7 @@ export function CustomSourcesScreen({
                       if (!inputLabel) setInputLabel(e.target.value.slice(0, 4))
                     }}
                     placeholder="如：少数派、阮一峰网络日志"
-                    className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
                   />
                 </div>
 
@@ -1230,7 +1230,7 @@ export function CustomSourcesScreen({
                     value={inputLabel}
                     onChange={(e) => setInputLabel(e.target.value)}
                     placeholder={inputName.slice(0, 4) || '短名'}
-                    className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-haze bg-ink-raised px-3 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
                   />
                 </div>
               </div>
@@ -1244,7 +1244,7 @@ export function CustomSourcesScreen({
                   <button
                     type="button"
                     onClick={() => setCategoryPickerOpen(true)}
-                    className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-left text-[13.5px] text-paper transition-colors hover:border-paper-faint/40 focus:border-cinnabar focus:outline-none active:scale-[0.99]"
+                    className="mt-1.5 flex w-full items-center justify-between gap-2 rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-left text-[13.5px] text-paper transition-colors hover:border-paper-faint/40 focus:border-cinnabar-fg focus:outline-none active:scale-[0.99]"
                   >
                     <span className="min-w-0 flex-1 truncate text-paper">
                       {selectedCategoryLabel}
@@ -1265,7 +1265,7 @@ export function CustomSourcesScreen({
                 <button
                   type="submit"
                   disabled={!inputUrl.trim()}
-                  className="flex items-center gap-1.5 rounded-full border border-cinnabar bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/35 disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-full border border-cinnabar-fg bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/35 disabled:opacity-40"
                 >
                   <Check size={14} />
                   {editingSourceId ? '保存修改' : '确认添加'}
@@ -1407,7 +1407,7 @@ export function CustomSourcesScreen({
                   type="button"
                   disabled={importing || !opmlDraftText.trim()}
                   onClick={() => void parseOpmlText(opmlDraftText)}
-                  className="flex items-center gap-1.5 rounded-full border border-cinnabar bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/35 disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-full border border-cinnabar-fg bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/35 disabled:opacity-40"
                 >
                   {importing ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
                   解析并预览
@@ -1447,7 +1447,7 @@ export function CustomSourcesScreen({
             <div className="space-y-4 py-4">
               <div className="flex items-center justify-between rounded-2xl border border-haze bg-ink-raised p-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar-soft">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar-fg">
                     <Rss size={20} />
                   </div>
                   <div>
@@ -1469,7 +1469,7 @@ export function CustomSourcesScreen({
                     type="checkbox"
                     checked={importCategoriesOption}
                     onChange={(e) => setImportCategoriesOption(e.target.checked)}
-                    className="mt-0.5 rounded border-haze text-cinnabar focus:ring-0"
+                    className="mt-0.5 rounded border-haze text-cinnabar-fg focus:ring-0"
                   />
                   <div>
                     <span className="block text-[13.5px] font-medium text-paper">
@@ -1500,7 +1500,7 @@ export function CustomSourcesScreen({
               </div>
 
               {opmlResult.sources.length > OPML_IMPORT_SOFT_LIMIT && (
-                <p className="rounded-2xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-3 text-[12px] leading-relaxed text-cinnabar-soft">
+                <p className="rounded-2xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-3 text-[12px] leading-relaxed text-cinnabar-fg">
                   本次超过 {OPML_IMPORT_SOFT_LIMIT} 个源，导入后刷新可能较慢、更耗电。可分批导入或拆分分类。
                 </p>
               )}
@@ -1517,7 +1517,7 @@ export function CustomSourcesScreen({
               <button
                 type="button"
                 onClick={handleConfirmOpmlImport}
-                className="flex items-center gap-1.5 rounded-full border border-cinnabar bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/35"
+                className="flex items-center gap-1.5 rounded-full border border-cinnabar-fg bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/35"
               >
                 <ArrowDownToLine size={14} />
                 导入全部 ({opmlResult.sources.length})
@@ -1555,7 +1555,7 @@ export function CustomSourcesScreen({
                   name="exportScope"
                   checked={!exportIncludeBuiltin}
                   onChange={() => setExportIncludeBuiltin(false)}
-                  className="text-cinnabar focus:ring-0"
+                  className="text-cinnabar-fg focus:ring-0"
                 />
                 <div>
                   <span className="block text-[14px] font-medium text-paper">
@@ -1573,7 +1573,7 @@ export function CustomSourcesScreen({
                   name="exportScope"
                   checked={exportIncludeBuiltin}
                   onChange={() => setExportIncludeBuiltin(true)}
-                  className="text-cinnabar focus:ring-0"
+                  className="text-cinnabar-fg focus:ring-0"
                 />
                 <div>
                   <span className="block text-[14px] font-medium text-paper">
@@ -1597,7 +1597,7 @@ export function CustomSourcesScreen({
               <button
                 type="button"
                 onClick={handleExportOpml}
-                className="flex items-center gap-1.5 rounded-full border border-cinnabar bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/35"
+                className="flex items-center gap-1.5 rounded-full border border-cinnabar-fg bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/35"
               >
                 <Download size={14} />
                 下载 OPML 文件

@@ -118,7 +118,7 @@ export const ReaderTranslationMenu = memo(function ReaderTranslationMenu({
           {/* 顶栏：标题与关闭按钮 */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5 text-paper">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar-fg">
                 <Languages size={16} strokeWidth={2} />
               </span>
               <div>
@@ -153,7 +153,7 @@ export const ReaderTranslationMenu = memo(function ReaderTranslationMenu({
                   onClick={() => handleModeChange(id)}
                   className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition-all active:scale-[0.99] ${
                     selected
-                      ? 'border-cinnabar bg-cinnabar/10 shadow-xs ring-1 ring-cinnabar/40'
+                      ? 'border-cinnabar-fg bg-cinnabar/10 shadow-xs ring-1 ring-cinnabar/40'
                       : 'border-haze bg-paper/5 hover:border-paper/20 hover:bg-paper/10'
                   }`}
                 >
@@ -181,7 +181,7 @@ export const ReaderTranslationMenu = memo(function ReaderTranslationMenu({
                     </div>
                   </div>
                   {selected && (
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 text-cinnabar-fg">
                       <Check size={14} strokeWidth={2.4} />
                     </span>
                   )}
@@ -192,12 +192,12 @@ export const ReaderTranslationMenu = memo(function ReaderTranslationMenu({
 
           {/* 报错重试条 */}
           {hasError && onRetry && (
-            <div className="rounded-xl border border-cinnabar/40 bg-cinnabar/10 p-3 text-[12px] text-cinnabar-soft flex items-center justify-between gap-2">
+            <div className="rounded-xl border border-cinnabar/40 bg-cinnabar/10 p-3 text-[12px] text-cinnabar-fg flex items-center justify-between gap-2">
               <span className="truncate">{errorMessage || '部分内容翻译失败'}</span>
               <button
                 type="button"
                 onClick={onRetry}
-                className="shrink-0 font-medium underline hover:text-cinnabar flex items-center gap-1.5"
+                className="shrink-0 font-medium underline hover:text-cinnabar-fg flex items-center gap-1.5"
               >
                 <RefreshCw size={12} strokeWidth={2} /> 重试
               </button>

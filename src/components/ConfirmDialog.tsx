@@ -11,7 +11,7 @@ const DIALOG_CANCEL_CLASS =
 
 /** 弹窗主操作：朱砂描边 + 浅底，明暗主题下字色都用 cinnabar-soft 保证对比度 */
 const DIALOG_CONFIRM_CLASS =
-  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25 disabled:opacity-35'
+  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25 disabled:opacity-35'
 
 export interface OptionPickerItem<T extends string = string> {
   id: T
@@ -131,7 +131,7 @@ export function OptionPickerDialog<T extends string>({
                     )}
                   </span>
                   {checked ? (
-                    <Check size={16} strokeWidth={2.2} className="shrink-0 text-cinnabar" />
+                    <Check size={16} strokeWidth={2.2} className="shrink-0 text-cinnabar-fg" />
                   ) : (
                     <span className="h-4 w-4 shrink-0 rounded-full border border-haze" aria-hidden />
                   )}

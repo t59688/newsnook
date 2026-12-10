@@ -16,6 +16,9 @@
   --color-paper-faint: var(--tone-paper-faint);
   --color-cinnabar: var(--tone-cinnabar);
   --color-cinnabar-soft: var(--tone-cinnabar-soft);
+  /* 前景强调色：图标 / 文字 / 描边 / 焦点环。缺省同强调色；
+     浅底低对比方案（如不二·昼的电光绿）在方案块内覆写为同色相深色。 */
+  --color-cinnabar-fg: var(--tone-cinnabar-fg, var(--tone-cinnabar));
   --color-haze: var(--tone-haze);
 
   --font-display: 'Instrument Serif', 'Noto Serif SC', 'Songti SC', serif;
@@ -527,6 +530,9 @@
   --tone-paper-faint: #69717d;
   --tone-cinnabar: #c8f008;
   --tone-cinnabar-soft: #d8f538;
+  /* 电光绿在纯白底上作前景对比不足：前景换同色相深酸墨（7.8:1），
+     鲜亮 #C8F008 保留给背景填充、边线 tint、信号点与夜读（见 buer.css 法则）。 */
+  --tone-cinnabar-fg: #405800;
   --tone-haze: rgb(var(--tone-paper-rgb) / 0.06);
 
   --tone-body-text: #18191d;

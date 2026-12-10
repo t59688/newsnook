@@ -403,7 +403,7 @@ function FeedView({
               'linuxdo-control inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-medium transition-all duration-150 active:scale-95 ' +
               (feedTabs.some((tab) => tab.id === mode)
                 ? 'border-paper/[0.08] bg-paper/[0.03] text-paper-muted hover:border-paper/[0.14] hover:bg-paper/[0.06] hover:text-paper'
-                : 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar font-semibold shadow-[0_2px_8px_rgba(235,68,54,0.15)]')
+                : 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg font-semibold shadow-[0_2px_8px_rgba(235,68,54,0.15)]')
             }
             aria-label="LinuxDO 主题筛选"
           >
@@ -417,7 +417,7 @@ function FeedView({
             type="button"
             disabled={refreshing || loading}
             onClick={() => void load(true)}
-            className="linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-paper/[0.08] bg-paper/[0.03] text-paper-muted hover:border-cinnabar/40 hover:bg-paper/[0.06] hover:text-cinnabar transition-all duration-150 active:scale-90 disabled:opacity-40"
+            className="linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-paper/[0.08] bg-paper/[0.03] text-paper-muted hover:border-cinnabar/40 hover:bg-paper/[0.06] hover:text-cinnabar-fg transition-all duration-150 active:scale-90 disabled:opacity-40"
             aria-label={refreshing ? '正在刷新' : '刷新'}
           >
             <RefreshCcw size={13} className={refreshing ? 'animate-spin' : ''} />
@@ -437,7 +437,7 @@ function FeedView({
             type="button"
             disabled={loading || refreshing || loadingMore}
             onClick={() => homeRefreshRef.current?.()}
-            className="linuxdo-control rounded-xl bg-cinnabar/15 px-4 py-2 text-[12px] font-medium text-cinnabar-soft disabled:opacity-50"
+            className="linuxdo-control rounded-xl bg-cinnabar/15 px-4 py-2 text-[12px] font-medium text-cinnabar-fg disabled:opacity-50"
           >
             查看 {updates.count(mode)} 个新的或更新过的话题
           </button>
@@ -528,13 +528,13 @@ function FeedView({
                       }}
                       className={'linuxdo-control flex min-h-[60px] items-center gap-3.5 rounded-2xl border px-4 py-3 text-left transition select-none ' + (selected ? 'border-cinnabar/40 bg-cinnabar/[0.09] shadow-sm' : 'border-haze/50 bg-paper/[0.025] hover:border-haze hover:bg-paper/[0.05]')}
                     >
-                      <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ' + (selected ? 'bg-cinnabar/15 text-cinnabar shadow-sm' : 'bg-paper/[0.05] text-paper-muted')}>
+                      <span className={'grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ' + (selected ? 'bg-cinnabar/15 text-cinnabar-fg shadow-sm' : 'bg-paper/[0.05] text-paper-muted')}>
                         {item.id === 'hot' ? <Flame size={18} /> : item.id === 'top' ? <Trophy size={18} /> : item.id === 'read' ? <History size={18} /> : item.id === 'categories' ? <Compass size={18} /> : item.id === 'bookmarks' ? <CheckCircle2 size={18} /> : <MessageCircle size={18} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2 text-[13px] font-semibold text-paper">
                           {item.label}
-                          {selected ? <span className="rounded-full bg-cinnabar/15 px-2 py-0.5 text-[10px] font-medium text-cinnabar-soft">当前</span> : null}
+                          {selected ? <span className="rounded-full bg-cinnabar/15 px-2 py-0.5 text-[10px] font-medium text-cinnabar-fg">当前</span> : null}
                           {needsAuth ? <span className="rounded-full bg-paper/[0.08] px-2 py-0.5 text-[10px] font-medium text-paper-faint">需登录</span> : null}
                         </span>
                         <span className="mt-0.5 block text-[11px] leading-4 text-paper-faint">{item.caption}</span>
@@ -815,7 +815,7 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
               {route.kind === 'feed' ? 'Linux.do' : title}
             </span>
             {route.kind === 'feed' ? (
-              <span className="hidden min-[380px]:inline-flex shrink-0 items-center rounded-full border border-cinnabar/25 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-cinnabar">
+              <span className="hidden min-[380px]:inline-flex shrink-0 items-center rounded-full border border-cinnabar/25 bg-cinnabar/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-cinnabar-fg">
                 Discourse
               </span>
             ) : null}
@@ -825,7 +825,7 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
             <button
               type="button"
               onClick={() => navigate({ kind: 'search' })}
-              className={'linuxdo-icon-button grid h-8 w-8 shrink-0 place-items-center rounded-full transition active:scale-95 ' + (route.kind === 'search' ? 'is-active bg-cinnabar/10 text-cinnabar' : 'text-paper-muted hover:bg-paper/5 hover:text-paper')}
+              className={'linuxdo-icon-button grid h-8 w-8 shrink-0 place-items-center rounded-full transition active:scale-95 ' + (route.kind === 'search' ? 'is-active bg-cinnabar/10 text-cinnabar-fg' : 'text-paper-muted hover:bg-paper/5 hover:text-paper')}
               aria-label="搜索"
             >
               <Search size={15.5} />
@@ -833,7 +833,7 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
             <button
               type="button"
               onClick={() => navigate({ kind: 'notifications' })}
-              className={'linuxdo-icon-button relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition active:scale-95 ' + (route.kind === 'notifications' ? 'is-active bg-cinnabar/10 text-cinnabar' : 'text-paper-muted hover:bg-paper/5 hover:text-paper')}
+              className={'linuxdo-icon-button relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition active:scale-95 ' + (route.kind === 'notifications' ? 'is-active bg-cinnabar/10 text-cinnabar-fg' : 'text-paper-muted hover:bg-paper/5 hover:text-paper')}
               aria-label="通知"
             >
               <Bell size={15.5} />
@@ -850,7 +850,7 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
         </div>
       </header> : null}
 
-      {workspaceError ? <button type="button" onClick={() => setWorkspaceError('')} className="linuxdo-control mx-3 mt-2 rounded-xl border border-cinnabar/25 bg-cinnabar/10 px-3 py-2 text-left text-[10.5px] text-cinnabar-soft">{workspaceError} · 点击关闭</button> : null}
+      {workspaceError ? <button type="button" onClick={() => setWorkspaceError('')} className="linuxdo-control mx-3 mt-2 rounded-xl border border-cinnabar/25 bg-cinnabar/10 px-3 py-2 text-left text-[10.5px] text-cinnabar-fg">{workspaceError} · 点击关闭</button> : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {route.kind === 'feed' ? (
@@ -1009,7 +1009,7 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
       {workspaceNotice ? (
         <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-[calc(5.6rem+var(--sab))] left-1/2 z-[70] w-[min(92vw,32rem)] -translate-x-1/2 animate-in fade-in zoom-in-95 duration-150">
           <div className="flex items-start gap-2 rounded-2xl border border-haze/70 bg-ink-raised/95 px-4 py-2.5 text-[11.5px] font-medium text-paper shadow-2xl backdrop-blur-xl">
-            <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+            <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-cinnabar-fg" />
             <span className="min-w-0 flex-1 leading-5">{workspaceNotice}</span>
           </div>
         </div>

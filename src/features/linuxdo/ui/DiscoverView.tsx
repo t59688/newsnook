@@ -64,7 +64,7 @@ function CategoryCard({
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: catColor }}
             />
-            <span className="truncate text-[13.5px] font-semibold text-paper group-hover:text-cinnabar-soft transition-colors">
+            <span className="truncate text-[13.5px] font-semibold text-paper group-hover:text-cinnabar-fg transition-colors">
               {category.name}
             </span>
           </div>
@@ -78,7 +78,7 @@ function CategoryCard({
           {category.description || '浏览该版块的最新讨论'}
         </p>
       </div>
-      <div className="mt-3 flex items-center justify-end pl-1.5 text-[10px] font-medium text-paper-faint group-hover:text-cinnabar transition-colors">
+      <div className="mt-3 flex items-center justify-end pl-1.5 text-[10px] font-medium text-paper-faint group-hover:text-cinnabar-fg transition-colors">
         <span>进入版块</span>
         <ChevronRight size={12} className="ml-0.5" />
       </div>
@@ -105,7 +105,7 @@ function TagChip({
       onClick={onClick}
       className={`linuxdo-control linuxdo-tag-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium select-none ${
         isRank1
-          ? 'is-rank-1 text-cinnabar dark:text-cinnabar-soft'
+          ? 'is-rank-1 text-cinnabar-fg dark:text-cinnabar-fg'
           : isRank2
           ? 'is-rank-2 text-[#7c3aed] dark:text-[#a78bfa]'
           : isRank3
@@ -405,7 +405,7 @@ export function DiscoverView({
                       style={{ backgroundColor: catColor }}
                     />
                   ) : (
-                    <Tag size={13} className="shrink-0 text-cinnabar-soft" />
+                    <Tag size={13} className="shrink-0 text-cinnabar-fg" />
                   )}
                   <h2 className="truncate text-[15px] font-bold text-paper">
                     {isCategory ? activeCategory?.name : `#${activeScope.name}`}
@@ -424,7 +424,7 @@ export function DiscoverView({
               type="button"
               disabled={itemsLoading || itemsRefreshing}
               onClick={() => void reloadActiveScope()}
-              className="linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper/6 text-paper-muted transition-all hover:bg-paper/12 hover:text-cinnabar active:scale-95 disabled:opacity-40"
+              className="linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper/6 text-paper-muted transition-all hover:bg-paper/12 hover:text-cinnabar-fg active:scale-95 disabled:opacity-40"
               aria-label={itemsRefreshing ? '正在刷新讨论' : '刷新讨论'}
             >
               <RotateCw size={14} className={itemsLoading || itemsRefreshing ? 'animate-spin' : ''} />
@@ -561,7 +561,7 @@ export function DiscoverView({
       <section className="linuxdo-discover-hero rounded-[26px] p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-cinnabar/12 px-3 py-1 text-[10.5px] font-semibold text-cinnabar dark:bg-cinnabar/20 dark:text-cinnabar-soft">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-cinnabar/12 px-3 py-1 text-[10.5px] font-semibold text-cinnabar-fg dark:bg-cinnabar/20 dark:text-cinnabar-fg">
               <Sparkles size={12} />
               <span>探索 Linux.do</span>
             </div>
@@ -572,7 +572,7 @@ export function DiscoverView({
               从真实版块与社区标签中探索优质话题，直连一手经验。
             </p>
           </div>
-          <button type="button" aria-label="刷新发现" disabled={taxonomyRefreshing} onClick={() => void refreshTaxonomy()} className="linuxdo-control grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cinnabar/10 text-cinnabar disabled:opacity-40">
+          <button type="button" aria-label="刷新发现" disabled={taxonomyRefreshing} onClick={() => void refreshTaxonomy()} className="linuxdo-control grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cinnabar/10 text-cinnabar-fg disabled:opacity-40">
             <RotateCw size={18} className={taxonomyRefreshing ? 'animate-spin' : ''} />
           </button>
         </div>
@@ -658,7 +658,7 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={() => setActiveTab('tags')}
-                className="linuxdo-control text-[11px] font-medium text-paper-faint hover:text-cinnabar transition-colors"
+                className="linuxdo-control text-[11px] font-medium text-paper-faint hover:text-cinnabar-fg transition-colors"
               >
                 查看全部 →
               </button>
@@ -679,13 +679,13 @@ export function DiscoverView({
           <div>
             <div className="mb-2.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Grid2X2 size={15} className="text-cinnabar-soft" />
+                <Grid2X2 size={15} className="text-cinnabar-fg" />
                 <h3 className="text-[13px] font-bold text-paper">热门活跃版块</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab('categories')}
-                className="linuxdo-control text-[11px] font-medium text-paper-faint hover:text-cinnabar transition-colors"
+                className="linuxdo-control text-[11px] font-medium text-paper-faint hover:text-cinnabar-fg transition-colors"
               >
                 浏览全部版块 →
               </button>
@@ -708,13 +708,13 @@ export function DiscoverView({
         <div className="mt-5">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Grid2X2 size={15} className="text-cinnabar-soft" />
+              <Grid2X2 size={15} className="text-cinnabar-fg" />
               <h3 className="text-[13px] font-bold text-paper">全部分类版块</h3>
             </div>
             <span className="text-[10.5px] text-paper-faint font-mono">共 {categories.length} 个分类</span>
           </div>
           {categoriesError ? (
-            <button type="button" onClick={() => void refreshTaxonomy()} className="linuxdo-control mb-3 flex w-full items-center justify-between rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.06] px-3.5 py-3 text-left text-[11px] text-cinnabar-soft">
+            <button type="button" onClick={() => void refreshTaxonomy()} className="linuxdo-control mb-3 flex w-full items-center justify-between rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.06] px-3.5 py-3 text-left text-[11px] text-cinnabar-fg">
               <span className="min-w-0 flex-1 truncate">分类加载失败：{categoriesError}</span><span className="ml-3 shrink-0 font-semibold">重试</span>
             </button>
           ) : null}
@@ -764,7 +764,7 @@ export function DiscoverView({
               {tagSearchLoading ? (
                 <div className="flex items-center justify-center gap-2 py-12 text-[12px] text-paper-faint"><Loader2 size={15} className="animate-spin" />正在获取完整结果</div>
               ) : tagSearchError ? (
-                <div className="rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.07] px-4 py-5 text-center text-[12px] text-cinnabar-soft">{tagSearchError}</div>
+                <div className="rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.07] px-4 py-5 text-center text-[12px] text-cinnabar-fg">{tagSearchError}</div>
               ) : filteredTags.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
                   {filteredTags.map((tag) => (
@@ -784,7 +784,7 @@ export function DiscoverView({
           ) : (
             <>
               {tagsError ? (
-                <button type="button" onClick={() => void refreshTaxonomy()} className="linuxdo-control flex w-full items-center justify-between rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.06] px-3.5 py-3 text-left text-[11px] text-cinnabar-soft">
+                <button type="button" onClick={() => void refreshTaxonomy()} className="linuxdo-control flex w-full items-center justify-between rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.06] px-3.5 py-3 text-left text-[11px] text-cinnabar-fg">
                   <span className="min-w-0 flex-1 truncate">标签目录加载失败：{tagsError}</span><span className="ml-3 shrink-0 font-semibold">重试</span>
                 </button>
               ) : null}
@@ -810,7 +810,7 @@ export function DiscoverView({
               <div className="pt-2">
                 <div className="mb-2 flex items-center justify-between text-[12px] font-bold text-paper">
                   <div className="flex items-center gap-1.5">
-                    <Tag size={13} className="text-cinnabar-soft" />
+                    <Tag size={13} className="text-cinnabar-fg" />
                     <span>全部标签</span>
                   </div>
                   <span className="font-mono text-[10px] font-normal text-paper-faint">

@@ -80,7 +80,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
         {/* 头部标题与关闭按钮 */}
         <div className="page-x flex shrink-0 items-center justify-between gap-3 border-b border-haze/50 pt-3 pb-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cinnabar/15 text-cinnabar-fg">
               <Layers3 size={18} strokeWidth={1.8} />
             </div>
             <div className="min-w-0">
@@ -107,7 +107,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
         <div className="scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
           {/* 板块 1：用途与核心优势 */}
           <section className="rounded-2xl border border-haze/70 bg-ink/40 p-3.5 space-y-2">
-            <div className="flex items-center gap-1.5 text-cinnabar">
+            <div className="flex items-center gap-1.5 text-cinnabar-fg">
               <Sparkles size={14} strokeWidth={2} />
               <h3 className="font-display text-[13.5px] font-semibold text-paper">
                 什么是 CMS 独立站点空间？
@@ -135,7 +135,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
           {/* 板块 2：支持添加哪些网站 */}
           <section className="space-y-2.5">
             <div className="flex items-center gap-1.5 px-0.5">
-              <CircleAlert size={14} className="text-cinnabar" />
+              <CircleAlert size={14} className="text-cinnabar-fg" />
               <h3 className="font-display text-[13.5px] font-semibold text-paper">
                 支持添加哪些类型的网站？
               </h3>
@@ -145,7 +145,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
               {/* 影视动漫 */}
               <div className="rounded-2xl border border-haze/70 bg-ink/40 p-3 transition-colors hover:border-cinnabar/35">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar-fg">
                     <Film size={14} />
                   </span>
                   <span className="font-display text-[13px] font-semibold text-paper">影视与动漫</span>
@@ -168,7 +168,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
               {/* 博客专栏 */}
               <div className="rounded-2xl border border-haze/70 bg-ink/40 p-3 transition-colors hover:border-cinnabar/35">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar-fg">
                     <BookOpen size={14} />
                   </span>
                   <span className="font-display text-[13px] font-semibold text-paper">博客与专栏</span>
@@ -191,7 +191,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
               {/* 论坛社区 */}
               <div className="rounded-2xl border border-haze/70 bg-ink/40 p-3 transition-colors hover:border-cinnabar/35">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar-fg">
                     <UsersRound size={14} />
                   </span>
                   <span className="font-display text-[13px] font-semibold text-paper">社区论坛</span>
@@ -214,7 +214,7 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
               {/* 结构化网页目录 */}
               <div className="rounded-2xl border border-haze/70 bg-ink/40 p-3 transition-colors hover:border-cinnabar/35">
                 <div className="flex items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-cinnabar/15 text-cinnabar-fg">
                     <Globe size={14} />
                   </span>
                   <span className="font-display text-[13px] font-semibold text-paper">标准网页目录</span>
@@ -243,19 +243,19 @@ export const CmsHelpDialog = memo(function CmsHelpDialog({
             </h3>
             <ol className="space-y-1.5 text-[11.5px] text-paper-muted">
               <li className="flex items-start gap-2">
-                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar">
+                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar-fg">
                   1
                 </span>
                 <span>复制想要浏览的网站主页或栏目 URL 地址。</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar">
+                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar-fg">
                   2
                 </span>
                 <span>前往「我的 / 设置」→「自定义订阅」→ 点击「添加自定义源」。</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar">
+                <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-cinnabar/15 font-mono text-[10px] font-bold text-cinnabar-fg">
                   3
                 </span>
                 <span>直接粘贴网址并保存，系统将自动探测网站结构并将其收纳至独立空间中。</span>

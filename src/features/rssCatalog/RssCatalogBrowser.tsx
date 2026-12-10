@@ -115,10 +115,10 @@ export function RssCatalogBrowser({ onSelect, duplicateLabel, service }: Props) 
   return <section aria-label="RSS 目录" className="editorial-rss-catalog space-y-4">
     {/* 紧凑精致的概览卡片 */}
     <header className="relative overflow-hidden rounded-2xl border border-haze/80 bg-ink-raised/60 p-4 shadow-sm">
-      <BookOpen aria-hidden="true" size={80} strokeWidth={0.5} className="pointer-events-none absolute -right-3 -top-2 rotate-12 text-cinnabar/10" />
+      <BookOpen aria-hidden="true" size={80} strokeWidth={0.5} className="pointer-events-none absolute -right-3 -top-2 rotate-12 text-cinnabar-fg/10" />
       <div className="relative flex items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-[11.5px] tracking-[0.09em] text-cinnabar-soft">RSS · 独立阅读与精选</p>
+          <p className="font-mono text-[11.5px] tracking-[0.09em] text-cinnabar-fg">RSS · 独立阅读与精选</p>
           <h2 className="mt-1 font-display text-[19px] font-semibold leading-snug text-paper">从好奇，找到好内容。</h2>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-paper-muted">精选各领域优质源 · 本机离线即搜</p>
         </div>
@@ -149,23 +149,23 @@ export function RssCatalogBrowser({ onSelect, duplicateLabel, service }: Props) 
         </div>
       </div>
       <div role="group" aria-label="目录专题" className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto p-0.5">
-        <button type="button" aria-pressed={!category} onClick={() => { setCategory(''); setLimit(PAGE_SIZE) }} className={`min-h-9 rounded-full border px-3 text-[11.5px] transition-colors ${!category ? 'border-cinnabar/50 bg-cinnabar/12 font-medium text-cinnabar-soft shadow-xs' : 'border-haze/75 bg-ink-raised/40 text-paper-muted hover:border-cinnabar/30 hover:text-paper'}`}>全部专题</button>
-        {categories.map(([name, count]) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(category === name ? '' : name); setLimit(PAGE_SIZE) }} className={`min-h-9 rounded-full border px-3 text-[11.5px] transition-colors ${category === name ? 'border-cinnabar/50 bg-cinnabar/12 font-medium text-cinnabar-soft shadow-xs' : 'border-haze/75 bg-ink-raised/40 text-paper-muted hover:border-cinnabar/30 hover:text-paper'}`}><span>{name}</span><span aria-hidden="true" className="ml-1.5 font-mono text-[10px] opacity-60">{count}</span></button>)}
+        <button type="button" aria-pressed={!category} onClick={() => { setCategory(''); setLimit(PAGE_SIZE) }} className={`min-h-9 rounded-full border px-3 text-[11.5px] transition-colors ${!category ? 'border-cinnabar/50 bg-cinnabar/12 font-medium text-cinnabar-fg shadow-xs' : 'border-haze/75 bg-ink-raised/40 text-paper-muted hover:border-cinnabar/30 hover:text-paper'}`}>全部专题</button>
+        {categories.map(([name, count]) => <button key={name} type="button" aria-pressed={category === name} onClick={() => { setCategory(category === name ? '' : name); setLimit(PAGE_SIZE) }} className={`min-h-9 rounded-full border px-3 text-[11.5px] transition-colors ${category === name ? 'border-cinnabar/50 bg-cinnabar/12 font-medium text-cinnabar-fg shadow-xs' : 'border-haze/75 bg-ink-raised/40 text-paper-muted hover:border-cinnabar/30 hover:text-paper'}`}><span>{name}</span><span aria-hidden="true" className="ml-1.5 font-mono text-[10px] opacity-60">{count}</span></button>)}
       </div>
     </div>
 
     {/* 状态与统计 */}
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-haze/70 pb-2.5">
-      <p role="status" className={`text-[12px] leading-relaxed ${displayFailed ? 'text-cinnabar-soft' : 'text-paper-muted'}`}>{displayStatus}</p>
+      <p role="status" className={`text-[12px] leading-relaxed ${displayFailed ? 'text-cinnabar-fg' : 'text-paper-muted'}`}>{displayStatus}</p>
       {displayFailed ? <button type="button" onClick={() => {
         if (activeService) { setFailed(false); setLoading(true) }
         else { resetCatalogWorkerClient(); setWorkerData(null); setWorkerUnsupported(false) }
         setAttempt((value) => value + 1)
-      }} className="min-h-9 rounded-lg px-2 text-[12.5px] font-medium text-cinnabar-soft hover:bg-cinnabar/10">重试</button> : <span aria-live="polite" className="font-mono text-[11px] text-paper-muted">{resultCount} 个结果</span>}
+      }} className="min-h-9 rounded-lg px-2 text-[12.5px] font-medium text-cinnabar-fg hover:bg-cinnabar/10">重试</button> : <span aria-live="polite" className="font-mono text-[11px] text-paper-muted">{resultCount} 个结果</span>}
     </div>
 
     {/* 空状态 */}
-    {!displayLoading && !results.length && !displayFailed ? <div className="rounded-2xl border border-haze/70 bg-ink-raised/35 px-4 py-10 text-center"><p className="text-[13.5px] font-medium text-paper">没有找到匹配的订阅源</p><p className="mt-1 text-[11.5px] text-paper-faint">试试更短的关键词，或放宽专题与语言限制。</p><button type="button" onClick={reset} className="mt-3.5 inline-flex min-h-9 items-center rounded-full border border-cinnabar/35 bg-cinnabar/10 px-3.5 text-[11.5px] text-cinnabar-soft transition-colors hover:bg-cinnabar/16">重置筛选</button></div> : null}
+    {!displayLoading && !results.length && !displayFailed ? <div className="rounded-2xl border border-haze/70 bg-ink-raised/35 px-4 py-10 text-center"><p className="text-[13.5px] font-medium text-paper">没有找到匹配的订阅源</p><p className="mt-1 text-[11.5px] text-paper-faint">试试更短的关键词，或放宽专题与语言限制。</p><button type="button" onClick={reset} className="mt-3.5 inline-flex min-h-9 items-center rounded-full border border-cinnabar/35 bg-cinnabar/10 px-3.5 text-[11.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/16">重置筛选</button></div> : null}
 
     {/* 列表 */}
     <div className="divide-y divide-haze/70 border-b border-haze/70">
@@ -174,10 +174,10 @@ export function RssCatalogBrowser({ onSelect, duplicateLabel, service }: Props) 
         const duplicate = duplicateLabel(entry)
         let hostname = ''
         try { hostname = new URL(feed.url).hostname } catch {}
-        return <button data-catalog-feed key={feed.id} type="button" onClick={() => onSelect(entry)} className="group flex min-h-[76px] w-full items-start gap-3 py-3.5 text-left transition-colors hover:bg-paper/3 focus-visible:outline-2 focus-visible:outline-cinnabar">
-          <span aria-hidden="true" className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-cinnabar/20 bg-cinnabar/8 font-display text-base font-medium text-cinnabar-soft transition-colors group-hover:border-cinnabar/40 group-hover:bg-cinnabar/12">{feed.title.slice(0, 1)}</span>
-          <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium leading-snug text-paper transition-colors group-hover:text-cinnabar-soft">{feed.title}{feed.nsfw ? <span className="rounded border border-cinnabar/35 px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-cinnabar-soft">NSFW</span> : null}</span><span className="mt-1 flex items-center gap-1.5 text-[11px] text-paper-faint"><Globe2 size={11} className="shrink-0" /><span className="truncate">{hostname}</span></span><span className="mt-1.5 block text-[10.5px] text-paper-muted">{feed.platform ? (platformNames[feed.platform] ?? feed.platform) + ' · ' : ''}{feed.category} · {languageName(feed.language)}{feed.region !== 'Global' && feed.region !== '未标注' ? ' · ' + feed.region : ''}</span></span>
-          <span className="flex shrink-0 flex-col items-end justify-between gap-2.5 self-stretch pt-0.5">{duplicate ? <span className="flex items-center gap-1 rounded-full bg-cinnabar/10 px-2 py-0.5 text-[10px] text-cinnabar-soft"><Check size={11} strokeWidth={2} />{duplicate}</span> : <span className="inline-flex items-center gap-0.5 text-[10.5px] text-paper-faint transition-colors group-hover:text-cinnabar-soft">预览订阅<ArrowUpRight aria-hidden="true" size={13} className="shrink-0 text-paper-faint group-hover:text-cinnabar-soft" /></span>}</span>
+        return <button data-catalog-feed key={feed.id} type="button" onClick={() => onSelect(entry)} className="group flex min-h-[76px] w-full items-start gap-3 py-3.5 text-left transition-colors hover:bg-paper/3 focus-visible:outline-2 focus-visible:outline-cinnabar-fg">
+          <span aria-hidden="true" className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-cinnabar/20 bg-cinnabar/8 font-display text-base font-medium text-cinnabar-fg transition-colors group-hover:border-cinnabar/40 group-hover:bg-cinnabar/12">{feed.title.slice(0, 1)}</span>
+          <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1.5 text-[13.5px] font-medium leading-snug text-paper transition-colors group-hover:text-cinnabar-fg">{feed.title}{feed.nsfw ? <span className="rounded border border-cinnabar/35 px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-cinnabar-fg">NSFW</span> : null}</span><span className="mt-1 flex items-center gap-1.5 text-[11px] text-paper-faint"><Globe2 size={11} className="shrink-0" /><span className="truncate">{hostname}</span></span><span className="mt-1.5 block text-[10.5px] text-paper-muted">{feed.platform ? (platformNames[feed.platform] ?? feed.platform) + ' · ' : ''}{feed.category} · {languageName(feed.language)}{feed.region !== 'Global' && feed.region !== '未标注' ? ' · ' + feed.region : ''}</span></span>
+          <span className="flex shrink-0 flex-col items-end justify-between gap-2.5 self-stretch pt-0.5">{duplicate ? <span className="flex items-center gap-1 rounded-full bg-cinnabar/10 px-2 py-0.5 text-[10px] text-cinnabar-fg"><Check size={11} strokeWidth={2} />{duplicate}</span> : <span className="inline-flex items-center gap-0.5 text-[10.5px] text-paper-faint transition-colors group-hover:text-cinnabar-fg">预览订阅<ArrowUpRight aria-hidden="true" size={13} className="shrink-0 text-paper-faint group-hover:text-cinnabar-fg" /></span>}</span>
         </button>
       })}
     </div>

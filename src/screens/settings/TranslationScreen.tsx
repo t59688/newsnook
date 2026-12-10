@@ -442,9 +442,9 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
                 >
                   <span className="flex w-full items-center justify-between">
                     <span className={`flex h-9 w-9 items-center justify-center rounded-full border ${checked ? 'border-cinnabar/60 bg-cinnabar/15' : 'border-haze bg-paper/5'}`}>
-                      <Icon size={17} strokeWidth={1.6} className={checked ? 'text-cinnabar-soft' : 'text-paper-muted'} />
+                      <Icon size={17} strokeWidth={1.6} className={checked ? 'text-cinnabar-fg' : 'text-paper-muted'} />
                     </span>
-                    {checked && <Check size={15} strokeWidth={2.2} className="text-cinnabar" />}
+                    {checked && <Check size={15} strokeWidth={2.2} className="text-cinnabar-fg" />}
                   </span>
                   <span>
                     <span className="block text-[14px] text-paper">{mode.label}</span>
@@ -543,13 +543,13 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
                   className="page-x flex min-h-[72px] w-full items-center gap-3 py-3.5 text-left"
                 >
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${checked ? 'border-cinnabar/60 bg-cinnabar/15' : 'border-haze bg-paper/5'}`}>
-                    <Icon size={17} strokeWidth={1.6} className={checked ? 'text-cinnabar-soft' : 'text-paper-muted'} />
+                    <Icon size={17} strokeWidth={1.6} className={checked ? 'text-cinnabar-fg' : 'text-paper-muted'} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] text-paper">{provider.label}</span>
                     <span className="mt-0.5 block text-[10.5px] leading-snug text-paper-faint">{provider.caption}</span>
                   </span>
-                  {checked && <Check size={15} strokeWidth={2.2} className="shrink-0 text-cinnabar" />}
+                  {checked && <Check size={15} strokeWidth={2.2} className="shrink-0 text-cinnabar-fg" />}
                 </button>
               </li>
             )
@@ -588,7 +588,7 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
                 </button>
               )}
             </div>
-            {modelMessage && <p className={`mt-3 text-[11px] leading-relaxed ${modelAction === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}>{modelMessage}</p>}
+            {modelMessage && <p className={`mt-3 text-[11px] leading-relaxed ${modelAction === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}>{modelMessage}</p>}
           </div>
         </div>
       ) : prefs.provider === 'bergamot' ? (
@@ -640,7 +640,7 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
               )}
             </div>
             {modelMessage && (
-              <p className={`mt-3 text-[11px] leading-relaxed ${modelAction === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}>
+              <p className={`mt-3 text-[11px] leading-relaxed ${modelAction === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}>
                 {modelMessage}
               </p>
             )}
@@ -726,7 +726,7 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
                 </button>
                 {modelListMessage && (
                   <p
-                    className={`text-[11px] leading-relaxed ${modelListState === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}
+                    className={`text-[11px] leading-relaxed ${modelListState === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}
                   >
                     {modelListMessage}
                   </p>
@@ -747,7 +747,7 @@ export function TranslationScreen({ prefs, onChange, onBack, onOpenAiSettings }:
               {testState === 'working' ? <LoaderCircle size={15} className="animate-spin" /> : <Cloud size={15} />}
               测试连接
             </button>
-            {testMessage && <p className={`text-[11px] leading-relaxed ${testState === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}>{testMessage}</p>}
+            {testMessage && <p className={`text-[11px] leading-relaxed ${testState === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}>{testMessage}</p>}
           </div>
         </div>
       ) : null}

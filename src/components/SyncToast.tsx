@@ -13,8 +13,8 @@ const TONE_ICON: Record<SyncToastTone, typeof CloudUpload> = {
 const TONE_CLASS: Record<SyncToastTone, string> = {
   info: 'text-paper-muted',
   success: 'text-paper',
-  warn: 'text-cinnabar-soft',
-  error: 'text-cinnabar-soft',
+  warn: 'text-cinnabar-fg',
+  error: 'text-cinnabar-fg',
 }
 
 /** 普通提示自动消失；需要用户处理的（冲突 / 重新登录）留久一点 */
@@ -72,7 +72,7 @@ export function SyncToast({ toast, onDismiss, onAction }: Props) {
               onAction()
               onDismiss()
             }}
-            className="shrink-0 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-3 py-1 font-mono text-[10.5px] text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+            className="shrink-0 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-3 py-1 font-mono text-[10.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
           >
             {toast.actionLabel ?? '处理'}
           </button>

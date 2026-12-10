@@ -45,7 +45,7 @@ export function NotificationRow({ item, marking, onOpen }: { item: LinuxDoNotifi
               : isFollow
                 ? 'bg-indigo-500/15 text-indigo-500 dark:text-indigo-400'
                 : isBoost
-                  ? 'bg-cinnabar/15 text-cinnabar-soft'
+                  ? 'bg-cinnabar/15 text-cinnabar-fg'
                   : 'bg-paper/10 text-paper-muted'
 
   const preview = typeof item.data.boost_raw === 'string' ? item.data.boost_raw : undefined
@@ -99,7 +99,7 @@ export function NotificationRow({ item, marking, onOpen }: { item: LinuxDoNotifi
         <span className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className={`truncate text-[14px] tracking-[-0.01em] transition-colors inline-flex items-center gap-1 ${
-              isActorAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar'
+              isActorAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar-fg'
             }`}>
               <span>{actor.name || actor.username || '系统通知'}</span>
               {isActorAdmin && (

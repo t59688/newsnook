@@ -151,7 +151,7 @@ export function SourceFilterChips({
               style={{ WebkitTouchCallout: 'none', touchAction: 'pan-x' }}
             >
               <span className="truncate max-w-[140px]">{source.name}</span>
-              {favorite && <BookmarkCheck size={10} strokeWidth={1.8} className={isSelected ? 'text-ink/75' : 'text-cinnabar-soft'} />}
+              {favorite && <BookmarkCheck size={10} strokeWidth={1.8} className={isSelected ? 'text-ink/75' : 'text-cinnabar-fg'} />}
               {typeof count === 'number' && (
                 <span className={`font-mono text-[9.5px] leading-none ${isSelected ? 'text-ink/70 font-semibold' : 'text-paper-faint/70 group-hover:text-paper-muted'}`}>
                   {count}

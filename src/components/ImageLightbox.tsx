@@ -876,7 +876,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
                 <button key={`${item.src}:${position}`} type="button" aria-label={`查看第 ${position + 1} 张图片`}
                   aria-current={position === index ? 'true' : undefined} onClick={() => onSelect(position)}
                   style={browserMode ? { minHeight: 44, minWidth: 44 } : undefined}
-                  className={`relative grid h-[60px] w-[60px] shrink-0 place-items-center overflow-hidden rounded-lg border-2 transition-[border-color,opacity] [@media(max-height:500px)]:h-10 [@media(max-height:500px)]:w-12 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper ${position === index ? 'border-cinnabar-soft opacity-100' : 'border-transparent opacity-50 hover:opacity-90'}`}>
+                  className={`relative grid h-[60px] w-[60px] shrink-0 place-items-center overflow-hidden rounded-lg border-2 transition-[border-color,opacity] [@media(max-height:500px)]:h-10 [@media(max-height:500px)]:w-12 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper ${position === index ? 'border-cinnabar-fg opacity-100' : 'border-transparent opacity-50 hover:opacity-90'}`}>
                   {renderThumbnail ? renderThumbnail(item, position) : <img src={item.src || undefined} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" className="h-full w-full object-cover" />}
                   <span className={'absolute bottom-0.5 right-0.5 rounded px-1 ' + (browserMode ? 'bg-ink-raised/90 text-[13px] leading-5 text-paper tabular-nums' : 'bg-black/60 font-mono text-[8px] leading-3 text-white')}>{position + 1}</span>
                 </button>
@@ -909,7 +909,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
                 onClick={() => void runAction('save')}
                 className="flex items-center gap-3 rounded-xl border border-haze bg-ink/50 px-4 py-3.5 text-left text-[14px] text-paper disabled:opacity-50"
               >
-                <Download size={18} strokeWidth={1.6} className={browserMode ? undefined : 'text-cinnabar-soft'} />
+                <Download size={18} strokeWidth={1.6} className={browserMode ? undefined : 'text-cinnabar-fg'} />
                 <span className="flex-1">{busy === 'save' ? '正在保存…' : '保存到相册'}</span>
               </button>
               <button
@@ -918,7 +918,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
                 onClick={() => void runAction('share')}
                 className="flex items-center gap-3 rounded-xl border border-haze bg-ink/50 px-4 py-3.5 text-left text-[14px] text-paper disabled:opacity-50"
               >
-                <Share2 size={18} strokeWidth={1.6} className={browserMode ? undefined : 'text-cinnabar-soft'} />
+                <Share2 size={18} strokeWidth={1.6} className={browserMode ? undefined : 'text-cinnabar-fg'} />
                 <span className="flex-1">{busy === 'share' ? '正在准备…' : '分享'}</span>
               </button>
               <button

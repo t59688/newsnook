@@ -7,7 +7,7 @@ const DIALOG_CANCEL_CLASS =
   'rounded-full border border-haze bg-transparent px-4 py-1.5 font-mono text-[11px] text-paper-muted transition-colors hover:text-paper'
 
 const DIALOG_CONFIRM_CLASS =
-  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25 disabled:opacity-35'
+  'rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25 disabled:opacity-35'
 
 type Props = {
   open: boolean

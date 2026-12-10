@@ -74,7 +74,7 @@
 }
 
 .linuxdo-nav-item.is-active {
-  color: var(--color-cinnabar);
+  color: var(--color-cinnabar-fg);
   font-weight: 600;
 }
 
@@ -91,7 +91,7 @@
 }
 
 .linuxdo-nav-compose > span:first-child {
-  background-color: var(--color-cinnabar);
+  background-color: var(--color-cinnabar-fg);
   background-image: linear-gradient(135deg, rgba(0, 0, 0, 0.16), transparent 50%, rgba(255, 255, 255, 0.22));
   box-shadow:
     0 0 0 2px var(--color-ink),
@@ -109,13 +109,13 @@ html[data-eink='1'] .linuxdo-nav-compose > span:first-child {
 .linuxdo-workspace button:focus-visible,
 .linuxdo-workspace a:focus-visible,
 .linuxdo-workspace select:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--color-cinnabar) 65%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--color-cinnabar-fg) 65%, transparent);
   outline-offset: 2px;
 }
 
 .linuxdo-workspace input:focus-visible:not([class*="outline-none"]),
 .linuxdo-workspace textarea:focus-visible:not([class*="outline-none"]) {
-  outline: 2px solid color-mix(in srgb, var(--color-cinnabar) 65%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--color-cinnabar-fg) 65%, transparent);
   outline-offset: 2px;
 }
 

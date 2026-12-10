@@ -95,10 +95,10 @@ function RemarkEditor({ author, store, onClose }: { author: ZhihuAuthor; store: 
             <input type="text" value={tags} maxLength={100} onChange={(event) => setTags(event.target.value)} placeholder="专业、关注、营销" className="mt-1.5 block min-h-11 w-full rounded-xl border border-haze bg-ink-raised px-3 text-[13px] text-paper outline-none focus:border-sky-500/60" />
             <span className="mt-1 block text-[10.5px] text-paper-faint">用逗号分隔，不填则仅保存备注名。</span>
           </label>
-          {error && <p role="alert" className="text-[12px] text-cinnabar">{error}</p>}
+          {error && <p role="alert" className="text-[12px] text-cinnabar-fg">{error}</p>}
           <div className="flex items-center justify-between gap-2 pt-2">
             {original ? (
-              <button type="button" onClick={() => persist(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[12px] text-paper-faint hover:text-cinnabar"><Trash2 size={14} /> 清除</button>
+              <button type="button" onClick={() => persist(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[12px] text-paper-faint hover:text-cinnabar-fg"><Trash2 size={14} /> 清除</button>
             ) : <span />}
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className="min-h-10 rounded-xl px-3 text-[12px] text-paper-muted">取消</button>

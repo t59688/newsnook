@@ -67,7 +67,7 @@ export const ReaderTranslationBar = memo(function ReaderTranslationBar({
               aria-checked={active}
               onClick={() => handleSelect(id)}
               className={`relative z-10 flex h-7.5 w-16 items-center justify-center gap-1.5 rounded-full transition-colors duration-200 active:scale-95 ${
-                active ? 'text-cinnabar font-medium' : 'text-paper-muted hover:text-paper'
+                active ? 'text-cinnabar-fg font-medium' : 'text-paper-muted hover:text-paper'
               }`}
             >
               <Icon size={12.5} strokeWidth={active ? 2 : 1.6} />

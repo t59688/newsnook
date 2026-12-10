@@ -154,7 +154,7 @@ export function SearchFilters({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-haze/60 px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-cinnabar/10 text-cinnabar">
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-cinnabar/10 text-cinnabar-fg">
               <SlidersHorizontal size={18} />
             </div>
             <div>
@@ -202,7 +202,7 @@ export function SearchFilters({
                   className={
                     fieldClass +
                     ' flex items-center justify-between text-left ' +
-                    (filters.category ? 'text-cinnabar-soft font-medium' : 'text-paper')
+                    (filters.category ? 'text-cinnabar-fg font-medium' : 'text-paper')
                   }
                 >
                   <span className="truncate">{selectedCategoryName}</span>
@@ -234,7 +234,7 @@ export function SearchFilters({
                         className={
                           'linuxdo-control min-h-10 w-full rounded-xl px-3 text-left text-[13px] transition ' +
                           (!filters.category
-                            ? 'bg-cinnabar/10 text-cinnabar-soft font-medium'
+                            ? 'bg-cinnabar/10 text-cinnabar-fg font-medium'
                             : 'text-paper-muted hover:bg-paper/5')
                         }
                       >
@@ -257,7 +257,7 @@ export function SearchFilters({
                             className={
                               'linuxdo-control flex min-h-10 w-full items-center justify-between rounded-xl px-3 text-left text-[13px] transition ' +
                               (isSelected
-                                ? 'bg-cinnabar/10 text-cinnabar-soft font-semibold'
+                                ? 'bg-cinnabar/10 text-cinnabar-fg font-semibold'
                                 : 'text-paper-muted hover:bg-paper/5 hover:text-paper')
                             }
                           >
@@ -265,7 +265,7 @@ export function SearchFilters({
                               {parentPrefix}
                               {category.name}
                             </span>
-                            {isSelected ? <Check size={14} className="shrink-0 text-cinnabar" /> : null}
+                            {isSelected ? <Check size={14} className="shrink-0 text-cinnabar-fg" /> : null}
                           </button>
                         )
                       })}
@@ -422,7 +422,7 @@ export function SearchFilters({
                       className={
                         'linuxdo-control flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] transition select-none ' +
                         (isChecked
-                          ? 'border-cinnabar/40 bg-cinnabar/15 text-cinnabar-soft font-semibold shadow-sm'
+                          ? 'border-cinnabar/40 bg-cinnabar/15 text-cinnabar-fg font-semibold shadow-sm'
                           : 'border-haze/70 bg-paper/[0.02] text-paper-muted hover:border-haze hover:text-paper')
                       }
                     >
@@ -504,7 +504,7 @@ export function SearchFilters({
             {error ? (
               <div
                 role="alert"
-                className="mb-3 rounded-xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-2 text-[12.5px] font-medium text-cinnabar-soft"
+                className="mb-3 rounded-xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-2 text-[12.5px] font-medium text-cinnabar-fg"
               >
                 {error}
               </div>

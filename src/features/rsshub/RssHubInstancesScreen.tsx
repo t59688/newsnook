@@ -70,14 +70,14 @@ export function RssHubInstancesScreen({ instances, onChange, onBack }: Props) {
   return <SettingsShell title="RSSHub 服务" caption="多实例容错 · 自定义服务地址" onBack={onBack}>
     <div className="page-x space-y-3 pt-4">
       <div className="flex items-start gap-2.5 rounded-2xl border border-haze bg-ink-raised/60 px-4 py-3.5">
-        <Globe2 size={17} strokeWidth={1.6} className="mt-0.5 shrink-0 text-cinnabar-soft" />
+        <Globe2 size={17} strokeWidth={1.6} className="mt-0.5 shrink-0 text-cinnabar-fg" />
         <p className="text-[12px] leading-[1.8] text-paper-muted">
           RSSHub 通过第三方服务器转换网站更新。勾选的实例会用于订阅检测与公共路由故障回退；不同实例的可用路由可能不同。
           访问与订阅请求可能被实例运营者记录。含私人凭据的路由不会自动跨实例发送。
         </p>
       </div>
       {!list.some((item) => item.enabled) ? (
-        <p role="status" className="rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12px] text-cinnabar-soft">
+        <p role="status" className="rounded-xl border border-cinnabar/25 bg-cinnabar/8 px-3.5 py-3 text-[12px] text-cinnabar-fg">
           尚未启用实例：需要启用至少一个实例才能自动发现可用的 RSSHub 订阅。
         </p>
       ) : null}
@@ -118,7 +118,7 @@ export function RssHubInstancesScreen({ instances, onChange, onBack }: Props) {
               required placeholder="https://rsshub.example.org"
               className="min-h-11 w-full rounded-xl border border-haze bg-ink/40 px-3.5 font-mono text-[12px] text-paper outline-none placeholder:text-paper-faint/60 focus:border-cinnabar/45" />
           </div>
-          {message ? <p role="alert" className="text-[11.5px] text-cinnabar-soft">{message}</p> : null}
+          {message ? <p role="alert" className="text-[11.5px] text-cinnabar-fg">{message}</p> : null}
           <button type="submit" disabled={!address.trim()}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-cinnabar px-4 text-[12px] font-medium text-white transition-opacity disabled:opacity-35">
             <Plus size={15} /> 添加服务
@@ -162,19 +162,19 @@ function InstanceItem({ instance, result, cooldownMs, onToggle, onCheck, onRemov
     </div>
     <div className="mt-2 flex items-center justify-between gap-2 border-t border-haze/70 pt-2">
       <span className="flex min-w-0 items-center gap-1.5 text-[10.5px] text-paper-faint" aria-live="polite">
-        {result?.kind === 'ok' ? <CheckCircle2 size={12} className="shrink-0 text-cinnabar-soft" /> :
-          result?.kind === 'error' ? <AlertCircle size={12} className="shrink-0 text-cinnabar-soft" /> :
+        {result?.kind === 'ok' ? <CheckCircle2 size={12} className="shrink-0 text-cinnabar-fg" /> :
+          result?.kind === 'error' ? <AlertCircle size={12} className="shrink-0 text-cinnabar-fg" /> :
             <Activity size={12} className="shrink-0" />}
         <span className="truncate">{result?.detail || (cooldownMs ? '部分路由正处于冷却期' : '未经连通性检测')}</span>
       </span>
       <div className="flex shrink-0 items-center gap-1">
         <button type="button" disabled={result?.kind === 'checking'} onClick={onCheck}
-          className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-[11px] text-cinnabar-soft transition-colors hover:bg-cinnabar/8 disabled:opacity-35">
+          className="inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-[11px] text-cinnabar-fg transition-colors hover:bg-cinnabar/8 disabled:opacity-35">
           {result?.kind === 'checking' ? <Loader2 size={13} className="animate-spin" /> : null}
           {result?.kind === 'checking' ? '检测中' : '测试连接'}
         </button>
         {onRemove ? <button type="button" onClick={onRemove} aria-label={'移除 ' + instance.name}
-          className="grid size-9 place-items-center rounded-full text-paper-faint transition-colors hover:bg-paper/6 hover:text-cinnabar">
+          className="grid size-9 place-items-center rounded-full text-paper-faint transition-colors hover:bg-paper/6 hover:text-cinnabar-fg">
           <Trash2 size={14} />
         </button> : null}
       </div>

@@ -81,7 +81,7 @@ function ColorField({ name, title, caption, value, swatches, onChange }: ColorFi
                 aria-pressed={active}
                 onClick={() => applyDraft(hex)}
                 className={`aspect-square rounded-lg border transition-transform duration-150 hover:scale-105 ${
-                  active ? 'scale-110 border-cinnabar' : 'border-black/15'
+                  active ? 'scale-110 border-cinnabar-fg' : 'border-black/15'
                 }`}
                 style={{ backgroundColor: hex }}
               />
@@ -128,7 +128,7 @@ function ColorField({ name, title, caption, value, swatches, onChange }: ColorFi
             id={errorId}
             role="status"
             aria-live="polite"
-            className="mt-2 text-[11px] leading-relaxed text-cinnabar-soft"
+            className="mt-2 text-[11px] leading-relaxed text-cinnabar-fg"
           >
             请输入 3 位或 6 位十六进制色值，例如 #b43d26。
           </p>
@@ -244,7 +244,7 @@ export function CustomSchemeScreen({ customScheme, resolved, onChange, onBack }:
                     accent: ensureAccentContrast(colors.ink, colors.accent).accent,
                   })
                 }
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/50 bg-cinnabar/12 px-3 py-1.5 font-mono text-[11px] text-cinnabar-soft transition-colors hover:border-cinnabar/70 hover:bg-cinnabar/18"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/50 bg-cinnabar/12 px-3 py-1.5 font-mono text-[11px] text-cinnabar-fg transition-colors hover:border-cinnabar/70 hover:bg-cinnabar/18"
               >
                 <Wand2 size={13} strokeWidth={1.8} aria-hidden />
                 自动修正

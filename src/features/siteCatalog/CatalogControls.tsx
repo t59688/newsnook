@@ -47,7 +47,7 @@ export function CatalogControls({ capabilities, loading, onChoose, onOpenOrigina
                     aria-pressed={choice.selected}
                     disabled={loading}
                     onClick={() => onChoose(control.id, choice.id)}
-                    className={`min-h-9 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 transition-colors active:scale-[0.98] motion-reduce:transform-none disabled:cursor-wait disabled:opacity-50 ${choice.selected ? 'bg-cinnabar/12 font-medium text-cinnabar' : 'text-paper-muted hover:bg-paper/6 hover:text-paper'}`}
+                    className={`min-h-9 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 transition-colors active:scale-[0.98] motion-reduce:transform-none disabled:cursor-wait disabled:opacity-50 ${choice.selected ? 'bg-cinnabar/12 font-medium text-cinnabar-fg' : 'text-paper-muted hover:bg-paper/6 hover:text-paper'}`}
                   >{choice.title}</button>
                 ))}
               </div>
@@ -58,7 +58,7 @@ export function CatalogControls({ capabilities, loading, onChoose, onOpenOrigina
       {blocked && (
         <div className="page-x flex items-center justify-between gap-2 pb-2 text-[11px] text-paper-faint">
           <span>部分筛选需在原站操作</span>
-          <button type="button" onClick={onOpenOriginal} className="shrink-0 rounded px-2 py-1 text-cinnabar hover:bg-cinnabar/8">打开原站</button>
+          <button type="button" onClick={onOpenOriginal} className="shrink-0 rounded px-2 py-1 text-cinnabar-fg hover:bg-cinnabar/8">打开原站</button>
         </div>
       )}
     </section>

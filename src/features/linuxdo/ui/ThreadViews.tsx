@@ -222,7 +222,7 @@ function BoostCloud({ boosts, onOpenUser }: { boosts: LinuxDoBoost[]; onOpenUser
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            className="linuxdo-control inline-flex items-center rounded-full border border-dashed border-cinnabar/35 bg-cinnabar/[0.04] px-2.5 py-1 text-[10px] font-medium text-cinnabar-soft transition-all hover:bg-cinnabar/[0.08] active:scale-95"
+            className="linuxdo-control inline-flex items-center rounded-full border border-dashed border-cinnabar/35 bg-cinnabar/[0.04] px-2.5 py-1 text-[10px] font-medium text-cinnabar-fg transition-all hover:bg-cinnabar/[0.08] active:scale-95"
           >
             +{remaining} 展开
           </button>
@@ -638,7 +638,7 @@ export function LinuxDoComposer({
           <>
             <div className={'linuxdo-composer-title relative shrink-0 rounded-[18px] border bg-ink transition-colors ' + (validation.titleRemaining > 0 && title ? 'border-cinnabar/45' : 'border-haze focus-within:border-cinnabar/45')}>
               <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="输入标题，清楚说明你想讨论什么" className="h-12 w-full bg-transparent px-3.5 pr-16 text-[14px] font-medium text-paper outline-none placeholder:font-normal placeholder:text-paper-faint" />
-              <span className={'absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[9.5px] ' + (validation.titleRemaining > 0 ? 'text-cinnabar-soft' : 'text-paper-faint')}>{validation.titleCount}/6</span>
+              <span className={'absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[9.5px] ' + (validation.titleRemaining > 0 ? 'text-cinnabar-fg' : 'text-paper-faint')}>{validation.titleCount}/6</span>
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-2">
               <button type="button" onClick={() => setCategoryPickerOpen(true)} className="linuxdo-composer-field linuxdo-control flex min-h-11 min-w-0 items-center gap-2 rounded-[16px] border border-haze bg-ink px-3 text-left">
@@ -654,7 +654,7 @@ export function LinuxDoComposer({
             </div>
           </>
         ) : (
-          <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-haze/60 bg-paper/[0.035] px-3.5 py-2.5 text-[11.5px] text-paper-muted"><Check size={13} className="text-cinnabar" />{editPost ? '正在编辑 #' + editPost.postNumber : (replyToPostNumber ? `回复 #${replyToPostNumber} · ` : '回复主题 · ') + topic?.title}</div>
+          <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-haze/60 bg-paper/[0.035] px-3.5 py-2.5 text-[11.5px] text-paper-muted"><Check size={13} className="text-cinnabar-fg" />{editPost ? '正在编辑 #' + editPost.postNumber : (replyToPostNumber ? `回复 #${replyToPostNumber} · ` : '回复主题 · ') + topic?.title}</div>
         )}
         <ComposerEditor
           ref={editorRef}
@@ -669,7 +669,7 @@ export function LinuxDoComposer({
           onUpload={chooseFile}
           onOpenInsert={() => setInsertMenuOpen(true)}
           onOpenTemplate={openTemplatePicker}
-          footer={<span className={'block truncate whitespace-nowrap font-mono text-[9.5px] ' + (validation.bodyRemaining > 0 ? 'text-cinnabar-soft' : 'text-paper-faint')}>{validation.bodyCount}/{validation.bodyMinimum}{draftSequence > 0 ? ' · 草稿已保存' : ''}</span>}
+          footer={<span className={'block truncate whitespace-nowrap font-mono text-[9.5px] ' + (validation.bodyRemaining > 0 ? 'text-cinnabar-fg' : 'text-paper-faint')}>{validation.bodyCount}/{validation.bodyMinimum}{draftSequence > 0 ? ' · 草稿已保存' : ''}</span>}
         />
         <input ref={fileRef} type="file" multiple className="hidden" accept="image/*,.pdf,.zip,.txt" onChange={(event) => {
           const files = Array.from(event.target.files ?? [])
@@ -678,9 +678,9 @@ export function LinuxDoComposer({
           void startUploadBatch(files)
         }} />
         {uploadNotice ? (
-          <div role={uploadNotice.tone === 'warning' ? 'alert' : 'status'} aria-live="polite" className={'flex shrink-0 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-[10.5px] ' + (uploadNotice.tone === 'warning' ? 'border-cinnabar/25 bg-cinnabar/[0.06] text-cinnabar-soft' : 'border-haze/60 bg-paper/[0.035] text-paper-muted')}>
+          <div role={uploadNotice.tone === 'warning' ? 'alert' : 'status'} aria-live="polite" className={'flex shrink-0 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-[10.5px] ' + (uploadNotice.tone === 'warning' ? 'border-cinnabar/25 bg-cinnabar/[0.06] text-cinnabar-fg' : 'border-haze/60 bg-paper/[0.035] text-paper-muted')}>
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              {uploadNotice.tone === 'warning' ? <TriangleAlert size={12} className="shrink-0" /> : <Check size={12} className="shrink-0 text-cinnabar-soft" />}
+              {uploadNotice.tone === 'warning' ? <TriangleAlert size={12} className="shrink-0" /> : <Check size={12} className="shrink-0 text-cinnabar-fg" />}
               <span className="truncate">{uploadNotice.message}</span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
@@ -689,7 +689,7 @@ export function LinuxDoComposer({
             </span>
           </div>
         ) : null}
-        {error ? <button type="button" onClick={() => setError('')} className="linuxdo-control shrink-0 rounded-xl border border-cinnabar/20 bg-cinnabar/8 px-3 py-2 text-left text-[10.5px] leading-relaxed text-cinnabar-soft">{error} · 点击关闭</button> : null}
+        {error ? <button type="button" onClick={() => setError('')} className="linuxdo-control shrink-0 rounded-xl border border-cinnabar/20 bg-cinnabar/8 px-3 py-2 text-left text-[10.5px] leading-relaxed text-cinnabar-fg">{error} · 点击关闭</button> : null}
         <div className="flex shrink-0 items-center justify-between gap-3 pb-[max(4px,var(--sab))] sm:pb-0">
           <span className="min-w-0 flex-1 truncate text-[9.5px] text-paper-faint">写操作不会自动重试 · 发布前请在预览中检查</span>
           <button type="button" disabled={sending || closing || uploading || !validation.canSubmit} onClick={() => void send()} className="linuxdo-control inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-cinnabar px-5 text-[12px] font-semibold text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--color-cinnabar)_24%,transparent)] disabled:opacity-35">
@@ -781,7 +781,7 @@ export function LinuxDoBoostComposer({ post, onClose, onCreated }: { post: Linux
       <div className="w-full rounded-t-[26px] border border-haze bg-ink-raised p-4 pb-[max(18px,var(--sab))] shadow-2xl sm:max-w-md sm:rounded-[26px]">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="flex items-center gap-2 text-[15px] font-semibold text-paper"><Rocket size={15} className="text-cinnabar-soft" />Boost</h3>
+            <h3 className="flex items-center gap-2 text-[15px] font-semibold text-paper"><Rocket size={15} className="text-cinnabar-fg" />Boost</h3>
             <p className="mt-1 text-[10.5px] text-paper-faint">对 #{post.postNumber} 留下最多 16 个字符的轻量回应</p>
           </div>
           <button type="button" onClick={onClose} disabled={sending} className="linuxdo-control grid h-9 w-9 place-items-center rounded-full bg-paper/6 text-paper-muted disabled:opacity-35" aria-label={sending ? 'Boost 发送中' : '关闭 Boost 编辑器'}><X size={15} /></button>
@@ -795,14 +795,14 @@ export function LinuxDoBoostComposer({ post, onClose, onCreated }: { post: Linux
           className="mt-4 w-full resize-none rounded-2xl border border-haze bg-ink px-4 py-3 text-[13px] leading-6 text-paper outline-none placeholder:text-paper-faint focus:border-cinnabar/50"
         />
         <div className="mt-2 flex items-center justify-between">
-          <span className={remaining < 0 ? 'text-[10px] text-cinnabar-soft' : 'text-[10px] text-paper-faint'}>{remaining} 字</span>
+          <span className={remaining < 0 ? 'text-[10px] text-cinnabar-fg' : 'text-[10px] text-paper-faint'}>{remaining} 字</span>
           <button type="button" disabled={sending || !raw.trim() || remaining < 0} onClick={() => void send()} className="linuxdo-control inline-flex items-center gap-2 rounded-full bg-cinnabar px-4 py-2 text-[11.5px] font-medium text-white disabled:opacity-40">
             {sending ? <Loader2 size={13} className="animate-spin" /> : <Rocket size={13} />}
             {sending ? '发送中…' : 'Boost'}
           </button>
         </div>
         {error ? (
-          <div role="alert" className="mt-3 flex items-start gap-2 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.07] px-3 py-2.5 text-[10.5px] leading-5 text-cinnabar-soft">
+          <div role="alert" className="mt-3 flex items-start gap-2 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.07] px-3 py-2.5 text-[10.5px] leading-5 text-cinnabar-fg">
             <TriangleAlert size={14} className="mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
@@ -1551,7 +1551,7 @@ export function LinuxDoTopicView({
                           </span>
                         )}
                         {isTopicOwner && (
-                          <span className="shrink-0 rounded-[4px] bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-cinnabar dark:bg-cinnabar/20 dark:text-cinnabar-soft">
+                          <span className="shrink-0 rounded-[4px] bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-wider text-cinnabar-fg dark:bg-cinnabar/20 dark:text-cinnabar-fg">
                             楼主
                           </span>
                         )}
@@ -1582,7 +1582,7 @@ export function LinuxDoTopicView({
                               void jumpToPost(post.replyToPostNumber!, post.postNumber)
                             }}
                           >
-                            <Reply size={11} className="shrink-0 text-cinnabar-soft" aria-hidden="true" />
+                            <Reply size={11} className="shrink-0 text-cinnabar-fg" aria-hidden="true" />
                             <span className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center overflow-hidden bg-ink-deep ring-1 ring-black/5 dark:ring-white/10 ${
                               isReplyTargetAdmin ? 'rounded-[3px]' : 'rounded-full'
                             }`}>
@@ -1779,12 +1779,12 @@ export function LinuxDoTopicView({
                           aria-busy={pendingPostIds.has(post.id)}
                           onClick={() => void toggleLike(post)}
                           aria-label={like?.acted ? '取消赞' : '赞'}
-                          className="linuxdo-control grid h-8 w-8 place-items-center rounded-full text-paper-muted transition-all hover:bg-paper/8 hover:text-cinnabar active:scale-90 disabled:opacity-35"
+                          className="linuxdo-control grid h-8 w-8 place-items-center rounded-full text-paper-muted transition-all hover:bg-paper/8 hover:text-cinnabar-fg active:scale-90 disabled:opacity-35"
                         >
                           <Heart
                             size={15.5}
                             strokeWidth={like?.acted ? 2 : 1.75}
-                            className={like?.acted ? 'text-cinnabar fill-cinnabar' : 'text-paper-muted'}
+                            className={like?.acted ? 'text-cinnabar-fg fill-cinnabar-fg' : 'text-paper-muted'}
                           />
                         </button>
                         {post.canBoost ? (
@@ -1793,9 +1793,9 @@ export function LinuxDoTopicView({
                             disabled={!session.authenticated}
                             onClick={() => onBoost(post)}
                             aria-label="Boost 轻回应"
-                            className="linuxdo-control flex h-8 items-center gap-1 rounded-full px-2 text-[11px] text-paper-muted transition-all hover:bg-paper/8 hover:text-cinnabar active:scale-95 disabled:opacity-35"
+                            className="linuxdo-control flex h-8 items-center gap-1 rounded-full px-2 text-[11px] text-paper-muted transition-all hover:bg-paper/8 hover:text-cinnabar-fg active:scale-95 disabled:opacity-35"
                           >
-                            <Rocket size={14.5} strokeWidth={1.75} className="text-cinnabar-soft" />
+                            <Rocket size={14.5} strokeWidth={1.75} className="text-cinnabar-fg" />
                             <span className="hidden min-[360px]:inline">Boost</span>
                           </button>
                         ) : null}

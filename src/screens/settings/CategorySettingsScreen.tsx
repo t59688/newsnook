@@ -593,10 +593,10 @@ export function CategorySettingsScreen({
           onClick={onNewCategory}
           className="group flex min-h-[108px] flex-col items-center justify-center rounded-2xl border border-dashed border-haze/90 bg-ink-raised/30 px-3 py-3 text-center transition-all duration-200 hover:border-cinnabar/60 hover:bg-cinnabar/5"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-haze/80 bg-paper/5 text-paper-muted transition-colors group-hover:border-cinnabar/60 group-hover:bg-cinnabar/20 group-hover:text-cinnabar-soft">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full border border-haze/80 bg-paper/5 text-paper-muted transition-colors group-hover:border-cinnabar/60 group-hover:bg-cinnabar/20 group-hover:text-cinnabar-fg">
             <Plus size={16} strokeWidth={2.2} />
           </div>
-          <span className="mt-2 font-display text-[15px] font-medium text-paper group-hover:text-cinnabar-soft">
+          <span className="mt-2 font-display text-[15px] font-medium text-paper group-hover:text-cinnabar-fg">
             新建分类
           </span>
           <span className="mt-0.5 font-mono text-[9.5px] text-paper-faint">
@@ -676,11 +676,11 @@ export function CategorySettingsScreen({
                     {category.label}
                   </h2>
                   {category.isCustom ? (
-                    <span className="shrink-0 rounded-full bg-cinnabar/25 px-1.5 py-px font-mono text-[9px] font-medium text-cinnabar-soft">
+                    <span className="shrink-0 rounded-full bg-cinnabar/25 px-1.5 py-px font-mono text-[9px] font-medium text-cinnabar-fg">
                       自建
                     </span>
                   ) : customized ? (
-                    <span className="shrink-0 rounded-full bg-cinnabar/20 px-1.5 py-px font-mono text-[9px] text-cinnabar-soft">
+                    <span className="shrink-0 rounded-full bg-cinnabar/20 px-1.5 py-px font-mono text-[9px] text-cinnabar-fg">
                       自定义
                     </span>
                   ) : null}
@@ -691,7 +691,7 @@ export function CategorySettingsScreen({
               </div>
 
               {category.isCustom ? (
-                <span className="mt-2 inline-flex items-center gap-0.5 self-end font-mono text-[9px] tracking-[0.12em] text-cinnabar-soft">
+                <span className="mt-2 inline-flex items-center gap-0.5 self-end font-mono text-[9px] tracking-[0.12em] text-cinnabar-fg">
                   编辑
                   <ChevronRight size={11} strokeWidth={1.6} />
                 </span>
@@ -719,7 +719,7 @@ export function CategorySettingsScreen({
       {showResetConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl border border-haze bg-ink-raised p-5 shadow-2xl">
-            <div className="flex items-center gap-2 text-cinnabar-soft">
+            <div className="flex items-center gap-2 text-cinnabar-fg">
               <RotateCcw size={18} strokeWidth={2} />
               <h3 className="font-display text-[17px] font-medium text-paper">
                 {restoreFactory ? '恢复出厂配置？' : '恢复分类默认配置？'}
@@ -759,7 +759,7 @@ export function CategorySettingsScreen({
                   setShowResetConfirm(false)
                   onResetLayout({ removeCustom: removeCustomOnReset })
                 }}
-                className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+                className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
               >
                 确认重置
               </button>

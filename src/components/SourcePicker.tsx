@@ -172,7 +172,7 @@ export function SourcePicker({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={placeholder}
-              className="w-full rounded-xl border border-haze bg-ink py-2 pr-9 pl-9 text-[13.5px] text-paper placeholder-paper-faint/50 transition-colors focus:border-cinnabar focus:outline-none"
+              className="w-full rounded-xl border border-haze bg-ink py-2 pr-9 pl-9 text-[13.5px] text-paper placeholder-paper-faint/50 transition-colors focus:border-cinnabar-fg focus:outline-none"
             />
             {searchQuery && (
               <button
@@ -194,7 +194,7 @@ export function SourcePicker({
                 onClick={() => setFilterMode('all')}
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all ${
                   filterMode === 'all'
-                    ? 'border border-cinnabar bg-cinnabar/20 text-cinnabar-soft'
+                    ? 'border border-cinnabar-fg bg-cinnabar/20 text-cinnabar-fg'
                     : 'border border-haze/70 bg-ink text-paper-muted hover:border-paper/40 hover:text-paper'
                 }`}
               >
@@ -206,7 +206,7 @@ export function SourcePicker({
                 onClick={() => setFilterMode('selected')}
                 className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all ${
                   filterMode === 'selected'
-                    ? 'border border-cinnabar bg-cinnabar/20 text-cinnabar-soft'
+                    ? 'border border-cinnabar-fg bg-cinnabar/20 text-cinnabar-fg'
                     : 'border border-haze/70 bg-ink text-paper-muted hover:border-paper/40 hover:text-paper'
                 }`}
               >
@@ -220,7 +220,7 @@ export function SourcePicker({
                   onClick={() => setFilterMode('custom')}
                   className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-all ${
                     filterMode === 'custom'
-                      ? 'border border-cinnabar bg-cinnabar/20 text-cinnabar-soft'
+                      ? 'border border-cinnabar-fg bg-cinnabar/20 text-cinnabar-fg'
                       : 'border border-haze/70 bg-ink text-paper-muted hover:border-paper/40 hover:text-paper'
                   }`}
                 >
@@ -258,13 +258,13 @@ export function SourcePicker({
       {isSearching && (
         <div className="page-x flex items-center justify-between text-[11px] text-paper-faint">
           <span className="flex items-center gap-1.5 font-mono">
-            <Filter size={12} className="text-cinnabar-soft" />
+            <Filter size={12} className="text-cinnabar-fg" />
             包含「{searchQuery}」的信源：共找到 {filteredSources.length} 个
           </span>
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            className="font-mono text-cinnabar-soft hover:underline"
+            className="font-mono text-cinnabar-fg hover:underline"
           >
             清除搜索
           </button>
@@ -313,7 +313,7 @@ export function SourcePicker({
                   <div
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[11px] ${
                       item.selectedCount > 0
-                        ? 'border-cinnabar/40 bg-cinnabar/15 text-cinnabar-soft'
+                        ? 'border-cinnabar/40 bg-cinnabar/15 text-cinnabar-fg'
                         : 'border-haze bg-paper/5 text-paper-muted'
                     }`}
                   >
@@ -328,7 +328,7 @@ export function SourcePicker({
                       <span
                         className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
                           item.selectedCount > 0
-                            ? 'bg-cinnabar/20 text-cinnabar-soft border border-cinnabar/30'
+                            ? 'bg-cinnabar/20 text-cinnabar-fg border border-cinnabar/30'
                             : 'bg-paper/5 text-paper-faint border border-haze/60'
                         }`}
                       >
@@ -347,7 +347,7 @@ export function SourcePicker({
                   <button
                     type="button"
                     onClick={() => handleToggleGroup(allGroupSourceIds, item.allSelected)}
-                    className="rounded-lg border border-haze/70 bg-ink px-2.5 py-1 font-mono text-[10.5px] text-cinnabar-soft transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10"
+                    className="rounded-lg border border-haze/70 bg-ink px-2.5 py-1 font-mono text-[10.5px] text-cinnabar-fg transition-colors hover:border-cinnabar/50 hover:bg-cinnabar/10"
                   >
                     {item.allSelected ? '取消全选' : '全选本组'}
                   </button>
@@ -385,7 +385,7 @@ export function SourcePicker({
                             <span
                               className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-200 ${
                                 checked
-                                  ? 'border-cinnabar bg-cinnabar/25'
+                                  ? 'border-cinnabar-fg bg-cinnabar/25'
                                   : 'border-haze bg-paper/5'
                               }`}
                             >
@@ -393,7 +393,7 @@ export function SourcePicker({
                                 <Check
                                   size={12}
                                   strokeWidth={2.4}
-                                  className="text-cinnabar-soft"
+                                  className="text-cinnabar-fg"
                                 />
                               )}
                             </span>
@@ -401,7 +401,7 @@ export function SourcePicker({
                             <span className="min-w-0 flex-1">
                               <span className="flex items-center gap-1.5">
                                 {source.isCustom && (
-                                  <span className="rounded border border-cinnabar/30 bg-cinnabar/10 px-1 py-0.2 font-mono text-[9px] font-medium text-cinnabar-soft">
+                                  <span className="rounded border border-cinnabar/30 bg-cinnabar/10 px-1 py-0.2 font-mono text-[9px] font-medium text-cinnabar-fg">
                                     自建
                                   </span>
                                 )}

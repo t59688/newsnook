@@ -422,7 +422,7 @@ function CommentItem({
                 { kind: 'people', id: comment.author.token ?? comment.author.id },
                 `zhihu-comment-${comment.id}`,
               )}
-              className="min-w-0 truncate text-left text-[13px] font-medium text-paper transition-colors hover:text-cinnabar-soft"
+              className="min-w-0 truncate text-left text-[13px] font-medium text-paper transition-colors hover:text-cinnabar-fg"
             >
               {comment.author.name}
             </button>
@@ -736,7 +736,7 @@ export function ZhihuCommentsSection({ target, service, onNavigate, restoreAncho
       {error && <div className="mb-3"><ZhihuErrorBanner>{error}</ZhihuErrorBanner></div>}
       {loading && items.length === 0 && (
         <div className="flex min-h-28 items-center justify-center gap-2 font-mono text-[10.5px] text-paper-faint">
-          <Loader2 size={14} className="animate-spin text-cinnabar-soft" />
+          <Loader2 size={14} className="animate-spin text-cinnabar-fg" />
           <span>正在读取{stableTarget.kind === 'segment' ? '段评' : '评论'}…</span>
         </div>
       )}
@@ -766,7 +766,7 @@ export function ZhihuCommentsSection({ target, service, onNavigate, restoreAncho
           type="button"
           onClick={() => void loadMore()}
           disabled={loading}
-          className="mx-auto mt-3 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-soft disabled:opacity-45"
+          className="mx-auto mt-3 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[11px] text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-fg disabled:opacity-45"
         >
           {loading ? <Loader2 size={13} className="animate-spin" /> : <ChevronDown size={14} strokeWidth={1.7} />}
           <span>{loading ? '正在加载' : '加载更多'}</span>

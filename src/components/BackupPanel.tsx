@@ -133,7 +133,7 @@ export function BackupPanel() {
             className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-haze/90 bg-ink-raised/60 p-4 text-center transition-all hover:border-cinnabar/60 hover:bg-cinnabar/5 disabled:opacity-50"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-full border border-haze bg-paper/5 text-paper-muted">
-              {busy ? <Loader2 size={18} className="animate-spin text-cinnabar-soft" /> : <Download size={18} />}
+              {busy ? <Loader2 size={18} className="animate-spin text-cinnabar-fg" /> : <Download size={18} />}
             </div>
             <div>
               <span className="block text-[13.5px] font-medium text-paper">导出配置</span>
@@ -163,13 +163,13 @@ export function BackupPanel() {
 
         {notice && (
           <p className="mt-3 flex items-center gap-1.5 font-mono text-[11px] text-paper-muted">
-            <Check size={12} strokeWidth={2} className="shrink-0 text-cinnabar-soft" />
+            <Check size={12} strokeWidth={2} className="shrink-0 text-cinnabar-fg" />
             {notice}
           </p>
         )}
 
         {error && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-cinnabar/35 bg-cinnabar/10 p-3 text-[12px] leading-relaxed text-cinnabar-soft">
+          <div className="mt-3 flex items-start gap-2 rounded-xl border border-cinnabar/35 bg-cinnabar/10 p-3 text-[12px] leading-relaxed text-cinnabar-fg">
             <AlertCircle size={15} className="mt-0.5 shrink-0" />
             <span className="min-w-0 flex-1">{error}</span>
           </div>
@@ -220,7 +220,7 @@ export function BackupPanel() {
                     type="checkbox"
                     checked={selected.has(section)}
                     onChange={() => toggleSection(section)}
-                    className="mt-0.5 rounded border-haze text-cinnabar focus:ring-0"
+                    className="mt-0.5 rounded border-haze text-cinnabar-fg focus:ring-0"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13.5px] font-medium text-paper">
@@ -233,7 +233,7 @@ export function BackupPanel() {
                 </label>
               ))}
 
-              <p className="rounded-2xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-3 text-[12px] leading-relaxed text-cinnabar-soft">
+              <p className="rounded-2xl border border-cinnabar/30 bg-cinnabar/10 px-3.5 py-3 text-[12px] leading-relaxed text-cinnabar-fg">
                 所选分区会整段覆盖本机现有配置，不做合并。导入完成后应用会自动重载。
               </p>
             </div>
@@ -250,7 +250,7 @@ export function BackupPanel() {
                 type="button"
                 disabled={busy || selected.size === 0}
                 onClick={() => void commitImport()}
-                className="flex items-center gap-1.5 rounded-full border border-cinnabar bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/35 disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-full border border-cinnabar-fg bg-cinnabar/25 px-5 py-2 font-mono text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/35 disabled:opacity-40"
               >
                 <ArrowDownToLine size={14} />
                 覆盖导入 ({selected.size})

@@ -238,7 +238,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
           {!applying && showDone && (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full border border-cinnabar/50 bg-cinnabar/10">
-                <CheckCheck size={22} strokeWidth={1.8} className="text-cinnabar-soft" />
+                <CheckCheck size={22} strokeWidth={1.8} className="text-cinnabar-fg" />
               </span>
               <p className="text-[15px] font-medium text-paper">
                 {appliedCount > 0 ? `已应用 ${appliedCount} 项决定` : '没有需要处理的冲突'}
@@ -251,7 +251,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
                   <button
                     type="button"
                     onClick={() => setPhase('review')}
-                    className="mt-1 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-5 py-2 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+                    className="mt-1 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-5 py-2 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
                   >
                     继续处理
                   </button>
@@ -265,7 +265,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
           {!applying && !showDone && (
             <>
               {applyError && (
-                <p className="mb-3 rounded-xl border border-cinnabar/40 bg-cinnabar/10 px-3 py-2 text-[12px] leading-relaxed text-cinnabar-soft">
+                <p className="mb-3 rounded-xl border border-cinnabar/40 bg-cinnabar/10 px-3 py-2 text-[12px] leading-relaxed text-cinnabar-fg">
                   {applyError}
                 </p>
               )}
@@ -280,7 +280,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
                   }}
                   className={`${CHIP_BASE} ${
                     scope === 'all'
-                      ? 'border-cinnabar/70 bg-cinnabar/15 text-cinnabar-soft'
+                      ? 'border-cinnabar/70 bg-cinnabar/15 text-cinnabar-fg'
                       : 'border-haze text-paper-muted hover:text-paper'
                   }`}
                 >
@@ -296,7 +296,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
                     }}
                     className={`${CHIP_BASE} ${
                       scope === entityType
-                        ? 'border-cinnabar/70 bg-cinnabar/15 text-cinnabar-soft'
+                        ? 'border-cinnabar/70 bg-cinnabar/15 text-cinnabar-fg'
                         : 'border-haze text-paper-muted hover:text-paper'
                     }`}
                   >
@@ -369,7 +369,7 @@ export function ConflictResolutionSheet({ open, conflicts, onApply, onClose }: P
                 type="button"
                 disabled={decided === 0}
                 onClick={() => void apply()}
-                className="shrink-0 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-5 py-2.5 font-mono text-[11.5px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25 disabled:opacity-40"
+                className="shrink-0 rounded-full border border-cinnabar/70 bg-cinnabar/15 px-5 py-2.5 font-mono text-[11.5px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25 disabled:opacity-40"
               >
                 {decided > 0 ? `应用 ${decided} 项决定` : '应用决定'}
               </button>
@@ -454,13 +454,13 @@ function SideOption({
       <span className="flex items-center justify-between gap-2">
         <span
           className={`flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.12em] ${
-            selected ? 'text-cinnabar-soft' : 'text-paper-faint'
+            selected ? 'text-cinnabar-fg' : 'text-paper-faint'
           }`}
         >
           <Icon size={13} strokeWidth={1.6} />
           {heading}
         </span>
-        {selected && <Check size={14} strokeWidth={2.2} className="shrink-0 text-cinnabar" />}
+        {selected && <Check size={14} strokeWidth={2.2} className="shrink-0 text-cinnabar-fg" />}
       </span>
       <span className="mt-2 block text-[12.5px] leading-snug text-paper">{view.action}</span>
       {view.detail && (

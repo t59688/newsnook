@@ -99,10 +99,10 @@ export function ZhihuTopicScreen({ topicId, service, onOpen, interaction, authen
             {detail.avatarUrl ? (
               <img src={detail.avatarUrl} alt="" className="size-14 rounded-2xl object-cover" loading="lazy" />
             ) : (
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-haze/70 bg-ink-raised/45 text-cinnabar-soft"><Hash size={22} strokeWidth={1.5} /></div>
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-haze/70 bg-ink-raised/45 text-cinnabar-fg"><Hash size={22} strokeWidth={1.5} /></div>
             )}
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] text-cinnabar-soft"><Hash size={12} /><span>话题</span></div>
+              <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.12em] text-cinnabar-fg"><Hash size={12} /><span>话题</span></div>
               <h1 className="mt-1.5 font-display text-[25px] font-medium leading-tight text-paper">{detail.name}</h1>
               <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] text-paper-faint">
                 {typeof detail.followersCount === 'number' && <span>{formatZhihuCount(detail.followersCount)} 关注者</span>}
@@ -117,7 +117,7 @@ export function ZhihuTopicScreen({ topicId, service, onOpen, interaction, authen
                 onClick={() => void toggleFollow()}
                 aria-label={detail.isFollowing ? '取消关注话题' : '关注话题'}
                 title={detail.isFollowing ? '取消关注话题' : '关注话题'}
-                className={`flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-35 ${detail.isFollowing ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/70 bg-ink-raised/45 text-paper-muted hover:border-cinnabar/35 hover:text-cinnabar-soft'}`}
+                className={`flex size-10 shrink-0 items-center justify-center rounded-xl border transition-colors disabled:opacity-35 ${detail.isFollowing ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/70 bg-ink-raised/45 text-paper-muted hover:border-cinnabar/35 hover:text-cinnabar-fg'}`}
               >
                 {followBusy ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={16} strokeWidth={1.6} />}
               </button>
@@ -137,7 +137,7 @@ export function ZhihuTopicScreen({ topicId, service, onOpen, interaction, authen
       )}
       {nextCursor && (
         <button type="button" onClick={loadMore} disabled={loadingMore} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 font-mono text-[10.5px] text-paper-muted transition-colors hover:bg-ink-raised disabled:opacity-45">
-          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '正在加载…' : '加载更多'}</span>
         </button>
       )}

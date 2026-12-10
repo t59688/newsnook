@@ -123,7 +123,7 @@ function ArtifactList({artifacts}:{artifacts:AgentArtifact[]}){
       <span className="agent-file-icon"><FileText size={17} aria-hidden="true"/></span>
       <div className="agent-file-copy"><p className="agent-file-name">{file.name}</p>
         <p className="agent-file-detail">{[fileStatus(file),fileSize(file.size)].filter(Boolean).join(' · ')}</p>
-        {file.error&&<p className="agent-step-detail text-cinnabar">{file.error}</p>}
+        {file.error&&<p className="agent-step-detail text-cinnabar-fg">{file.error}</p>}
       </div>
     </li>)}</ul>
   </section>
@@ -527,7 +527,7 @@ export function BrowserAgentPanel({tabId,tabs,sheetRef,minimized,onMinimize,onNe
       <span className="agent-header-mark flex size-8 shrink-0 items-center justify-center rounded-xl"><Bot size={18} strokeWidth={1.75} aria-hidden="true"/></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2"><h2 className="truncate text-[15px] font-semibold tracking-[-.015em]">AI 浏览助手</h2>
-          {busy&&(canResume?phase==='handoff'?<Hand size={14} className="shrink-0 text-paper-muted" aria-hidden="true"/>:<Pause size={14} className="shrink-0 text-paper-muted" aria-hidden="true"/>:<LoaderCircle size={14} className="shrink-0 animate-spin text-cinnabar" aria-hidden="true"/>)}</div>
+          {busy&&(canResume?phase==='handoff'?<Hand size={14} className="shrink-0 text-paper-muted" aria-hidden="true"/>:<Pause size={14} className="shrink-0 text-paper-muted" aria-hidden="true"/>:<LoaderCircle size={14} className="shrink-0 animate-spin text-cinnabar-fg" aria-hidden="true"/>)}</div>
         <p className="truncate text-[12px] leading-[1.4] text-paper-muted">{editing?'模型与连接设置':tabs.length?'当前网页 · '+(tabs.find(tab=>tab.active)?.title||'浏览器'): '随时开始浏览任务'}</p>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
@@ -556,7 +556,7 @@ export function BrowserAgentPanel({tabId,tabs,sheetRef,minimized,onMinimize,onNe
           <input type="checkbox" aria-label="允许局域网 HTTP" checked={config.allowLanHttp===true} onChange={event=>setConfig(previous=>({...previous,allowLanHttp:event.target.checked}))} className="size-5 accent-cinnabar"/></label>
         <label className="flex min-h-10 items-center justify-between gap-3"><span className="min-w-0"><span className="block font-medium">允许远程 HTTP API</span><span className="block text-[12px] leading-relaxed text-paper-muted">密钥与请求内容明文传输，仅用于可信服务。</span></span>
           <input type="checkbox" aria-label="允许远程 HTTP API" checked={config.allowInsecureHttp===true} onChange={event=>setConfig(previous=>({...previous,allowInsecureHttp:event.target.checked}))} className="size-5 accent-cinnabar"/></label>
-        {error&&<div role="alert" className="flex gap-2 text-[13px] leading-relaxed text-cinnabar"><AlertCircle size={17} className="mt-0.5 shrink-0"/>{error}</div>}
+        {error&&<div role="alert" className="flex gap-2 text-[13px] leading-relaxed text-cinnabar-fg"><AlertCircle size={17} className="mt-0.5 shrink-0"/>{error}</div>}
         <div className="mt-1 flex justify-end gap-2"><button type="button" className="agent-secondary" onClick={()=>{setEditing(false);setError('')}}>取消</button>
           <button type="submit" disabled={saving} className="agent-primary">{saving?<LoaderCircle size={16} className="animate-spin"/>:<Check size={16}/>}保存配置</button></div>
       </form>
@@ -589,13 +589,13 @@ export function BrowserAgentPanel({tabId,tabs,sheetRef,minimized,onMinimize,onNe
           </div>}
           <div className="ml-auto max-w-[92%] rounded-2xl rounded-tr-md bg-haze/70 px-3.5 py-3 text-[14px] leading-relaxed text-paper">{activeGoal}</div>
           {busy&&phase==='running'&&!steps.some(step=>step.status==='running')&&<div className="mt-4 flex items-start gap-2 text-[13px] leading-relaxed" data-agent-running>
-            <LoaderCircle size={16} className="mt-0.5 shrink-0 animate-spin text-cinnabar" aria-hidden="true"/><span role="status">{status}</span>
+            <LoaderCircle size={16} className="mt-0.5 shrink-0 animate-spin text-cinnabar-fg" aria-hidden="true"/><span role="status">{status}</span>
           </div>}
           {steps.length>3&&<details><summary className="agent-history-toggle"><ChevronRight size={14} aria-hidden="true"/>此前步骤（{steps.length-3}）</summary><StepList steps={steps.slice(0,-3)} paused={canResume}/></details>}
           <StepList steps={steps.slice(-3)} paused={canResume}/>
           <ArtifactList artifacts={artifacts}/>
         </div>}
-        {error&&<div role="alert" className="mx-5 my-4 flex items-start gap-2 rounded-xl border border-haze p-3 text-[13px] leading-relaxed text-cinnabar"><AlertCircle size={17} className="shrink-0"/>{error}</div>}
+        {error&&<div role="alert" className="mx-5 my-4 flex items-start gap-2 rounded-xl border border-haze p-3 text-[13px] leading-relaxed text-cinnabar-fg"><AlertCircle size={17} className="shrink-0"/>{error}</div>}
       </div>
       {busy?<div className="agent-task-controls" data-agent-controls data-phase={phase}>
         <span className="agent-task-control-status" role="status">
@@ -633,7 +633,7 @@ export function BrowserAgentPanel({tabId,tabs,sheetRef,minimized,onMinimize,onNe
         <p id="agent-confirm-reason" className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-[1.65] text-paper-muted">{approval?.reason||'关闭后任务将停止。收起面板可保留任务。'}</p>
         {approval?.target&&<p className="mt-2 break-words text-[13px] leading-relaxed">{approval.target}</p>}
         {approval&&siteName(approval.url)&&<p className="mt-1 text-[12px] text-paper-muted">{siteName(approval.url)}</p>}
-        {closePrompt&&error&&<p role="alert" className="mt-2 text-[13px] leading-relaxed text-cinnabar">{error}</p>}
+        {closePrompt&&error&&<p role="alert" className="mt-2 text-[13px] leading-relaxed text-cinnabar-fg">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="agent-secondary" disabled={stopPending} onClick={()=>{if(approval)approvalResolve.current?.(false);else setClosePrompt(false)}}>{approval?'拒绝':'返回任务'}</button>
           <button type="button" className="agent-primary" disabled={stopPending} onClick={()=>{

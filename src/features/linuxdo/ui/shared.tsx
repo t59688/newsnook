@@ -141,8 +141,8 @@ export function TopicCard({
                 </span>
               )}
               {isHot ? (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-cinnabar/12 border border-cinnabar/25 px-1.5 py-0.2 font-mono text-[9px] font-bold text-cinnabar">
-                  <Flame size={9.5} className="fill-cinnabar text-cinnabar" />
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-cinnabar/12 border border-cinnabar/25 px-1.5 py-0.2 font-mono text-[9px] font-bold text-cinnabar-fg">
+                  <Flame size={9.5} className="fill-cinnabar-fg text-cinnabar-fg" />
                   <span>HOT</span>
                 </span>
               ) : null}
@@ -156,7 +156,7 @@ export function TopicCard({
           <div className="flex items-start gap-1.5">
             <h3 className={
               'line-clamp-2 flex-1 text-[15px] sm:text-[16px] font-semibold leading-[1.38] tracking-[-0.015em] transition-colors ' +
-              (isRead ? 'text-paper-muted/85 group-hover:text-paper' : 'text-paper group-hover:text-cinnabar-soft')
+              (isRead ? 'text-paper-muted/85 group-hover:text-paper' : 'text-paper group-hover:text-cinnabar-fg')
             }>
               {titleParts.map((part, index) => part.kind === 'emoji' ? (
                 <img

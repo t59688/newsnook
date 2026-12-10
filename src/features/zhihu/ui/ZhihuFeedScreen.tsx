@@ -470,7 +470,7 @@ export function ZhihuFeedScreen({
               <div ref={loadMoreSentinelRef} className="flex min-h-14 items-center justify-center gap-2 font-mono text-[10px] tracking-[0.06em] text-paper-faint">
                 {loadingMore ? (
                   <>
-                    <RefreshCw size={12} className="animate-spin text-cinnabar-soft" />
+                    <RefreshCw size={12} className="animate-spin text-cinnabar-fg" />
                     <span>正在加载更多</span>
                   </>
                 ) : (

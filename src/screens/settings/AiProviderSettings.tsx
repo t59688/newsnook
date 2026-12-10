@@ -278,7 +278,7 @@ export function AiProviderSettings({ prefs, onChange }: Props) {
                     disabled={prefs.ai.providers.length <= 1}
                     aria-label={`删除 ${displayName}`}
                     onClick={() => setPendingDeleteProviderId(provider.id)}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full border border-haze text-paper-faint transition-colors hover:border-cinnabar/40 hover:text-cinnabar-soft disabled:opacity-25"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full border border-haze text-paper-faint transition-colors hover:border-cinnabar/40 hover:text-cinnabar-fg disabled:opacity-25"
                   >
                     <Trash2 size={15} strokeWidth={1.7} />
                   </button>
@@ -480,7 +480,7 @@ export function AiProviderSettings({ prefs, onChange }: Props) {
 
                     {modelListMessage && modelPicker === feature.id && (
                       <p
-                        className={`text-[11px] leading-relaxed ${modelListState === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}
+                        className={`text-[11px] leading-relaxed ${modelListState === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}
                       >
                         {modelListMessage}
                       </p>
@@ -508,7 +508,7 @@ export function AiProviderSettings({ prefs, onChange }: Props) {
                         </button>
                         {testMessage && (
                           <p
-                            className={`text-[11px] leading-relaxed ${testState === 'error' ? 'text-cinnabar-soft' : 'text-paper-faint'}`}
+                            className={`text-[11px] leading-relaxed ${testState === 'error' ? 'text-cinnabar-fg' : 'text-paper-faint'}`}
                           >
                             {testMessage}
                           </p>

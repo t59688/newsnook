@@ -78,7 +78,7 @@ function ExportConfirmation({ action, onAnswer }: { action: 'save' | 'share'; on
   return <div className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/70 p-5">
     <section ref={focus} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="browser-image-export-title"
       className="w-full max-w-sm rounded-3xl border border-haze bg-ink-raised p-5 outline-none">
-      <ShieldCheck size={26} className="text-cinnabar-soft"/>
+      <ShieldCheck size={26} className="text-cinnabar-fg"/>
       <h3 id="browser-image-export-title" className="mt-4 text-lg font-semibold text-paper">将图片带出私密会话？</h3>
       <p className="mt-2 text-sm leading-6 text-paper-muted">{action === 'save'
         ? '保存后的图片会留在系统相册，结束私密浏览不会删除它。'
@@ -255,14 +255,14 @@ export function BrowserImagesPanel({ snapshot, scanning, error, onScan, onClose,
           {([['content', '内容图片 ' + contentCount], ['all', '全部图片 ' + (snapshot?.items.length ?? 0)]] as const).map(([value, label]) =>
             <button key={value} type="button" aria-pressed={filter === value} onClick={() => { setFilter(value); setPageIndex(0) }}
               className={'min-h-11 flex-1 rounded-xl border px-3 text-sm transition-colors ' +
-                (filter === value ? 'border-cinnabar/40 bg-cinnabar/10 text-cinnabar-soft' : 'border-haze text-paper-muted active:bg-haze/40')}>{label}</button>)}
+                (filter === value ? 'border-cinnabar/40 bg-cinnabar/10 text-cinnabar-fg' : 'border-haze text-paper-muted active:bg-haze/40')}>{label}</button>)}
         </div>
         <p className="mt-2 text-[13px] leading-5 text-paper-muted">{privateMode ? '仅在私密会话内查看 · 保存或分享时需确认' : '点击缩略图查看 · 支持缩放、前后切换和分享'}</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">
         {error ? <div role="status" className="mb-4 rounded-2xl border border-haze bg-ink-raised p-4">
           <p className="text-sm leading-6 text-paper-muted">{error}</p>
-          <button type="button" disabled={scanning} onClick={scanAgain} className="mt-2 min-h-11 text-sm text-cinnabar-soft disabled:opacity-40">重试扫描</button>
+          <button type="button" disabled={scanning} onClick={scanAgain} className="mt-2 min-h-11 text-sm text-cinnabar-fg disabled:opacity-40">重试扫描</button>
         </div> : null}
         {scanning && !snapshot ? <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-4 text-paper-muted">
           <LoaderCircle size={30} className="animate-spin"/><p className="text-sm">正在扫描当前网页的图片</p>

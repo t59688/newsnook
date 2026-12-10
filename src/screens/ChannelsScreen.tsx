@@ -99,7 +99,7 @@ export function ChannelsScreen({
                           {status?.count ? ` · ${status.count} 条` : ''}
                         </span>
                         {status?.state === 'error' && status.error ? (
-                          <span className="mt-0.5 block truncate font-mono text-[10px] text-cinnabar/80">
+                          <span className="mt-0.5 block truncate font-mono text-[10px] text-cinnabar-fg/80">
                             {status.error}
                           </span>
                         ) : null}

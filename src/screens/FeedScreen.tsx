@@ -613,7 +613,7 @@ export const FeedScreen = memo(function FeedScreen({
       )}
 
       {searchError && (
-        <p className="page-x lg:px-6 xl:px-8 2xl:px-10 py-2 text-[12px] text-red-400">{searchError}<button type="button" className="ml-3 text-cinnabar" onClick={() => void catalogSession?.retry()}>重试</button></p>
+        <p className="page-x lg:px-6 xl:px-8 2xl:px-10 py-2 text-[12px] text-red-400">{searchError}<button type="button" className="ml-3 text-cinnabar-fg" onClick={() => void catalogSession?.retry()}>重试</button></p>
       )}
 
       {frameworkCategories && frameworkCategories.length > 0 && (
@@ -655,7 +655,7 @@ export const FeedScreen = memo(function FeedScreen({
             <button
               type="button"
               onClick={clearSearch}
-              className="font-mono text-[11px] text-cinnabar-soft hover:text-cinnabar"
+              className="font-mono text-[11px] text-cinnabar-fg hover:text-cinnabar-fg"
             >
               返回列表
             </button>
@@ -872,7 +872,7 @@ export const FeedScreen = memo(function FeedScreen({
             <button
               type="button"
               onClick={onLoadMore}
-              className="mt-2 rounded-full border border-cinnabar/35 px-3 py-1.5 text-cinnabar/85"
+              className="mt-2 rounded-full border border-cinnabar/35 px-3 py-1.5 text-cinnabar-fg/85"
             >
               较早内容加载失败 · 点击重试
             </button>
@@ -893,7 +893,7 @@ export const FeedScreen = memo(function FeedScreen({
         {failed.length > 0 && (
           <>
             <br />
-            <span className="text-cinnabar/80">{failed.length} 个来源本次未取回</span>
+            <span className="text-cinnabar-fg/80">{failed.length} 个来源本次未取回</span>
           </>
         )}
       </footer>
@@ -1036,7 +1036,7 @@ export const FeedScreen = memo(function FeedScreen({
               <RotateCw
                 size={15.5}
                 strokeWidth={1.7}
-                className={`text-paper-muted ${refreshing ? 'animate-spin text-cinnabar' : ''}`}
+                className={`text-paper-muted ${refreshing ? 'animate-spin text-cinnabar-fg' : ''}`}
               />
               <span className="hidden lg:inline font-mono text-[11px] text-paper-muted">
                 {refreshing ? '刷新中' : '刷新'}
@@ -1100,7 +1100,7 @@ export const FeedScreen = memo(function FeedScreen({
                     : '正在同步信源…'
                 })()}
               </span>
-              <span className="shrink-0 tabular-nums text-cinnabar-soft font-medium">
+              <span className="shrink-0 tabular-nums text-cinnabar-fg font-medium">
                 已同步 {refreshProgress.synced} / {refreshProgress.total}
               </span>
             </div>

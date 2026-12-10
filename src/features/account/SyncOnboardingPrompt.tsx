@@ -49,7 +49,7 @@ export function SyncOnboardingPrompt({ open, onSignIn, onDismiss }: Props) {
           <button
             type="button"
             onClick={onSignIn}
-            className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+            className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
           >
             登录并开启同步
           </button>

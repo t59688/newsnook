@@ -87,7 +87,7 @@ export function ReadAloudBar({
         <Volume2
           size={15}
           strokeWidth={1.7}
-          className="shrink-0 text-cinnabar"
+          className="shrink-0 text-cinnabar-fg"
           aria-hidden
         />
         <span className="min-w-0 flex-1">

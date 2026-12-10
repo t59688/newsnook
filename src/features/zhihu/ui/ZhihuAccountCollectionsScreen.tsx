@@ -107,7 +107,7 @@ export function ZhihuAccountCollectionsScreen({ urlToken, service, onOpenCollect
     <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-5 sm:px-6">
       <header className="mb-4 border-b border-haze/55 pb-5">
         <div className="flex items-center gap-2">
-          <Bookmark size={17} strokeWidth={1.6} className="text-cinnabar-soft" />
+          <Bookmark size={17} strokeWidth={1.6} className="text-cinnabar-fg" />
           <h1 className="font-display text-[22px] font-medium text-paper">我的收藏夹</h1>
         </div>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-paper-faint">创建、查看和管理知乎收藏夹。</p>
@@ -127,7 +127,7 @@ export function ZhihuAccountCollectionsScreen({ urlToken, service, onOpenCollect
               onClick={() => void create()}
               aria-label="新建收藏夹"
               title="新建收藏夹"
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-soft disabled:opacity-35"
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-cinnabar/50 bg-cinnabar/12 text-cinnabar-fg disabled:opacity-35"
             >
               {busyId === '__create__' ? <Loader2 size={14} className="animate-spin" /> : <Plus size={15} strokeWidth={1.7} />}
             </button>
@@ -165,7 +165,7 @@ export function ZhihuAccountCollectionsScreen({ urlToken, service, onOpenCollect
               <button type="button" onClick={() => onOpenCollection(collection.id)} className="min-w-0 flex-1 text-left">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-display text-[15px] font-medium text-paper">{collection.title}</span>
-                  {collection.isDefault && <span className="shrink-0 font-mono text-[9px] tracking-[0.06em] text-cinnabar-soft">默认</span>}
+                  {collection.isDefault && <span className="shrink-0 font-mono text-[9px] tracking-[0.06em] text-cinnabar-fg">默认</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 font-mono text-[9.5px] text-paper-faint">
                   <span>{collection.isPublic ? '公开' : '私密'}</span>
@@ -180,7 +180,7 @@ export function ZhihuAccountCollectionsScreen({ urlToken, service, onOpenCollect
                   onClick={() => setPendingDelete(collection)}
                   title="删除收藏夹"
                   aria-label={`删除收藏夹 ${collection.title}`}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-cinnabar/8 hover:text-cinnabar-soft disabled:opacity-30"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-cinnabar/8 hover:text-cinnabar-fg disabled:opacity-30"
                 >
                   {busyId === collection.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={14} strokeWidth={1.6} />}
                 </button>
@@ -193,7 +193,7 @@ export function ZhihuAccountCollectionsScreen({ urlToken, service, onOpenCollect
 
       {nextCursor && (
         <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 font-mono text-[10.5px] text-paper-muted disabled:opacity-45">
-          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '正在加载…' : '加载更多'}</span>
         </button>
       )}

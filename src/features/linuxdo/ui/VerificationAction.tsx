@@ -75,7 +75,7 @@ export function LinuxDoVerificationAction({
         {verifying ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} aria-hidden="true" />}
         {verifying ? '正在验证…' : label}
       </button>
-      {failure ? <span className="max-w-72 text-[11px] leading-4 text-cinnabar-soft" role="alert">{failure}</span> : null}
+      {failure ? <span className="max-w-72 text-[11px] leading-4 text-cinnabar-fg" role="alert">{failure}</span> : null}
     </span>
   )
 }
@@ -111,11 +111,11 @@ export function LinuxDoRequestError({
       }
     >
       {empty ? (
-        <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-cinnabar/10 text-cinnabar">
+        <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-cinnabar/10 text-cinnabar-fg">
           <ShieldCheck size={21} aria-hidden="true" />
         </span>
       ) : (
-        <ShieldCheck size={17} className="shrink-0 text-cinnabar" aria-hidden="true" />
+        <ShieldCheck size={17} className="shrink-0 text-cinnabar-fg" aria-hidden="true" />
       )}
       <div className={empty ? '' : 'min-w-0 flex-1'}>
         <p className="text-[13px] font-semibold">{verification ? '需要完成 Linux.do 安全验证' : authRequired ? '请先登录 Linux.do' : '加载失败'}</p>

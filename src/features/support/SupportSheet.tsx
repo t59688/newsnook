@@ -180,7 +180,7 @@ export function SupportSheet({ open, onClose }: Props) {
           <div className="page-x mx-auto w-full max-w-md">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-soft">
+                <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
                   <span className="h-px w-5 bg-cinnabar" aria-hidden />
                   {SUPPORT_COPY.eyebrow}
                 </p>

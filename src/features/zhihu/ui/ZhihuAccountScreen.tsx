@@ -214,7 +214,7 @@ export function ZhihuAccountScreen({ runtime, onOpenEditor, onOpenProfile, onOpe
                 onClick={() => void addAccount()}
                 aria-label="添加知乎账号"
                 title="添加知乎账号"
-                className="flex size-9 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-soft disabled:opacity-40"
+                className="flex size-9 items-center justify-center rounded-lg text-paper-faint transition-colors hover:bg-paper/5 hover:text-cinnabar-fg disabled:opacity-40"
               >
                 <UserRoundPlus size={16} strokeWidth={1.6} />
               </button>
@@ -236,7 +236,7 @@ export function ZhihuAccountScreen({ runtime, onOpenEditor, onOpenProfile, onOpe
                     <span className="block truncate text-[12.5px] font-medium text-paper">{item.account.name || item.account.urlToken || item.account.id}</span>
                     <span className="mt-0.5 block truncate text-[10px] text-paper-faint">{item.account.headline || item.account.urlToken || item.account.id}</span>
                   </span>
-                  {currentAccount ? <span className="font-mono text-[9.5px] tracking-[0.08em] text-cinnabar-soft">当前</span> : <ChevronRight size={14} className="text-paper-faint" />}
+                  {currentAccount ? <span className="font-mono text-[9.5px] tracking-[0.08em] text-cinnabar-fg">当前</span> : <ChevronRight size={14} className="text-paper-faint" />}
                 </button>
               )
             })}
@@ -249,7 +249,7 @@ export function ZhihuAccountScreen({ runtime, onOpenEditor, onOpenProfile, onOpe
           type="button"
           disabled={busy}
           onClick={() => setConfirmRemove(true)}
-          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 text-[11.5px] text-paper-faint transition-colors hover:border-cinnabar/30 hover:bg-cinnabar/5 hover:text-cinnabar-soft disabled:opacity-40"
+          className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 text-[11.5px] text-paper-faint transition-colors hover:border-cinnabar/30 hover:bg-cinnabar/5 hover:text-cinnabar-fg disabled:opacity-40"
         >
           <Trash2 size={14} strokeWidth={1.6} />
           <span>从本机移除当前账号</span>

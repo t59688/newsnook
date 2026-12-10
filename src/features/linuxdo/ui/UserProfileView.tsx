@@ -369,7 +369,7 @@ function SummaryTopicCard({
       onClick={onOpen}
       className="linuxdo-control group flex w-full items-start gap-3 rounded-2xl border border-haze/55 bg-ink-raised/35 px-3.5 py-3 text-left transition-all hover:border-cinnabar/25 hover:bg-ink-raised/55 active:scale-[0.995]"
     >
-      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-paper/[0.045] text-cinnabar-soft">
+      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-paper/[0.045] text-cinnabar-fg">
         <FileText size={14} />
       </span>
       <span className="min-w-0 flex-1">
@@ -480,7 +480,7 @@ function ActivityCard({
               <button
                 type="button"
                 onClick={() => onOpenUser(actor)}
-                className={`linuxdo-control max-w-full truncate text-[11.5px] hover:text-cinnabar-soft inline-flex items-center gap-1 ${
+                className={`linuxdo-control max-w-full truncate text-[11.5px] hover:text-cinnabar-fg inline-flex items-center gap-1 ${
                   isActorAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper'
                 }`}
               >
@@ -568,7 +568,7 @@ function BoostCard({
             )}
           </div>
         ) : (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper/5 text-cinnabar-soft"><Rocket size={13} /></span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper/5 text-cinnabar-fg"><Rocket size={13} /></span>
         )}
         <div className="min-w-0 flex-1">
           {item.post?.topicTitle ? (
@@ -989,7 +989,7 @@ export function UserProfileView({
                     type="button"
                     onClick={() => setShowAccountSettings(prev => !prev)}
                     aria-label="账号与安全设置"
-                    className={'linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-xl border transition-all ' + (showAccountSettings ? 'bg-cinnabar/15 border-cinnabar/40 text-cinnabar shadow-xs' : 'border-haze text-paper-muted hover:bg-paper/5 hover:text-paper active:scale-95')}
+                    className={'linuxdo-control grid h-8 w-8 shrink-0 place-items-center rounded-xl border transition-all ' + (showAccountSettings ? 'bg-cinnabar/15 border-cinnabar/40 text-cinnabar-fg shadow-xs' : 'border-haze text-paper-muted hover:bg-paper/5 hover:text-paper active:scale-95')}
                   >
                     <Settings size={15} />
                   </button>
@@ -1005,7 +1005,7 @@ export function UserProfileView({
                 <button
                   type="button"
                   onClick={() => setShowAccountSettings(prev => !prev)}
-                  className="linuxdo-control inline-flex items-center gap-1 rounded-full border border-cinnabar/25 bg-cinnabar/10 px-2 py-0.5 text-[9px] font-semibold text-cinnabar transition-all hover:bg-cinnabar/15 active:scale-95"
+                  className="linuxdo-control inline-flex items-center gap-1 rounded-full border border-cinnabar/25 bg-cinnabar/10 px-2 py-0.5 text-[9px] font-semibold text-cinnabar-fg transition-all hover:bg-cinnabar/15 active:scale-95"
                 >
                   <ShieldCheck size={11} />
                   <span>第一方安全会话</span>
@@ -1037,8 +1037,8 @@ export function UserProfileView({
           </div>
 
           <div className="linuxdo-metric-card rounded-2xl p-2.5 text-center">
-            <div className="flex items-center justify-center gap-1 text-[9.5px] font-medium text-cinnabar-soft mb-0.5">
-              <Heart size={11} className="text-cinnabar" />
+            <div className="flex items-center justify-center gap-1 text-[9.5px] font-medium text-cinnabar-fg mb-0.5">
+              <Heart size={11} className="text-cinnabar-fg" />
               <span>社区获赞</span>
             </div>
             <div className="font-mono text-[16px] sm:text-[18px] font-bold tracking-tight text-paper">
@@ -1112,7 +1112,7 @@ export function UserProfileView({
               onClick={accountControls.onPrivateMessages}
               className="linuxdo-control linuxdo-key-card group flex items-center gap-2.5 rounded-2xl p-3 text-left transition-all active:scale-[0.98]"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar transition-transform group-hover:scale-105">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-fg transition-transform group-hover:scale-105">
                 <Mail size={17} />
               </span>
               <span className="min-w-0 flex-1">
@@ -1207,7 +1207,7 @@ export function UserProfileView({
       {accountControls ? (
         <section className="mt-3 overflow-hidden rounded-[22px] border border-haze/60 bg-ink-raised/50 p-3.5 sm:p-4 shadow-sm">
           <div className="flex items-start gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-fg">
               <ShieldCheck size={18} />
             </span>
             <div className="min-w-0 flex-1">
@@ -1241,7 +1241,7 @@ export function UserProfileView({
             <button
               type="button"
               onClick={() => setShowLogoutConfirm(true)}
-              className="linuxdo-control ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-cinnabar/25 bg-cinnabar/5 px-3 py-1 text-[10.5px] font-medium text-cinnabar transition-colors hover:bg-cinnabar/10 active:scale-95"
+              className="linuxdo-control ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-xl border border-cinnabar/25 bg-cinnabar/5 px-3 py-1 text-[10.5px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/10 active:scale-95"
             >
               <LogOut size={12} />
               <span>退出账号</span>
@@ -1250,7 +1250,7 @@ export function UserProfileView({
 
           {showLogoutConfirm ? (
             <div className="mt-2.5 rounded-xl border border-cinnabar/30 bg-cinnabar/10 p-2.5">
-              <p className="text-[10.5px] font-medium text-cinnabar">确认退出当前 Linux.do 账号？本设备的本地会话将被清除。</p>
+              <p className="text-[10.5px] font-medium text-cinnabar-fg">确认退出当前 Linux.do 账号？本设备的本地会话将被清除。</p>
               <div className="mt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
@@ -1284,7 +1284,7 @@ export function UserProfileView({
             <button
               type="button"
               onClick={() => accountControls.onClearAccountError?.()}
-              className="mt-2.5 block w-full rounded-xl border border-cinnabar/25 bg-cinnabar/[0.08] p-2 text-left text-[10px] leading-relaxed text-cinnabar"
+              className="mt-2.5 block w-full rounded-xl border border-cinnabar/25 bg-cinnabar/[0.08] p-2 text-left text-[10px] leading-relaxed text-cinnabar-fg"
             >
               {accountControls.accountError} · 点击关闭
             </button>

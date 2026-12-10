@@ -71,11 +71,11 @@ export function WatchBanner({
   return createPortal(
     <div role="status" className="fixed left-3 right-3 z-[75] mx-auto max-w-md rounded-2xl border border-haze bg-ink-raised p-3 shadow-xl" style={{ top: 'calc(var(--sat, 0px) + 66px)', animation: 'watch-banner-enter 220ms ease-out both' }}>
       <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/15 text-cinnabar">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/15 text-cinnabar-fg">
           <Bell size={18} aria-hidden="true" />
         </span>
         <button type="button" className="min-w-0 flex-1 text-left" onClick={open}>
-          <span className="block text-xs font-semibold text-cinnabar">
+          <span className="block text-xs font-semibold text-cinnabar-fg">
             {preview ? '关注动态 · 横幅预览' : event?.article.sourceName + ' · 发现新内容'}
           </span>
           <span className="mt-1 block text-sm font-medium leading-relaxed text-paper">

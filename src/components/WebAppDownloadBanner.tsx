@@ -14,7 +14,7 @@ export function WebAppDownloadBanner({ href, onDismiss }: Props) {
       className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--sab)+72px)] z-40 flex justify-end sm:bottom-5 sm:left-auto sm:right-5"
     >
       <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-haze bg-ink-raised/95 py-1.5 pl-3 pr-1.5 shadow-[0_4px_18px_rgba(0,0,0,0.09)] backdrop-blur">
-        <Smartphone size={14} strokeWidth={1.8} className="shrink-0 text-cinnabar-soft" />
+        <Smartphone size={14} strokeWidth={1.8} className="shrink-0 text-cinnabar-fg" />
         <span className="truncate font-mono text-[11px] text-paper-muted">
           Android 客户端
         </span>
@@ -22,7 +22,7 @@ export function WebAppDownloadBanner({ href, onDismiss }: Props) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-cinnabar/15 px-2.5 py-1 font-mono text-[11px] font-medium text-cinnabar-soft transition-colors hover:bg-cinnabar/25"
+          className="flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-cinnabar/15 px-2.5 py-1 font-mono text-[11px] font-medium text-cinnabar-fg transition-colors hover:bg-cinnabar/25"
         >
           <Download size={12} strokeWidth={1.8} />
           下载

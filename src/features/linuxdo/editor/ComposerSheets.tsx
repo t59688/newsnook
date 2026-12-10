@@ -121,7 +121,7 @@ export function CategoryPickerSheet({ open, categories, value, onChange, onClose
         <button type="button" onClick={() => { onChange(undefined); onClose() }} className="linuxdo-composer-choice linuxdo-control flex min-h-14 items-center gap-3 rounded-2xl px-3 text-left">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-paper/5 text-paper-faint"><Hash size={16} /></span>
           <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium text-paper">暂不指定</span><span className="mt-0.5 block text-[10px] text-paper-faint">发布时由 LinuxDo 按站点规则处理</span></span>
-          {value === undefined ? <Check size={17} className="text-cinnabar" /> : null}
+          {value === undefined ? <Check size={17} className="text-cinnabar-fg" /> : null}
         </button>
         {visible.map((category) => (
           <button key={category.id} type="button" onClick={() => { onChange(category.id); onClose() }} className="linuxdo-composer-choice linuxdo-control flex min-h-14 items-center gap-3 rounded-2xl px-3 text-left">
@@ -131,7 +131,7 @@ export function CategoryPickerSheet({ open, categories, value, onChange, onClose
               <span className="mt-0.5 line-clamp-1 block text-[10px] text-paper-faint">{category.description || `${category.topicCount ?? 0} 个主题`}</span>
             </span>
             {category.topicCount !== undefined ? <span className="font-mono text-[9.5px] text-paper-faint">{category.topicCount}</span> : null}
-            {value === category.id ? <Check size={17} className="shrink-0 text-cinnabar" /> : null}
+            {value === category.id ? <Check size={17} className="shrink-0 text-cinnabar-fg" /> : null}
           </button>
         ))}
         {!visible.length ? <div className="py-10 text-center text-[12px] text-paper-faint">没有找到匹配的分类</div> : null}
@@ -202,11 +202,11 @@ export function TagPickerSheet({ open, tags, value, onChange, onSearch, onClose,
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索或输入新标签" className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[13px] leading-[1.25] text-paper outline-none placeholder:text-paper-faint" />
         <span className="shrink-0 self-center font-mono text-[9.5px] leading-none text-paper-faint">{value.length}/{max}</span>
       </label>
-      {value.length ? <div className="mt-3 flex flex-wrap gap-2">{value.map((name) => <button key={name} type="button" onClick={() => onChange(value.filter((tag) => tag !== name))} className="linuxdo-control inline-flex items-center gap-1 rounded-full bg-cinnabar/12 px-3 py-1.5 text-[11px] text-cinnabar-soft"><span>#</span>{name}<X size={12} /></button>)}</div> : null}
+      {value.length ? <div className="mt-3 flex flex-wrap gap-2">{value.map((name) => <button key={name} type="button" onClick={() => onChange(value.filter((tag) => tag !== name))} className="linuxdo-control inline-flex items-center gap-1 rounded-full bg-cinnabar/12 px-3 py-1.5 text-[11px] text-cinnabar-fg"><span>#</span>{name}<X size={12} /></button>)}</div> : null}
       <div className="mt-3 grid gap-1.5">
         {normalized && !exact && !searching && !searchError ? (
           <button type="button" disabled={value.length >= max} onClick={() => add(normalized)} className="linuxdo-composer-choice linuxdo-control flex min-h-12 items-center gap-3 rounded-2xl px-3 text-left disabled:opacity-40">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-cinnabar/12 text-cinnabar-soft"><Plus size={15} /></span>
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-cinnabar/12 text-cinnabar-fg"><Plus size={15} /></span>
             <span className="min-w-0 flex-1"><span className="block text-[12.5px] font-medium text-paper">创建 #{normalized}</span><span className="block text-[9.5px] text-paper-faint">能否创建最终由 LinuxDo 的账号权限决定</span></span>
           </button>
         ) : null}
@@ -220,7 +220,7 @@ export function TagPickerSheet({ open, tags, value, onChange, onSearch, onClose,
         ))}
         {searching && normalized ? <div className="flex items-center justify-center gap-2 py-10 text-[12px] text-paper-faint"><Loader2 size={14} className="animate-spin" />正在搜索 LinuxDo 标签</div> : null}
         {searching && !normalized ? <div className="flex items-center justify-center gap-2 py-2 text-[10px] text-paper-faint"><Loader2 size={12} className="animate-spin" />正在同步最新标签</div> : null}
-        {searchError ? <div className={(visible.length ? 'py-2' : 'py-10') + ' text-center text-[11px] text-cinnabar-soft'}>{searchError}</div> : null}
+        {searchError ? <div className={(visible.length ? 'py-2' : 'py-10') + ' text-center text-[11px] text-cinnabar-fg'}>{searchError}</div> : null}
         {!searching && !searchError && !visible.length && normalized && exact ? <div className="py-10 text-center text-[12px] text-paper-faint">没有更多匹配标签</div> : null}
         {!visible.length && !normalized ? <div className="py-10 text-center text-[12px] text-paper-faint">输入关键词查找标签</div> : null}
       </div>
@@ -352,7 +352,7 @@ export function TemplatePickerSheet({
             <button
               type="button"
               onClick={() => changeTag(TEMPLATE_ALL_TAGS)}
-              className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors ' + (selectedTag === TEMPLATE_ALL_TAGS ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
+              className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors ' + (selectedTag === TEMPLATE_ALL_TAGS ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
             >
               <Tag size={11} />全部
             </button>
@@ -360,7 +360,7 @@ export function TemplatePickerSheet({
               <button
                 type="button"
                 onClick={() => changeTag(TEMPLATE_NO_TAGS)}
-                className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors ' + (selectedTag === TEMPLATE_NO_TAGS ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
+                className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors ' + (selectedTag === TEMPLATE_NO_TAGS ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
               >
                 无标签
               </button>
@@ -370,7 +370,7 @@ export function TemplatePickerSheet({
                 key={tag.name}
                 type="button"
                 onClick={() => changeTag(tag.name)}
-                className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] transition-colors ' + (selectedTag === tag.name ? 'border-cinnabar/40 bg-cinnabar/12 font-medium text-cinnabar-soft' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
+                className={'linuxdo-control inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] transition-colors ' + (selectedTag === tag.name ? 'border-cinnabar/40 bg-cinnabar/12 font-medium text-cinnabar-fg' : 'border-haze/60 bg-paper/[0.025] text-paper-muted')}
               >
                 <span># {tag.name}</span><span className="font-mono text-[8.5px] opacity-65">{tag.count}</span>
               </button>
@@ -385,12 +385,12 @@ export function TemplatePickerSheet({
         </div>
       ) : error ? (
         <div className="rounded-2xl border border-cinnabar/20 bg-cinnabar/[0.06] px-4 py-5 text-center">
-          <p className="text-[11.5px] leading-5 text-cinnabar-soft">{error}</p>
+          <p className="text-[11.5px] leading-5 text-cinnabar-fg">{error}</p>
           <button
             type="button"
             onClick={() => setReloadToken((value) => value + 1)}
             disabled={loading}
-            className="linuxdo-control mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-cinnabar/25 px-3.5 text-[10.5px] font-medium text-cinnabar-soft disabled:opacity-50"
+            className="linuxdo-control mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-cinnabar/25 px-3.5 text-[10.5px] font-medium text-cinnabar-fg disabled:opacity-50"
           >
             <RotateCw size={12} className={loading ? 'animate-spin' : ''} />重新加载
           </button>
@@ -418,7 +418,7 @@ export function TemplatePickerSheet({
                   onInsert(template)
                   onClose()
                 }}
-                className="linuxdo-control absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-soft transition-all hover:bg-cinnabar/16 active:scale-90"
+                className="linuxdo-control absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-fg transition-all hover:bg-cinnabar/16 active:scale-90"
                 aria-label={'插入模板：' + template.title}
                 title="插入模板"
               >
@@ -499,7 +499,7 @@ export function InsertMenuSheet({ open, canQuotePost, canUseTemplates, onSelect,
             onClick={() => { onClose(); onOpenTemplate() }}
             className="linuxdo-composer-choice linuxdo-control flex min-h-[58px] items-center gap-3 rounded-2xl px-3 text-left"
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-soft"><FileText size={17} /></span>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-cinnabar/10 text-cinnabar-fg"><FileText size={17} /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[12.5px] font-medium text-paper">插入模板</span>
               <span className="mt-0.5 line-clamp-1 block text-[9.5px] text-paper-faint">读取 LinuxDO 当前账号可用模板</span>

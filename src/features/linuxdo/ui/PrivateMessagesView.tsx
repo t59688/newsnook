@@ -179,16 +179,16 @@ function PrivateMessagesContent({ session, onOpen, onUnreadChange, onBack, onErr
             aria-label="刷新私信"
             disabled={busy !== null}
             onClick={() => void load()}
-            className="linuxdo-control grid h-9 w-9 shrink-0 place-items-center rounded-full border border-haze/60 bg-paper/[0.04] text-paper-muted shadow-sm transition-all hover:bg-paper/[0.08] hover:text-cinnabar active:scale-95 disabled:opacity-40"
+            className="linuxdo-control grid h-9 w-9 shrink-0 place-items-center rounded-full border border-haze/60 bg-paper/[0.04] text-paper-muted shadow-sm transition-all hover:bg-paper/[0.08] hover:text-cinnabar-fg active:scale-95 disabled:opacity-40"
           >
-            <RefreshCcw size={15} className={busy === 'refresh' ? 'animate-spin text-cinnabar' : ''} />
+            <RefreshCcw size={15} className={busy === 'refresh' ? 'animate-spin text-cinnabar-fg' : ''} />
           </button>
         </div>
         {groupName ? (
           <button
             type="button"
             onClick={() => select('recent', null)}
-            className="linuxdo-control mt-2 text-[12px] font-medium text-cinnabar hover:underline"
+            className="linuxdo-control mt-2 text-[12px] font-medium text-cinnabar-fg hover:underline"
           >
             返回个人私信
           </button>
@@ -228,7 +228,7 @@ function PrivateMessagesContent({ session, onOpen, onUnreadChange, onBack, onErr
       >
         {error != null ? (
           <div role="alert" className="mb-3.5 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.07] px-4 py-3 text-[12px] leading-relaxed text-paper-muted shadow-sm">
-            <p className="font-medium text-cinnabar-soft">私信加载失败：{readableError(error)}</p>
+            <p className="font-medium text-cinnabar-fg">私信加载失败：{readableError(error)}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -245,7 +245,7 @@ function PrivateMessagesContent({ session, onOpen, onUnreadChange, onBack, onErr
                 <button
                   type="button"
                   onClick={onLogin}
-                  className="linuxdo-control inline-flex min-h-8 items-center rounded-full border border-cinnabar/30 bg-cinnabar/10 px-3.5 text-[12px] font-medium text-cinnabar-soft"
+                  className="linuxdo-control inline-flex min-h-8 items-center rounded-full border border-cinnabar/30 bg-cinnabar/10 px-3.5 text-[12px] font-medium text-cinnabar-fg"
                 >
                   重新登录
                 </button>
@@ -301,7 +301,7 @@ function PrivateMessagesContent({ session, onOpen, onUnreadChange, onBack, onErr
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-3">
                           <span className={`min-w-0 truncate text-[15px] tracking-[-0.01em] transition-colors inline-flex items-center gap-1 ${
-                            isSenderAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar'
+                            isSenderAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar-fg'
                           }`}>
                             <span>{item.sender}</span>
                             {isSenderAdmin && (

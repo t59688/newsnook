@@ -158,7 +158,7 @@ export function ProxyScreen({
                     <Icon
                       size={15}
                       strokeWidth={1.6}
-                      className={checked ? 'text-cinnabar-soft' : 'text-paper-muted'}
+                      className={checked ? 'text-cinnabar-fg' : 'text-paper-muted'}
                     />
                   </span>
 
@@ -170,7 +170,7 @@ export function ProxyScreen({
                   </span>
 
                   {checked && (
-                    <Check size={15} strokeWidth={2.2} className="shrink-0 text-cinnabar" />
+                    <Check size={15} strokeWidth={2.2} className="shrink-0 text-cinnabar-fg" />
                   )}
                 </button>
               </li>
@@ -189,7 +189,7 @@ export function ProxyScreen({
                   {prefs.proxyUrl.trim() ? (
                     <span
                       className={
-                        parsedAddress.isValid ? 'text-emerald-500' : 'text-cinnabar-soft'
+                        parsedAddress.isValid ? 'text-emerald-500' : 'text-cinnabar-fg'
                       }
                     >
                       {parsedAddress.isValid
@@ -216,7 +216,7 @@ export function ProxyScreen({
               </label>
 
               {tunnelUnsupportedHint ? (
-                <p className="rounded-xl border border-cinnabar/35 bg-cinnabar/10 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cinnabar-soft">
+                <p className="rounded-xl border border-cinnabar/35 bg-cinnabar/10 px-3.5 py-2.5 text-[11.5px] leading-relaxed text-cinnabar-fg">
                   {tunnelUnsupportedHint}
                 </p>
               ) : null}
@@ -249,7 +249,7 @@ export function ProxyScreen({
                           {res.latencyMs}ms
                         </span>
                       ) : (
-                        <span className="flex max-w-[46%] shrink-0 items-center gap-1.5 truncate font-mono text-[11px] text-cinnabar-soft">
+                        <span className="flex max-w-[46%] shrink-0 items-center gap-1.5 truncate font-mono text-[11px] text-cinnabar-fg">
                           <XCircle size={13} strokeWidth={1.8} className="shrink-0" />
                           <span className="truncate">{res.errorMessage || '超时'}</span>
                         </span>

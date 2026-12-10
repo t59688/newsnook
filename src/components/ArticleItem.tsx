@@ -89,7 +89,7 @@ export const ArticleRow = memo(function ArticleRow({
         title={isTranslated ? '点击查看原文' : '点击查看译文'}
         className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-mono font-medium transition-all cursor-pointer select-none active:scale-90 ${
           isTranslated
-            ? 'text-cinnabar border border-cinnabar/30 bg-cinnabar/10 shadow-xs'
+            ? 'text-cinnabar-fg border border-cinnabar/30 bg-cinnabar/10 shadow-xs'
             : 'text-paper-muted border border-haze bg-paper/5 hover:bg-paper/10 hover:text-paper'
         }`}
       >
@@ -160,13 +160,13 @@ export const ArticleRow = memo(function ArticleRow({
                 }
                 className={`${
                   read ? 'text-paper-faint' : 'text-paper-muted font-[450]'
-                } ${onSourceClick ? 'hover:text-cinnabar transition-colors cursor-pointer' : ''}`}
+                } ${onSourceClick ? 'hover:text-cinnabar-fg transition-colors cursor-pointer' : ''}`}
               >
                 {article.sourceLabel}
               </span>
               <span aria-hidden className="text-paper-faint/45">·</span>
               <span className="tabular-nums">{articleRelativeTime(article)}</span>
-              {saved && <BookmarkCheck size={11} strokeWidth={1.8} className="text-cinnabar ml-0.5" />}
+              {saved && <BookmarkCheck size={11} strokeWidth={1.8} className="text-cinnabar-fg ml-0.5" />}
               {prestored && (
                 <Cloud
                   size={11}
@@ -183,7 +183,7 @@ export const ArticleRow = memo(function ArticleRow({
               className={`editorial-article-title row-title mt-1.5 line-clamp-2 text-[16.5px] leading-[1.5] tracking-[-0.012em] transition-colors ${
                 read
                   ? 'font-normal text-paper-muted/70'
-                  : 'font-medium text-paper/93 group-hover:text-cinnabar'
+                  : 'font-medium text-paper/93 group-hover:text-cinnabar-fg'
               }`}
             >
               {activeTitle}
@@ -322,14 +322,14 @@ export const ArticleRow = memo(function ArticleRow({
                 }
                 className={`min-w-0 truncate ${
                   read ? 'text-paper-faint' : 'text-paper-muted'
-                } ${onSourceClick ? 'transition-colors hover:text-cinnabar' : ''}`}
+                } ${onSourceClick ? 'transition-colors hover:text-cinnabar-fg' : ''}`}
               >
                 {article.sourceLabel}
               </span>
               <span aria-hidden className="shrink-0 text-paper-faint/45">·</span>
               <span className="shrink-0">{articleRelativeTime(article)}</span>
               <span className="ml-auto flex shrink-0 items-center gap-1 text-paper-faint/75">
-                {saved && <BookmarkCheck size={11} strokeWidth={1.65} className="text-cinnabar/85" aria-label="已收藏" />}
+                {saved && <BookmarkCheck size={11} strokeWidth={1.65} className="text-cinnabar-fg/85" aria-label="已收藏" />}
                 {prestored && <Cloud size={10.5} strokeWidth={1.35} aria-label="已预存，可离线阅读" />}
                 {renderTranslateBadge()}
               </span>
@@ -404,7 +404,7 @@ export const ArticleRow = memo(function ArticleRow({
                   }
                   className={`truncate ${
                     read ? 'text-paper-faint' : 'text-paper-muted font-medium'
-                  } ${onSourceClick ? 'hover:text-cinnabar transition-colors cursor-pointer' : ''}`}
+                  } ${onSourceClick ? 'hover:text-cinnabar-fg transition-colors cursor-pointer' : ''}`}
                 >
                   {article.sourceLabel}
                 </span>
@@ -412,7 +412,7 @@ export const ArticleRow = memo(function ArticleRow({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span>{articleRelativeTime(article)}</span>
-                {saved && <BookmarkCheck size={12} strokeWidth={1.8} className="text-cinnabar" />}
+                {saved && <BookmarkCheck size={12} strokeWidth={1.8} className="text-cinnabar-fg" />}
                 {prestored && (
                   <Cloud
                     size={11}
@@ -429,7 +429,7 @@ export const ArticleRow = memo(function ArticleRow({
               className={`editorial-card-title row-title mt-2 line-clamp-3 text-[18px] xl:text-[19px] leading-[1.42] tracking-[0.005em] transition-colors duration-200 ${
                 read
                   ? 'font-normal text-paper-muted/80'
-                  : 'font-medium text-paper group-hover:text-cinnabar'
+                  : 'font-medium text-paper group-hover:text-cinnabar-fg'
               }`}
             >
               {activeTitle}
@@ -457,7 +457,7 @@ export const ArticleRow = memo(function ArticleRow({
           {/* 卡片底栏提示 */}
           <div className="editorial-card-footer mt-4 flex items-center justify-between pt-3 border-t border-haze/50 font-mono text-[10.5px] text-paper-faint">
             <span>{read ? '已读 · 点击重温' : '点击阅读全文'}</span>
-            <span className="text-paper-muted group-hover:text-cinnabar group-hover:translate-x-0.5 transition-all">
+            <span className="text-paper-muted group-hover:text-cinnabar-fg group-hover:translate-x-0.5 transition-all">
               →
             </span>
           </div>
@@ -533,7 +533,7 @@ export const LeadStory = memo(function LeadStory({
         title={isTranslated ? '点击查看原文' : '点击查看译文'}
         className={`inline-flex items-center px-1.5 py-0.2 rounded text-[9.5px] font-sans font-normal transition-all cursor-pointer select-none ${
           isTranslated
-            ? 'text-cinnabar/90 border border-cinnabar/25 bg-cinnabar/5 hover:bg-cinnabar/15 active:scale-95'
+            ? 'text-cinnabar-fg/90 border border-cinnabar/25 bg-cinnabar/5 hover:bg-cinnabar/15 active:scale-95'
             : 'text-paper-muted border border-haze bg-paper/5 hover:bg-paper/10 hover:text-paper active:scale-95'
         }`}
       >
@@ -602,7 +602,7 @@ export const LeadStory = memo(function LeadStory({
               >
                 头条 · {article.sourceLabel}
               </span>
-              {saved && <BookmarkCheck size={11} strokeWidth={1.8} className="text-cinnabar" />}
+              {saved && <BookmarkCheck size={11} strokeWidth={1.8} className="text-cinnabar-fg" />}
               {prestored && (
                 <Cloud
                   size={11}
@@ -682,7 +682,7 @@ export const LeadStory = memo(function LeadStory({
             {/* 右侧深度排版区 (5 栅格) */}
             <div className="editorial-lead-desktop-copy col-span-5 flex flex-col justify-between h-full py-2">
               <div>
-                <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-cinnabar-soft">
+                <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-cinnabar-fg">
                   <span className="h-px w-6 bg-cinnabar" aria-hidden />
                   <span
                     role={onSourceClick ? 'button' : undefined}
@@ -699,7 +699,7 @@ export const LeadStory = memo(function LeadStory({
                   >
                     头条特写 · {article.sourceLabel}
                   </span>
-                  {saved && <BookmarkCheck size={13} strokeWidth={1.8} className="text-cinnabar" />}
+                  {saved && <BookmarkCheck size={13} strokeWidth={1.8} className="text-cinnabar-fg" />}
                   {prestored && (
                     <Cloud
                       size={11}
@@ -715,7 +715,7 @@ export const LeadStory = memo(function LeadStory({
                   className={`editorial-lead-desktop-title lead-title mt-4 line-clamp-3 text-[26px] xl:text-[30px] leading-[1.32] font-medium transition-colors duration-200 ${
                     read
                       ? 'text-paper-muted/90'
-                      : 'text-paper group-hover:text-cinnabar'
+                      : 'text-paper group-hover:text-cinnabar-fg'
                   }`}
                 >
                   {activeTitle}
@@ -740,7 +740,7 @@ export const LeadStory = memo(function LeadStory({
                   <span className="h-px w-3 bg-haze" aria-hidden />
                   <span>{read ? '已读' : '精选要闻'}</span>
                 </span>
-                <span className="flex items-center gap-1 font-medium text-cinnabar group-hover:translate-x-1 transition-transform">
+                <span className="flex items-center gap-1 font-medium text-cinnabar-fg group-hover:translate-x-1 transition-transform">
                   <span>{read ? '重温正文' : '展开阅读'}</span>
                   <span>→</span>
                 </span>

@@ -181,7 +181,7 @@ export function ZhihuNotificationScreen({ service, onOpen, onMessage }: Props) {
           <button
             type="button"
             onClick={() => setActiveEntry(null)}
-            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] transition-colors ${activeEntry == null ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/70 bg-ink-raised/35 text-paper-faint hover:bg-paper/5 hover:text-paper-muted'}`}
+            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] transition-colors ${activeEntry == null ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/70 bg-ink-raised/35 text-paper-faint hover:bg-paper/5 hover:text-paper-muted'}`}
           >
             <Bell size={13} /><span>全部</span>{overviewUnread > 0 && <span className="font-mono text-[9.5px]">{formatZhihuCount(overviewUnread)}</span>}
           </button>
@@ -190,7 +190,7 @@ export function ZhihuNotificationScreen({ service, onOpen, onMessage }: Props) {
               key={category.id}
               type="button"
               onClick={() => setActiveEntry(category.id)}
-              className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] transition-colors ${activeEntry === category.id ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-soft' : 'border-haze/70 bg-ink-raised/35 text-paper-faint hover:bg-paper/5 hover:text-paper-muted'}`}
+              className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] transition-colors ${activeEntry === category.id ? 'border-cinnabar/40 bg-cinnabar/12 text-cinnabar-fg' : 'border-haze/70 bg-ink-raised/35 text-paper-faint hover:bg-paper/5 hover:text-paper-muted'}`}
             >
               {categoryIcon(category.id)}<span>{category.label}</span>{unread[category.id] > 0 && <span className="font-mono text-[9.5px]">{formatZhihuCount(unread[category.id])}</span>}
             </button>
@@ -231,12 +231,12 @@ export function ZhihuNotificationScreen({ service, onOpen, onMessage }: Props) {
           {invitation.avatarUrl ? (
             <img src={invitation.avatarUrl} alt="" className="size-10 shrink-0 rounded-xl object-cover" loading="lazy" />
           ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-paper/5"><CircleHelp size={16} className="text-cinnabar-soft" /></span>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-paper/5"><CircleHelp size={16} className="text-cinnabar-fg" /></span>
           )}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
               <span className="truncate text-[12.5px] font-medium text-paper">{invitation.title}</span>
-              {invitation.unreadCount > 0 && <span className="rounded-full bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[9px] text-cinnabar-soft">{formatZhihuCount(invitation.unreadCount)}</span>}
+              {invitation.unreadCount > 0 && <span className="rounded-full bg-cinnabar/12 px-1.5 py-0.5 font-mono text-[9px] text-cinnabar-fg">{formatZhihuCount(invitation.unreadCount)}</span>}
               <span className="ml-auto shrink-0 font-mono text-[9px] text-paper-faint">{notificationTime(invitation.createdAt)}</span>
             </span>
             {invitation.text && <span className="mt-1 line-clamp-2 block text-[11.5px] leading-[1.6] text-paper-muted">{invitation.text}</span>}
@@ -273,7 +273,7 @@ export function ZhihuNotificationScreen({ service, onOpen, onMessage }: Props) {
 
       {hasMore && (
         <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-haze/70 bg-ink-raised/40 font-mono text-[10.5px] text-paper-muted disabled:opacity-45">
-          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-soft" />}
+          {loadingMore && <Loader2 size={13} className="animate-spin text-cinnabar-fg" />}
           <span>{loadingMore ? '加载中…' : '加载更多'}</span>
         </button>
       )}

@@ -71,7 +71,7 @@ export function PullIndicator({ phase, indicatorRef, progress, customSources }: 
           <div className="w-full" key={currentSource?.id ?? 'complete'}>
             <div className="flex min-w-0 items-center justify-between gap-3 font-mono text-[10px] leading-none">
               <span className="min-w-0 truncate text-paper-muted">{sourceLabel}</span>
-              <span className="shrink-0 tabular-nums text-cinnabar-soft">
+              <span className="shrink-0 tabular-nums text-cinnabar-fg">
                 已同步 {progress.synced} / {progress.total}
               </span>
             </div>

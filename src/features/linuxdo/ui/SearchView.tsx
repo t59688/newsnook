@@ -283,7 +283,7 @@ export function SearchView({
           role="search"
         >
           <div className="flex min-h-11 items-center gap-2 rounded-[18px] border border-haze/60 bg-paper/[0.045] pl-3.5 pr-1.5 shadow-sm transition-all focus-within:border-cinnabar/40 focus-within:bg-paper/[0.07] focus-within:ring-2 focus-within:ring-cinnabar/20">
-            <Search size={17} className="shrink-0 text-paper-faint transition-colors group-focus-within:text-cinnabar" aria-hidden />
+            <Search size={17} className="shrink-0 text-paper-faint transition-colors group-focus-within:text-cinnabar-fg" aria-hidden />
             <input
               ref={inputRef}
               autoFocus={!lastQuery}
@@ -388,11 +388,11 @@ export function SearchView({
                 className={
                   'linuxdo-control inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-medium shadow-sm transition-all active:scale-95 ' +
                   (chips.length
-                    ? 'border-cinnabar/30 bg-cinnabar/10 text-cinnabar-soft font-semibold'
+                    ? 'border-cinnabar/30 bg-cinnabar/10 text-cinnabar-fg font-semibold'
                     : 'border-haze/60 bg-paper/[0.035] text-paper-muted hover:border-paper/20 hover:text-paper')
                 }
               >
-                <SlidersHorizontal size={13} className={chips.length ? 'text-cinnabar-soft' : 'text-paper-faint'} />
+                <SlidersHorizontal size={13} className={chips.length ? 'text-cinnabar-fg' : 'text-paper-faint'} />
                 筛选
                 {chips.length ? (
                   <span className="rounded-full bg-cinnabar px-1.5 text-[9.5px] font-bold text-white">
@@ -407,7 +407,7 @@ export function SearchView({
 
       <div className="flex-1 page-x pb-6 pt-3.5">
         {queryError ? (
-          <p role="alert" className="mb-3.5 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.08] p-3 text-[12.5px] text-cinnabar-soft shadow-sm">
+          <p role="alert" className="mb-3.5 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.08] p-3 text-[12.5px] text-cinnabar-fg shadow-sm">
             {queryError}，请修改搜索条件
           </p>
         ) : null}
@@ -431,7 +431,7 @@ export function SearchView({
               onClick={() =>
                 applyQuery(buildLinuxDoSearch({ ...parsed, filters: emptyLinuxDoSearchFilters() }))
               }
-              className="linuxdo-control min-h-8 px-2 text-[11.5px] font-medium text-paper-faint hover:text-cinnabar transition-colors"
+              className="linuxdo-control min-h-8 px-2 text-[11.5px] font-medium text-paper-faint hover:text-cinnabar-fg transition-colors"
             >
               清除筛选
             </button>
@@ -455,7 +455,7 @@ export function SearchView({
                     log.storage.warn('LinuxDO search history clear failed', storageError)
                   }
                 }}
-                className="linuxdo-control min-h-8 px-2 text-[11.5px] text-paper-faint hover:text-cinnabar transition-colors"
+                className="linuxdo-control min-h-8 px-2 text-[11.5px] text-paper-faint hover:text-cinnabar-fg transition-colors"
               >
                 清除
               </button>
@@ -496,7 +496,7 @@ export function SearchView({
 
         {error ? (
           <div role="alert" className="mb-4 rounded-2xl border border-cinnabar/25 bg-cinnabar/[0.07] p-4 shadow-sm">
-            <p className="text-[12.5px] font-medium leading-relaxed text-cinnabar-soft">{error}</p>
+            <p className="text-[12.5px] font-medium leading-relaxed text-cinnabar-fg">{error}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {errorKind === 'auth-required' && onLogin ? (
                 <button
@@ -521,7 +521,7 @@ export function SearchView({
               <button
                 type="button"
                 onClick={() => void run(retryRef.current.page, retryRef.current.query)}
-                className="linuxdo-control inline-flex min-h-9 items-center rounded-full border border-cinnabar/30 bg-cinnabar/10 px-3.5 text-[12px] font-medium text-cinnabar-soft hover:bg-cinnabar/15"
+                className="linuxdo-control inline-flex min-h-9 items-center rounded-full border border-cinnabar/30 bg-cinnabar/10 px-3.5 text-[12px] font-medium text-cinnabar-fg hover:bg-cinnabar/15"
               >
                 {error} · 点击重试
               </button>
@@ -586,11 +586,11 @@ export function SearchView({
                           className="linuxdo-control linuxdo-cat-card group flex min-h-[5rem] w-full items-center gap-3.5 rounded-[20px] p-4 text-left disabled:opacity-50"
                         >
                           <div className="linuxdo-cat-accent-bar" />
-                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper/[0.04] text-paper-muted group-hover:text-cinnabar group-hover:bg-cinnabar/10 transition-colors">
+                          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-paper/[0.04] text-paper-muted group-hover:text-cinnabar-fg group-hover:bg-cinnabar/10 transition-colors">
                             <Hash size={19} />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[15.5px] font-semibold text-paper group-hover:text-cinnabar transition-colors">
+                            <span className="block truncate text-[15.5px] font-semibold text-paper group-hover:text-cinnabar-fg transition-colors">
                               {category.name}
                             </span>
                             {category.parentId && categoriesById[category.parentId] ? (
@@ -679,7 +679,7 @@ export function SearchView({
                     </div>
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-[15px] transition-colors inline-flex items-center gap-1 ${
-                        isUserAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar'
+                        isUserAdmin ? 'font-bold text-[#0088ff] dark:text-[#38a3ff]' : 'font-semibold text-paper group-hover:text-cinnabar-fg'
                       }`}>
                         <span>{user.name || user.username}</span>
                         {isUserAdmin && (
@@ -815,7 +815,7 @@ function SearchResultRow({
         )}
       </div>
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[15.5px] font-semibold leading-[1.45] tracking-[-0.01em] text-paper group-hover:text-cinnabar transition-colors">
+        <span className="line-clamp-2 text-[15.5px] font-semibold leading-[1.45] tracking-[-0.01em] text-paper group-hover:text-cinnabar-fg transition-colors">
           {title}
         </span>
         <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11.5px] text-paper-faint">
@@ -832,13 +832,13 @@ function SearchResultRow({
         </span>
         {post?.cooked ? (
           <span
-            className="mt-2 block rounded-xl border border-haze/40 bg-paper/[0.025] px-3 py-2 text-[13px] leading-[1.6] text-paper-muted line-clamp-3 [&_b]:font-semibold [&_b]:text-cinnabar-soft [&_mark]:bg-cinnabar/20 [&_mark]:text-inherit [&_.search-highlight]:font-semibold [&_.search-highlight]:text-cinnabar-soft"
+            className="mt-2 block rounded-xl border border-haze/40 bg-paper/[0.025] px-3 py-2 text-[13px] leading-[1.6] text-paper-muted line-clamp-3 [&_b]:font-semibold [&_b]:text-cinnabar-fg [&_mark]:bg-cinnabar/20 [&_mark]:text-inherit [&_.search-highlight]:font-semibold [&_.search-highlight]:text-cinnabar-fg"
             dangerouslySetInnerHTML={{ __html: post.cooked }}
           />
         ) : null}
         <span className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] text-paper-faint">
           {category ? (
-            <span className="rounded-md bg-cinnabar/10 px-1.5 py-0.5 font-medium text-cinnabar-soft">
+            <span className="rounded-md bg-cinnabar/10 px-1.5 py-0.5 font-medium text-cinnabar-fg">
               {category.name}
             </span>
           ) : null}

@@ -63,7 +63,7 @@ function SchemePreviewArticle() {
         <span className="w-9" />
       </header>
       <div className="page-x mx-auto max-w-3xl pt-4">
-        <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-soft">
+        <p className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
           <span className="h-px w-5 bg-cinnabar" />
           刚刚
         </p>
@@ -229,13 +229,13 @@ export function SchemeOnboardingPrompt({
                           {item.label}
                         </span>
                         {isNew && (
-                          <span className="mt-0.5 block font-mono text-[9px] tracking-wide text-cinnabar-soft">
+                          <span className="mt-0.5 block font-mono text-[9px] tracking-wide text-cinnabar-fg">
                             新
                           </span>
                         )}
                       </span>
                       {checked && (
-                        <Check size={13} strokeWidth={2.2} className="mt-0.5 shrink-0 text-cinnabar" aria-hidden />
+                        <Check size={13} strokeWidth={2.2} className="mt-0.5 shrink-0 text-cinnabar-fg" aria-hidden />
                       )}
                     </span>
                   </button>
@@ -255,7 +255,7 @@ export function SchemeOnboardingPrompt({
             <button
               type="button"
               onClick={confirm}
-              className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-soft"
+              className="rounded-full border border-cinnabar/70 bg-cinnabar/15 px-4 py-1.5 font-mono text-[11px] font-medium text-cinnabar-fg"
             >
               就用这个
             </button>

@@ -15,7 +15,7 @@ export function ReaderEntranceShell({ article, onBack, shared = false }: {
           ← 返回
         </button>
         <div className="pt-8">
-          <span className="font-mono text-[10px] tracking-[0.14em] text-cinnabar-soft">
+          <span className="font-mono text-[10px] tracking-[0.14em] text-cinnabar-fg">
             {article.sourceLabel || article.sourceName}
           </span>
           <h1 className="reader-title mt-3 font-display text-paper">{article.title}</h1>

@@ -184,7 +184,7 @@ export function ZhihuSectionHeader({
     <div className="mb-3 flex items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          {icon && <span className="text-cinnabar-soft">{icon}</span>}
+          {icon && <span className="text-cinnabar-fg">{icon}</span>}
           <h2 className="font-display text-[18px] font-medium leading-tight text-paper">{title}</h2>
         </div>
         {detail && <p className="mt-1 font-mono text-[10px] tracking-[0.08em] text-paper-faint">{detail}</p>}
@@ -197,7 +197,7 @@ export function ZhihuSectionHeader({
 export function ZhihuLoadingState({ label = '正在读取…' }: { label?: string }) {
   return (
     <div className="flex min-h-40 flex-col items-center justify-center gap-2.5 text-paper-faint">
-      <LoaderCircle size={22} className="animate-spin text-cinnabar-soft" />
+      <LoaderCircle size={22} className="animate-spin text-cinnabar-fg" />
       <span className="font-mono text-[10.5px] tracking-[0.08em]">{label}</span>
     </div>
   )
@@ -234,7 +234,7 @@ export function ZhihuAnswerContinuation({
     <div className="mt-8 flex min-h-20 items-center justify-center border-t border-haze/45 pt-5 text-center font-mono text-[10.5px] tracking-[0.06em] text-paper-faint">
       {state === 'loading' && (
         <span className="inline-flex items-center gap-2">
-          <LoaderCircle size={14} className="animate-spin text-cinnabar-soft" />
+          <LoaderCircle size={14} className="animate-spin text-cinnabar-fg" />
           正在加载相邻回答…
         </span>
       )}
@@ -242,12 +242,12 @@ export function ZhihuAnswerContinuation({
       {state === 'end' && <span>已是最后一个回答</span>}
       {state === 'error' && (
         <div className="flex flex-col items-center gap-2.5">
-          <span className="max-w-md text-cinnabar-soft">{error || '回答顺序加载失败'}</span>
+          <span className="max-w-md text-cinnabar-fg">{error || '回答顺序加载失败'}</span>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="min-h-9 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-4 text-cinnabar-soft transition-colors hover:bg-cinnabar/18"
+              className="min-h-9 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-4 text-cinnabar-fg transition-colors hover:bg-cinnabar/18"
             >
               重试加载相邻回答
             </button>
@@ -289,7 +289,7 @@ export function ZhihuAnswerPeek({
   return (
     <div className="relative h-full w-full overflow-hidden bg-ink" aria-hidden>
       <div className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-4 ${previous ? 'bottom-3' : 'top-3'}`}>
-        <div className="flex items-center gap-2 rounded-full border border-haze/75 bg-ink/92 px-3 py-1.5 font-mono text-[10px] tracking-[0.1em] text-cinnabar-soft shadow-lg backdrop-blur-xl">
+        <div className="flex items-center gap-2 rounded-full border border-haze/75 bg-ink/92 px-3 py-1.5 font-mono text-[10px] tracking-[0.1em] text-cinnabar-fg shadow-lg backdrop-blur-xl">
           {previous ? <ChevronUp size={14} strokeWidth={1.8} /> : <ChevronDown size={14} strokeWidth={1.8} />}
           <span>{previous ? '上一个回答' : '下一个回答'}</span>
           <span className="text-paper-faint">{phase === 'ready' ? '松开切换' : previous ? '继续下拉' : '继续上拉'}</span>

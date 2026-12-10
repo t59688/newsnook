@@ -2284,7 +2284,7 @@ function InkVideoPlayerReady({
 
         {fatal && (
           <div className="absolute inset-0 z-[4] flex flex-col items-center justify-center gap-2 bg-black/70 px-4 text-center">
-            <AlertCircle className="h-6 w-6 text-cinnabar-soft" strokeWidth={1.6} />
+            <AlertCircle className="h-6 w-6 text-cinnabar-fg" strokeWidth={1.6} />
             <div className="text-[13px] text-paper">{fatal}</div>
             <button
               type="button"
@@ -2431,7 +2431,7 @@ function InkVideoPlayerReady({
                           role="menuitemradio"
                           aria-checked={value === rate}
                           className={`px-3 py-1.5 text-center font-mono text-[12px] ${
-                            value === rate ? 'text-cinnabar-soft' : 'text-paper/80'
+                            value === rate ? 'text-cinnabar-fg' : 'text-paper/80'
                           }`}
                         >
                           {value}x

@@ -89,7 +89,7 @@ export function LocalSearchScreen({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索标题、摘要或来源"
-            className="w-full min-h-12 rounded-xl border border-haze bg-ink-raised/60 py-2.5 pl-10 pr-9 text-[15px] text-paper placeholder:text-paper-faint/75 transition-colors focus:border-cinnabar focus:outline-none"
+            className="w-full min-h-12 rounded-xl border border-haze bg-ink-raised/60 py-2.5 pl-10 pr-9 text-[15px] text-paper placeholder:text-paper-faint/75 transition-colors focus:border-cinnabar-fg focus:outline-none"
           />
           {query && (
             <button
@@ -114,7 +114,7 @@ export function LocalSearchScreen({
                 aria-pressed={origin === filter.id}
                 className={`shrink-0 min-h-8 rounded-full border px-3 py-1 font-mono text-[12px] transition-colors ${
                   origin === filter.id
-                    ? 'border-cinnabar bg-cinnabar/20 text-cinnabar-soft'
+                    ? 'border-cinnabar-fg bg-cinnabar/20 text-cinnabar-fg'
                     : 'border-haze bg-paper/5 text-paper-muted hover:text-paper'
                 }`}
               >
