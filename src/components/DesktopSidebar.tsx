@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { memo } from 'react'
 import {
   Bookmark,
@@ -21,6 +22,7 @@ import type { ThemeMode } from '../lib/theme'
 import type { TabKey } from './TabBar'
 
 interface Props {
+  drawerScenesEntry?: ReactNode
   categories: NewsCategory[]
   activeCategoryId: CategoryId
   onCategoryChange: (id: CategoryId) => void
@@ -71,6 +73,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onToggleTheme,
   hasUpdate,
   presetSwitcher,
+  drawerScenesEntry,
   onNavigateHome,
   onNavigateLater,
   onNavigateHistory,
@@ -179,7 +182,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
 
             {presetSwitcher && (
               <li>
-                <PresetSwitcher variant="sidebar" {...presetSwitcher} />
+                {isDrawer && drawerScenesEntry ? drawerScenesEntry : <PresetSwitcher variant="sidebar" {...presetSwitcher} />}
               </li>
             )}
 

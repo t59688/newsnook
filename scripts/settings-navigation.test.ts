@@ -28,7 +28,7 @@ for (const [route, parent] of [
 // Verify the real App uses the tested rules for buttons and Android back, and
 // carries the origin through every category child entry and source inspection.
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
-const hardwareBack = app.slice(app.indexOf("CapacitorApp.addListener('backButton'"), app.indexOf('void CapacitorApp.minimizeApp()'))
+const hardwareBack = app.slice(app.indexOf("useNativeBackSubscription(Capacitor."), app.indexOf('void CapacitorApp.minimizeApp()'))
 assert.match(hardwareBack, /setSettingsRoute\(settingsBackRoute\(settingsRoute\)\)/)
 const categorySection = app.slice(app.indexOf('<CategorySettingsScreen'), app.indexOf('const renderTab'))
 assert.match(categorySection, /onBack=\{\(\) => setSettingsRoute\(settingsBackRoute\(settingsRoute\)\)\}/)

@@ -17,6 +17,11 @@ registerHooks({
 
 const { window } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>')
 const document = window.document
+// linkedom dispatches focus but does not implement Document.activeElement.
+let focusedElement:Element|null=null
+const nativeFocus=window.HTMLElement.prototype.focus
+window.HTMLElement.prototype.focus=function(){focusedElement=this;nativeFocus.call(this)}
+Object.defineProperty(document,'activeElement',{get:()=>focusedElement?.isConnected?focusedElement:document.body})
 Object.assign(globalThis, {
   window,
   document,
@@ -72,6 +77,9 @@ const SOURCE_FILTER = {
 }
 let setOpen: (open: boolean) => void = () => {}
 
+const scenePicks: string[] = []
+let cmsMode=false
+let sceneManaged = 0
 let toggleCount = 0
 let supportCount = 0
 
@@ -89,6 +97,11 @@ function Harness() {
       onExitSidebarMode={() => {
         exitCount += 1
       }}
+      presetSwitcher={{activeName:'Current scene',items:[
+        {id:'first',name:'Current scene',active:true,builtin:true},
+        {id:'next',name:'Second scene',active:false,builtin:true},
+        {id:'long',name:'An unusually long custom scene used to test drawer navigation',active:false},
+      ],cmsActive:cmsMode,activeCmsId:'cms',cmsSites:[{id:'cms',name:'CMS'}],onRenamePreset:()=>{},onSelect:id=>{cmsMode=false;scenePicks.push(id)},onManage:()=>{sceneManaged++}}}
       sourceFilter={SOURCE_FILTER}
       sourcesCollapsed={collapsed}
       onToggleSourcesCollapsed={() => {
@@ -274,6 +287,38 @@ try {
   assert.equal(supportCount, 1, '打赏 chip 应触发 onOpenSupport')
   assert.equal(closeCount, 7, '打赏 chip 应同时关闭抽屉')
 
+  // Same drawer, no nested sheet. Back pops the chooser, not the underlying navigation.
+  await act(async () => setOpen(true))
+  const trigger=()=>document.querySelector<HTMLButtonElement>('[data-scene-trigger]')!
+  const quick=document.querySelectorAll<HTMLButtonElement>('.drawer-scenes-quick button')
+  assert.equal(quick.length,2)
+  await click(quick[0]); assert.deepEqual(scenePicks,['next']);assert.equal(closeCount,8)
+  await act(async () => setOpen(true));await click(trigger())
+  assert.equal(document.querySelectorAll('[role=dialog][aria-modal=true]').length,1)
+  assert.ok(document.querySelector('[data-drawer-scenes]'));assert.equal(document.querySelector('.preset-switcher-sheet'),null)
+  await click(document.querySelector<HTMLButtonElement>('[data-drawer-scenes] [aria-current=true]')!)
+  assert.deepEqual(scenePicks,['next']); assert.equal(closeCount,8)
+  await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)})
+  assert.equal(document.querySelector('[data-drawer-scenes]'),null);assert.equal(closeCount,8)
+  await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)});assert.equal(closeCount,9)
+  await act(async () => setOpen(true));await click(trigger())
+  await click(document.querySelector<HTMLButtonElement>('[data-drawer-scenes] header button:last-child')!)
+  assert.equal(sceneManaged,1);assert.equal(closeCount,10)
+  await act(async () => setOpen(true));assert.equal(document.querySelector('[data-drawer-scenes]'),null)
+  await click(trigger())
+  const more=document.querySelector<HTMLButtonElement>('.scene-more')!
+  await click(more);document.querySelector<HTMLInputElement>('.scene-inline-edit input')!.focus()
+  await act(async()=>{assert.equal(dismissTopHardwareBackLayer(),true)})
+  assert.ok(document.activeElement===more,"restore focus: "+document.activeElement?.tagName)
+  await click(more);await click(document.querySelector<HTMLButtonElement>('.scene-inline-edit form button')!)
+  assert.ok(document.activeElement===more,"restore focus: "+document.activeElement?.tagName)
+  await act(async()=>{dismissTopHardwareBackLayer();})
+  await act(async()=>{dismissTopHardwareBackLayer();})
+  await act(async()=>setOpen(false));cmsMode=true;await act(async()=>setOpen(true));assert.equal(document.querySelector('.drawer-scenes-quick button')?.textContent,'Current scene')
+  await click(trigger());assert.equal(document.querySelectorAll('[data-drawer-scenes] [aria-current=true]').length,1)
+  assert.match(document.querySelector('[data-drawer-scenes] [aria-current=true]')!.textContent!,/CMS/)
+  await click(document.querySelector<HTMLButtonElement>('.scene-choice')!);assert.equal(scenePicks[scenePicks.length-1],'first')
+  await act(async()=>setOpen(true));await click(trigger());assert.equal(document.querySelectorAll('[data-drawer-scenes] [aria-current=true]').length,1)
   console.log('sidebar-mode drawer: ok')
 } finally {
   await act(async () => root.unmount())

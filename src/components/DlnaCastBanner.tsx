@@ -1,3 +1,4 @@
+import { startVisiblePoll } from '../lib/visiblePoll'
 import { useEffect, useState } from 'react'
 import {
   Cast,
@@ -46,7 +47,6 @@ export function DlnaCastBanner() {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         void restoreActiveDlnaCast()
-        void refreshActiveDlnaCast()
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -55,9 +55,7 @@ export function DlnaCastBanner() {
 
   useEffect(() => {
     if (!session) return
-    void refreshActiveDlnaCast()
-    const timer = window.setInterval(() => void refreshActiveDlnaCast(), 1500)
-    return () => window.clearInterval(timer)
+    return startVisiblePoll(refreshActiveDlnaCast, 1500)
   }, [session?.id])
 
   useEffect(() => {

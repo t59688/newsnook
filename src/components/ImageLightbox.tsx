@@ -14,7 +14,6 @@ import { ChevronLeft, ChevronRight, Download, FlipHorizontal2, FlipVertical2, Lo
 import { saveImageToGallery, shareImage } from '../lib/imageActions'
 import { lockBodyScroll } from '../lib/bodyScrollLock'
 import { acquireNativeChromeTheme } from '../lib/nativeChrome'
-import { recoverAppScrollSurfaces } from '../lib/gestureStyles'
 import { shouldResetReaderPinchSequence } from '../lib/readerFontPinch'
 import type { GalleryImage } from '../lib/imageGallery'
 
@@ -52,6 +51,16 @@ const SLIDE_DURATION_MS = 240
 
 type Point = { x: number; y: number }
 type BusyAction = 'save' | 'share' | null
+
+// Capture is implicitly revoked on detach/cancel. Native WebViews can deliver the
+// terminal event after that change; an expired contact is not an application error.
+function releaseCapture(owner: HTMLElement | null, id: number) {
+  try {
+    if (owner?.hasPointerCapture(id)) owner.releasePointerCapture(id)
+  } catch (error) {
+    if (!(error instanceof DOMException) || !['NotFoundError', 'InvalidStateError'].includes(error.name)) throw error
+  }
+}
 
 function GallerySlide({ src, alt = '', current, imgRef, stageRef, onLoad, onError, browserMode }: {
   src: string
@@ -123,6 +132,7 @@ function GallerySlide({ src, alt = '', current, imgRef, stageRef, onLoad, onErro
  */
 export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, onNext, index = 0, total = 1, items, onSelect, overlayCloserRef, onAction, onBeforeAction, browserMode = false, contextLabel, onRetry, loadError, renderThumbnail }: Props) {
   const stageRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const trackIndexRef = useRef(index)
@@ -298,7 +308,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
     panStartRef.current = null
     closingSwipeRef.current.active = false
     for (const pointerId of pointerIds) {
-      if (stage?.hasPointerCapture(pointerId)) stage.releasePointerCapture(pointerId)
+      releaseCapture(stage, pointerId)
     }
   }, [])
 
@@ -335,6 +345,15 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
     applyTransform(true)
   }, [applyTransform, cancelGesture, fitImage])
 
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    // Native ancestor/page gestures must not start behind a modal. Do not cancel
+    // defaults (thumbnail scrolling, clicks) or swallow terminal/cancel events.
+    const ownTouchStart = (event: TouchEvent) => event.stopPropagation()
+    dialog?.addEventListener('touchstart', ownTouchStart, { passive: true })
+    return () => dialog?.removeEventListener('touchstart', ownTouchStart)
+  }, [])
+
   useEffect(() => {
     // React clears refs before passive unmount cleanup; retain the capture owner.
     const stage = stageRef.current
@@ -342,18 +361,22 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') cancelGesture()
     }
+    window.addEventListener('orientationchange', cancelGesture)
     window.addEventListener('blur', cancelGesture)
     window.addEventListener('pagehide', cancelGesture)
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
+      window.removeEventListener('orientationchange', cancelGesture)
       window.removeEventListener('blur', cancelGesture)
       window.removeEventListener('pagehide', cancelGesture)
       document.removeEventListener('visibilitychange', onVisibilityChange)
-      clearLongPress()
-      releaseStageCaptures(stage)
-      resetTrack()
-      unlock()
-      recoverAppScrollSurfaces()
+      try {
+        clearLongPress()
+        releaseStageCaptures(stage)
+        resetTrack()
+      } finally {
+        unlock()
+      }
     }
   }, [cancelGesture, clearLongPress, releaseStageCaptures, resetTrack])
 
@@ -591,9 +614,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
   const finishPointers = (event: ReactPointerEvent<HTMLDivElement>) => {
     clearLongPress()
     pointersRef.current.delete(event.pointerId)
-    if (stageRef.current?.hasPointerCapture(event.pointerId)) {
-      stageRef.current.releasePointerCapture(event.pointerId)
-    }
+    releaseCapture(stageRef.current, event.pointerId)
 
     if (pointersRef.current.size < 2) pinchStartRef.current = null
     if (pointersRef.current.size === 0) {
@@ -688,6 +709,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="查看图片"
@@ -843,7 +865,7 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
               }}
               onPointerUp={(event) => {
                 thumbnailDragRef.current = null
-                if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+                releaseCapture(event.currentTarget, event.pointerId)
               }}
               onPointerCancel={() => { thumbnailDragRef.current = null }}
               onLostPointerCapture={() => { thumbnailDragRef.current = null }}

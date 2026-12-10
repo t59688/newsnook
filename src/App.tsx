@@ -1,3 +1,4 @@
+import { useNativeBackSubscription } from './hooks/useNativeBackSubscription'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
@@ -331,6 +332,8 @@ function prefetchBody(task: BodyPrefetchTask): void {
   bodyPrefetchQueue.push(task)
   drainBodyPrefetchQueue()
 }
+
+const attachNativeBack = (dispatch: () => void) => CapacitorApp.addListener('backButton', dispatch)
 
 export default function App() {
   const { prefs, resolvedTheme, update, replaceFromSync: replacePreferences } = usePreferences()
@@ -795,74 +798,56 @@ export default function App() {
     setReaderReturnSiteId(null)
   }, [readerReturnArticle, readerReturnSiteId, setSettingsRoute])
 
-  useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return
-
-    let disposed = false
-    let removeListener: (() => Promise<void>) | undefined
-
-    void CapacitorApp.addListener('backButton', () => {
-      if (dismissTopHardwareBackLayer()) {
-        return
-      }
-      if (schemeOnboardingCloserRef.current?.()) {
-        return
-      }
-      if (stopProductTourIfActive()) {
-        return
-      }
-      if (eggOpen) {
-        setEggOpen(false)
-        return
-      }
-      if (reading && readerOverlayCloserRef.current?.()) {
-        return
-      }
-      if (reading) {
-        closeReader()
-        return
-      }
-      if (activeSiteId) {
-        if (siteBackHandlerRef.current?.()) return
-        leaveActiveSite()
-        return
-      }
-      if (settingsRoute) {
-        if (readerReturnArticle && settingsRoute.name === 'translation') {
-          restoreReaderFromSettings()
-          return
-        }
-        setSettingsRoute(settingsBackRoute(settingsRoute))
-        return
-      }
-      if (readerReturnArticle) {
+  useNativeBackSubscription(Capacitor.isNativePlatform() ? attachNativeBack : null, () => {
+    if (dismissTopHardwareBackLayer()) {
+      return
+    }
+    if (schemeOnboardingCloserRef.current?.()) {
+      return
+    }
+    if (stopProductTourIfActive()) {
+      return
+    }
+    if (eggOpen) {
+      setEggOpen(false)
+      return
+    }
+    if (reading && readerOverlayCloserRef.current?.()) {
+      return
+    }
+    if (reading) {
+      closeReader()
+      return
+    }
+    if (activeSiteId) {
+      if (siteBackHandlerRef.current?.()) return
+      leaveActiveSite()
+      return
+    }
+    if (settingsRoute) {
+      if (readerReturnArticle && settingsRoute.name === 'translation') {
         restoreReaderFromSettings()
         return
       }
-      if (focusSourceId) {
-        closeSourceFeed()
-        return
-      }
-      if (tab !== 'today') {
-        setTab('today')
-        return
-      }
-      // Keep the root Activity, Capacitor bridge and WebView alive when leaving
-      // the home screen. Android may reclaim the process later as usual.
-      void CapacitorApp.minimizeApp()
-    }).then((handle) => {
-      if (disposed) {
-        void handle.remove()
-        return
-      }
-      removeListener = () => handle.remove()
-    })
-
-    return () => {
-      disposed = true
-      if (removeListener) void removeListener()
+      setSettingsRoute(settingsBackRoute(settingsRoute))
+      return
     }
-  }, [activeSiteId, closeReader, closeSourceFeed, eggOpen, focusSourceId, leaveActiveSite, readerReturnArticle, reading, restoreReaderFromSettings, setSettingsRoute, settingsRoute, stopProductTourIfActive, tab])
+    if (readerReturnArticle) {
+      restoreReaderFromSettings()
+      return
+    }
+    if (focusSourceId) {
+      closeSourceFeed()
+      return
+    }
+    if (tab !== 'today') {
+      setTab('today')
+      return
+    }
+    // Keep the root Activity, Capacitor bridge and WebView alive when leaving
+    // the home screen. Android may reclaim the process later as usual.
+    void CapacitorApp.minimizeApp()
+  })
 
   const {
     articles: fetchedArticles,
@@ -2228,7 +2213,15 @@ export default function App() {
     sourceFilter: {
       sources: availableCategorySources,
       selectedSourceId: categoryFilterSourceId,
-      onSelect: setCategoryFilterSourceId,
+      onSelect: (id: string | null) => {
+        setCategoryFilterSourceId(id)
+        setFocusReturnRoute(null)
+        setFocusSourceId(null)
+        setReaderReturnArticle(null)
+        setReaderReturnSiteId(null)
+        setSettingsRoute(null)
+        setTab('today')
+      },
     },
     sourcesCollapsed: Boolean(prefs.sourceSectionCollapsed),
     onToggleSourcesCollapsed: () =>
@@ -2243,7 +2236,7 @@ export default function App() {
     <AppShell statusBarSurface={statusBarSurface}>
       <BrowserLauncher onVisibilityChange={setBrowserOpen} />
       <div className="flex h-full w-full flex-row overflow-hidden">
-        {!activeSiteId && <DesktopSidebar {...navProps} />}
+        {isWide && !activeSiteId && <DesktopSidebar {...navProps} />}
 
         {/*
           风格引导期间把内容区搁起：Chrome 69–84 用 display:none 兼容回退，Chrome 85+
@@ -2347,6 +2340,7 @@ export default function App() {
       {sidebarChrome && !activeSiteId && (
         <NavDrawer
           open={navDrawerOpen}
+          edgeEnabled={mainSurfaceVisible && !settingsRoute && !eggOpen && !supportOpen && !focusSource && tab === 'today'}
           onClose={() => setNavDrawerOpen(false)}
           onOpen={() => setNavDrawerOpen(true)}
           onExitSidebarMode={() => {

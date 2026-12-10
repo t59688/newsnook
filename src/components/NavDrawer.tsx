@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { DrawerSceneEntry, DrawerScenes } from './DrawerScenes'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useDrawerSwipe } from '../hooks/useDrawerSwipe'
@@ -11,6 +12,7 @@ import { DesktopSidebar } from './DesktopSidebar'
 const EXIT_MS = 220
 
 export type NavDrawerProps = {
+  edgeEnabled?: boolean
   open: boolean
   onClose: () => void
   /** 边缘右滑手势提交时打开抽屉（状态归 App 持有）。 */
@@ -26,7 +28,10 @@ export type NavDrawerProps = {
  * 导航、分类与退出回调统一「先关抽屉、再执行原动作」。返回键经
  * hardwareBackStack LIFO 层优先消费，打开期间锁定背景滚动。
  */
-export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar }: NavDrawerProps) {
+export function NavDrawer({ edgeEnabled = true, open, onClose, onOpen, onExitSidebarMode, ...sidebar }: NavDrawerProps) {
+  const [scenes, setScenes] = useState(false)
+  const innerBack = useRef<(() => void) | null>(null)
+  const returnToScenesTrigger = useRef(false)
   const [mounted, setMounted] = useState(false)
   const [visible, setVisible] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -74,7 +79,19 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     }
   }, [open, visible])
 
+  useEffect(() => { if (!open) setScenes(false) }, [open])
+  const backToNav = () => { returnToScenesTrigger.current = true; setScenes(false) }
+  useLayoutEffect(() => {
+    if (!scenes && open && returnToScenesTrigger.current) {
+      panelRef.current?.querySelector<HTMLButtonElement>('[data-scene-trigger]')?.focus()
+    }
+    returnToScenesTrigger.current = false
+  }, [scenes, open])
+  const backOneLevel = () => { if (scenes && innerBack.current) innerBack.current(); else onClose() }
+
   useDrawerSwipe({
+    enabled: !scenes,
+    edgeEnabled,
     open,
     panelRef,
     backdropRef,
@@ -85,18 +102,20 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
   })
 
   useHardwareBackLayer(open, () => {
-    onClose()
+    backOneLevel()
     return true
   })
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+      if (dialogs[dialogs.length - 1]?.hasAttribute('data-nav-drawer')) { event.preventDefault(); backOneLevel() }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, scenes, onClose])
 
   useEffect(() => {
     if (!open) return
@@ -118,9 +137,9 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
   // 门户会闪卸载：面板成新 DOM 节点、内联跟手样式丢失，按关帧跳位再弹回。
   if (!open && !mounted && !dragging) return null
 
-  const closeThen = (run: () => void) => () => {
+  const closeThen = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => {
     onClose()
-    run()
+    run(...args)
   }
 
   const panelTransition = reduced
@@ -132,6 +151,7 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
     <div
       data-nav-drawer
       className="fixed inset-0 z-[70]"
+      style={{ pointerEvents: open ? undefined : 'none' }}
       role="dialog"
       aria-modal="true"
       aria-label="导航侧边栏"
@@ -155,9 +175,12 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
       >
         {/* 边到边：面板背景延伸到状态栏之后，内容按安全区内缩（原生 drawer 同构） */}
         <div className="h-full" style={{ paddingTop: 'var(--sat)', paddingBottom: 'var(--sab)' }}>
+          <div hidden={scenes} className="h-full">
           <DesktopSidebar
             {...sidebar}
             variant="drawer"
+            drawerScenesEntry={sidebar.presetSwitcher && <DrawerSceneEntry model={sidebar.presetSwitcher}
+              show={() => setScenes(true)} pick={closeThen(sidebar.presetSwitcher.onSelect)} />}
             sourceFilter={
               sidebar.sourceFilter
                 ? {
@@ -182,6 +205,9 @@ export function NavDrawer({ open, onClose, onOpen, onExitSidebarMode, ...sidebar
             onNavigateAbout={closeThen(sidebar.onNavigateAbout)}
             onBrandTap={sidebar.onBrandTap ? closeThen(sidebar.onBrandTap) : undefined}
           />
+          </div>
+          {scenes && sidebar.presetSwitcher && <DrawerScenes model={sidebar.presetSwitcher}
+            back={backToNav} close={onClose} backRef={innerBack} />}
         </div>
       </div>
     </div>,

@@ -125,6 +125,36 @@ await check('closing the image before speed read restores the original body over
   assert.equal(document.body.style.overflow, 'auto')
 })
 
+await check('gallery pinch starts cannot arm the background page recognizer, and reader touch resumes after close', async () => {
+  let armed = 0
+  const start = () => { armed++ }
+  document.addEventListener('touchstart', start)
+  try {
+    await render(<Lightbox />)
+    await touch('touchstart', stage(), 7, 2, 16)
+    await pointer('pointerdown', 7, 2, 16)
+    await pointer('pointerdown', 8, 100, 26, false)
+    await pointer('pointermove', 8, 130, 31, false)
+    assert.equal(armed, 0, 'background native gesture owners must never claim gallery contacts')
+    await render(null) // route/system back while contacts remain down
+    await touch('touchstart', otherPage, 7, 2, 24)
+    assert.equal(armed, 1, 'next gesture is owned by the page again')
+    assert.equal(await touch('touchmove', otherPage, 7, 2, 180), false)
+    assert.equal(bodyScrollLockDepth(), 0)
+  } finally { document.removeEventListener('touchstart', start) }
+})
+
+await check('an implicitly lost native capture during unmount cannot strand the modal scroll lease', async () => {
+  await render(<Lightbox />)
+  await pointer('pointerdown', 9, 100, 200)
+  const owner = host.querySelector<HTMLElement>('[data-image-stage]')!
+  assert.equal(owner.hasPointerCapture(9), true)
+  owner.releasePointerCapture = () => { throw new DOMException('pointer no longer active','NotFoundError') }
+  await render(null)
+  assert.equal(bodyScrollLockDepth(), 0)
+  assert.equal(document.body.style.overflow, 'auto')
+})
+
 await check('cancelling a downward image gesture does not close the image', async () => {
   await render(<Lightbox />)
   await pointer('pointerdown', 1, 160, 200)
@@ -142,13 +172,13 @@ await check('cancelling a horizontal image gesture does not switch images', asyn
   assert.equal(next, 0)
 })
 
-for (const interruptedBy of ['lostpointercapture', 'blur', 'fresh-primary'] as const) {
+for (const interruptedBy of ['lostpointercapture', 'blur', 'orientationchange', 'fresh-primary'] as const) {
   await check(`image pinch interrupted by ${interruptedBy} cannot strand subsequent single-finger gestures`, async () => {
     await render(<Lightbox />)
     await pointer('pointerdown', 1, 100, 200)
     await pointer('pointerdown', 2, 200, 200, false)
     if (interruptedBy === 'lostpointercapture') await pointer('lostpointercapture', 1, 100, 200)
-    if (interruptedBy === 'blur') await act(async () => { window.dispatchEvent(new window.Event('blur')) })
+    if (interruptedBy === 'blur' || interruptedBy === 'orientationchange') await act(async () => { window.dispatchEvent(new window.Event(interruptedBy)) })
     // No terminal event for the old contacts; WebView reuses an identifier.
     await pointer('pointerdown', 3, 160, 200)
     await pointer('pointermove', 3, 160, 340)

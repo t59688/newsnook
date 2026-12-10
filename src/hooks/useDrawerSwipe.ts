@@ -1,3 +1,4 @@
+import { hardwareBackLayerCount } from '../lib/hardwareBackStack'
 import { useEffect, useRef, type RefObject } from 'react'
 
 import {
@@ -17,6 +18,8 @@ const SETTLE_EASING = 'cubic-bezier(0.25, 0.8, 0.25, 1)'
 const COMMIT_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
 interface Options {
+  enabled?: boolean
+  edgeEnabled?: boolean
   open: boolean
   panelRef: RefObject<HTMLElement | null>
   backdropRef: RefObject<HTMLElement | null>
@@ -42,6 +45,8 @@ interface ActiveGesture {
  * 下半区让位给分类横滑（FeedScreen 的 ignoreStart 在同区域让位）。
  */
 export function useDrawerSwipe({
+  enabled = true,
+  edgeEnabled = true,
   open,
   panelRef,
   backdropRef,
@@ -58,12 +63,14 @@ export function useDrawerSwipe({
   onDragChangeRef.current = onDragChange
 
   useEffect(() => {
+    if (!enabled || (!edgeEnabled && !open)) return
     let active: ActiveGesture | null = null
+    let handedToOpen = false
     let dragX = 0
     let animTimer = 0
     let animEnd: ((event: TransitionEvent) => void) | null = null
 
-    const width = () => panelRef.current?.clientWidth || window.innerWidth || 320
+    const width = () => panelRef.current?.clientWidth || Math.min(window.innerWidth * 0.84, 320)
 
     // 面板本体带背景；Tailwind v4 的 translate-x class 落在独立 translate
     // 属性上，会与内联 transform 叠加，跟手期间必须同时把 translate 归零。
@@ -172,7 +179,9 @@ export function useDrawerSwipe({
     }
 
     const onTouchStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1 || active) return
+      if (active) abort()
+      if (event.touches.length !== 1 || document.fullscreenElement) return
+      if (!open && (hardwareBackLayerCount() > 0 || (event.target instanceof Element && event.target.closest('[role="dialog"],[aria-modal="true"]')))) return
       const touch = event.touches.item(0)
       if (!touch) return
       if (open) {
@@ -183,6 +192,7 @@ export function useDrawerSwipe({
         return
       }
       cancelAnim()
+      document.addEventListener('touchmove', onTouchMove, { passive: false })
       active = {
         id: touch.identifier,
         startX: touch.clientX,
@@ -190,10 +200,10 @@ export function useDrawerSwipe({
         lock: 'none',
         samples: [{ x: touch.clientX, t: event.timeStamp }],
       }
-      if (!open) onDragChangeRef.current(true)
     }
 
     const abort = () => {
+      document.removeEventListener('touchmove', onTouchMove)
       active = null
       clearInline()
       if (!open) onDragChangeRef.current(false)
@@ -201,7 +211,8 @@ export function useDrawerSwipe({
 
     const onTouchMove = (event: TouchEvent) => {
       const current = active
-      if (!current || current.id !== event.changedTouches.item(0)?.identifier) return
+      if (!current) return
+      if (event.touches.length !== 1) { abort(); return }
       const touch = Array.from(event.touches).find((item) => item.identifier === current.id)
       if (!touch) {
         abort()
@@ -218,6 +229,7 @@ export function useDrawerSwipe({
           return
         }
         current.lock = 'horizontal'
+        if (!open) onDragChangeRef.current(true)
         // 跟手期间关掉 class transition，否则每帧 paint 都被补间成橡皮筋。
         const panel = panelRef.current
         const backdrop = backdropRef.current
@@ -234,7 +246,8 @@ export function useDrawerSwipe({
       const current = active
       if (!current) return
       const touch = Array.from(event.changedTouches).find((item) => item.identifier === current.id)
-      if (!touch) return
+      if (!touch) { if (!event.touches.length) abort(); return }
+      document.removeEventListener('touchmove', onTouchMove)
       if (current.lock !== 'horizontal') {
         active = null
         clearInline()
@@ -274,6 +287,7 @@ export function useDrawerSwipe({
       if (reduced) {
         clearInline()
         if (shouldCommit(offset, velocity, w)) {
+          handedToOpen = true
           onOpenRef.current()
         }
         onDragChangeRef.current(false)
@@ -282,6 +296,7 @@ export function useDrawerSwipe({
       if (shouldCommit(offset, velocity, w)) {
         animateTo(0, commitDuration(w - offset, velocity), COMMIT_EASING, () => {
           // 内联样式由 NavDrawer 在 open 生效后的 effect 清除，避免中间帧跳回关位。
+          handedToOpen = true
           onOpenRef.current()
           onDragChangeRef.current(false)
         })
@@ -293,31 +308,12 @@ export function useDrawerSwipe({
       }
     }
 
-    const onTouchCancel = () => {
-      if (!active) return
-      const horizontal = active.lock === 'horizontal'
-      active = null
-      const w = width()
-      if (!horizontal || reduced) {
-        clearInline()
-        if (!open) onDragChangeRef.current(false)
-        return
-      }
-      // 系统打断：弹回自然位（开手势 → 关位；收手势 → 开位）。
-      if (open) {
-        animateBackdrop(1, SETTLE_MS, SETTLE_EASING)
-        animateTo(0, SETTLE_MS, SETTLE_EASING, () => clearInline())
-      } else {
-        animateBackdrop(0, SETTLE_MS, SETTLE_EASING)
-        animateTo(-w, SETTLE_MS, SETTLE_EASING, () => {
-          clearInline()
-          onDragChangeRef.current(false)
-        })
-      }
-    }
-
+    const onTouchCancel = () => { cancelAnim(); abort() }
+    const onVisibility = () => { if (document.hidden) onTouchCancel() }
+    window.addEventListener('blur', onTouchCancel)
+    window.addEventListener('pagehide', onTouchCancel)
+    document.addEventListener('visibilitychange', onVisibility)
     document.addEventListener('touchstart', onTouchStart, { passive: true })
-    document.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('touchend', onTouchEnd)
     window.addEventListener('touchcancel', onTouchCancel)
     return () => {
@@ -325,10 +321,13 @@ export function useDrawerSwipe({
       document.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
       window.removeEventListener('touchcancel', onTouchCancel)
+      window.removeEventListener('blur', onTouchCancel)
+      window.removeEventListener('pagehide', onTouchCancel)
+      document.removeEventListener('visibilitychange', onVisibility)
       cancelAnim()
       // 仅在拖拽仍活跃时复位；提交后的补间收尾由各自回调负责，
       // 无条件清理会让 commit-open 的中间帧按关帧 class 跳位。
-      if (active) abort()
+      if (!handedToOpen && (active || !open)) abort()
     }
-  }, [open, panelRef, backdropRef, reduced])
+  }, [enabled, edgeEnabled, open, panelRef, backdropRef, reduced])
 }
