@@ -180,7 +180,7 @@ export function NavDrawer({ edgeEnabled = true, open, onClose, onOpen, onExitSid
             {...sidebar}
             variant="drawer"
             drawerScenesEntry={sidebar.presetSwitcher && <DrawerSceneEntry model={sidebar.presetSwitcher}
-              show={() => setScenes(true)} pick={closeThen(sidebar.presetSwitcher.onSelect)} />}
+              show={() => setScenes(true)} />}
             sourceFilter={
               sidebar.sourceFilter
                 ? {

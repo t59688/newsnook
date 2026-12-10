@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, ChevronRight, Ellipsis, LayoutTemplate, Search, Settings2 } from 'lucide-react'
+import {
+  ArrowLeft, BookOpen, Check, ChevronRight, Clapperboard, Cpu, Ellipsis, FlaskConical, Globe,
+  Layers, LayoutTemplate, Link2, MessagesSquare, Newspaper, Search, Settings2, Sparkles, Terminal,
+  TrendingUp, type LucideIcon,
+} from 'lucide-react'
 import type { PresetSwitcherProps } from './PresetSwitcher'
 import { BROWSER_ENGINES, loadBrowserSearchEngine, resolveBrowserAddress } from '../features/browser/browserPreferences'
 import './DrawerScenes.css'
@@ -9,13 +13,21 @@ type Item = {id:string; name:string; description?:string; active?:boolean; built
 type Group = 'builtin'|'custom'|'cms'|'community'
 const titles: Record<Group,string> = {builtin:'内置场景',custom:'我的场景',cms:'CMS 站点',community:'社区'}
 
-export function DrawerSceneEntry({model, show, pick}:{model:Model;show:()=>void;pick:(id:string)=>void}) {
-  const quick = model.items.filter(item => model.cmsActive || !item.active).slice(0,2)
+/** 双列卡片每个场景都要有图标：内置/社区按名称映射，其余回落到组级图标。 */
+const BUILTIN_ICONS: Record<string,LucideIcon> = {
+  中国资讯: Newspaper, 全球视野: Globe, 财经商业: TrendingUp, 科技数码: Cpu,
+  'AI 前沿': Sparkles, 科学知识: FlaskConical, 深度人文: BookOpen, 文体生活: Clapperboard,
+}
+const COMMUNITY_ICONS: Record<string,LucideIcon> = { 知乎: MessagesSquare, 'Linux.do': Terminal }
+const GROUP_ICONS: Record<Group,LucideIcon> = { builtin: LayoutTemplate, custom: Layers, cms: Link2, community: MessagesSquare }
+const iconFor = (group: Group, item: Item): LucideIcon =>
+  (group==='builtin'?BUILTIN_ICONS[item.name]:group==='community'?COMMUNITY_ICONS[item.name]:undefined) ?? GROUP_ICONS[group]
+
+export function DrawerSceneEntry({model, show}:{model:Model;show:()=>void}) {
   return <div className="drawer-scenes-entry">
     <button type="button" data-scene-trigger data-tour="preset-switcher" onClick={show} aria-label={'全部场景，当前：'+model.activeName}>
       <LayoutTemplate size={17}/><span><small>场景</small><strong title={model.activeName}>{model.activeName}</strong></span><ChevronRight size={16}/>
     </button>
-    {quick.length>0 && <div className="drawer-scenes-quick">{quick.map(item=><button type="button" key={item.id} title={item.name} onClick={()=>pick(item.id)}>{item.name}</button>)}</div>}
   </div>
 }
 
@@ -44,9 +56,10 @@ export function DrawerScenes({model, back, close, backRef}:{model:Model;back:()=
     const rename=group==='custom'?model.onRenamePreset:group==='cms'?model.onRenameCms:undefined
     const move=group==='custom'?model.onMovePreset:group==='cms'?model.onMoveCms:undefined
     const editing=edit?.group===group&&edit.id===item.id
+    const Icon=iconFor(group,item)
     return <li key={item.id}><div className="scene-line" data-current={Boolean(item.active)}>
-      <button type="button" className="scene-choice" aria-current={item.active?'true':undefined} aria-disabled={item.active||undefined} onClick={()=>{if(!item.active) pick(group,item)}}>
-        <span><strong>{item.name}</strong>{item.description&&<small>{item.description}</small>}</span>{item.active&&<Check size={18} aria-hidden/>}
+      <button type="button" className="scene-choice" title={item.description} aria-current={item.active?'true':undefined} aria-disabled={item.active||undefined} onClick={()=>{if(!item.active) pick(group,item)}}>
+        <Icon size={18} aria-hidden/><strong>{item.name}</strong>{item.active&&<Check size={14} aria-hidden className="scene-card-check"/>}
       </button>{(rename||move)&&<button className="scene-more" type="button" aria-expanded={editing} aria-label={'管理 '+item.name} onClick={e=>{editTrigger.current=e.currentTarget;setName(item.name);if(editing)endEdit();else setEdit({group,id:item.id})}}><Ellipsis size={18}/></button>}
     </div>{editing&&<div className="scene-inline-edit">
       {rename&&<form onSubmit={e=>{e.preventDefault();if(name.trim()){rename(item.id,name.trim());endEdit()}}}><input aria-label="新名称" value={name} onChange={e=>setName(e.target.value)}/><button disabled={!name.trim()}>保存</button></form>}
