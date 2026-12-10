@@ -86,7 +86,7 @@ import {
 import { chineseDate } from './lib/time'
 import type { Article } from './lib/types'
 import { shouldShowSchemeOnboarding } from './lib/schemeOnboarding'
-import { THEME_MODES, THEME_SCHEMES, schemeSeedColors } from './lib/theme'
+import { THEME_MODES, THEME_SCHEMES, schemeSeedColors, type ThemeMode, type ThemeScheme } from './lib/theme'
 import { FeedScreen } from './screens/FeedScreen'
 import { formatSiteBrandName, formatSiteDisplayName, getSiteCleanDomain } from './features/siteCatalog/uiUtils'
 import { clearReadingHistory, listReadingHistory, migrateCachedReadingHistory, recordArticleRead, removeReadingHistory, removeReadingHistories, restoreReadingHistories, type ReadingHistoryEntry } from './features/readingHistory/store'
@@ -2195,6 +2195,9 @@ export default function App() {
     onToggleTheme: () => {
       update((prev) => setThemeMode(prev, resolvedTheme === 'dark' ? 'light' : 'dark'))
     },
+    scheme: prefs.scheme,
+    onPickTheme: (mode: ThemeMode) => update((prev) => setThemeMode(prev, mode)),
+    onPickScheme: (picked: ThemeScheme) => update((prev) => selectThemeScheme(prev, picked)),
     presetSwitcher: presetSwitcherConfig,
     onNavigateHome: () => {
       setTab('today')

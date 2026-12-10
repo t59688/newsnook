@@ -1,25 +1,85 @@
+/* 切换场景＝报刊版面索引：ink/paper 底色 + 主题强调色唯一。
+   双列紧凑印面 tile、kicker 分组线、发丝栏线；CMS 与网页功能盒装区隔；
+   当前态＝描边+底色+印面变色+「当前」印记，不靠颜色单挑。 */
 .drawer-scenes-entry{margin:3px 0 5px;padding:2px 9px 7px;border:1px solid var(--color-haze);border-radius:12px;background:var(--color-ink-raised);color:var(--color-paper)}
-.drawer-scenes-entry>button,.drawer-scenes-page header,.scene-search{display:flex;align-items:center}
-.drawer-scenes-entry>button{width:100%;min-height:44px;text-align:start;gap:10px}.drawer-scenes-entry>button>svg:first-child{color:var(--color-cinnabar)}
-.drawer-scenes-entry>button>span{min-width:0;flex:1}.drawer-scenes-entry small,.drawer-scenes-entry strong{display:block}
-.drawer-scenes-entry small{color:var(--color-paper-muted);font-size:11px}.drawer-scenes-entry strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
-.drawer-scenes-page{height:100%;width:84vw;max-width:320px;display:flex;flex-direction:column;background:var(--color-ink);color:var(--color-paper)}
-.drawer-scenes-page header{margin:0 14px;padding:8px 0;border-bottom:1px solid var(--color-haze)}.drawer-scenes-page header button{display:grid;place-items:center;width:42px;height:44px}
-.drawer-scenes-page h2{flex:1;margin-left:4px;font:600 21px var(--font-display);line-height:1.2}.scene-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px}
-.scene-scroll h3{margin:18px 0 6px;font:600 11px var(--font-mono);letter-spacing:.06em;color:var(--color-paper-muted)}
-/* 双列卡片网格：场景多时滚动长度减半，图标 + 名称保证可扫读 */
-.scene-scroll ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.scene-line{position:relative;border:1px solid var(--color-haze);border-radius:12px;background:var(--color-ink-raised)}
-.scene-line[data-current=true]{border-color:var(--color-cinnabar)}
-.scene-choice{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;min-height:88px;padding:10px;text-align:start}
-.scene-choice>svg{color:var(--color-cinnabar)}
-.scene-choice strong{font-size:13px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.scene-card-check{position:absolute;top:8px;right:8px;color:var(--color-cinnabar)}
-.scene-more{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:32px;height:32px}
-.scene-tools button,.scene-inline-edit button{min-height:40px;margin-right:6px;font-size:12px;color:var(--color-paper-muted)}.scene-inline-edit{padding:0 8px;background:var(--color-ink-raised)}
-.scene-inline-edit form,.scene-tools form,.scene-search{display:flex;align-items:center;gap:6px}.drawer-scenes-page input{min-width:0;flex:1;background:var(--color-ink-raised);color:var(--color-paper);border-radius:6px;padding:6px;font-size:13px}.scene-search{margin:8px 16px 0;background:var(--color-ink-raised);border-radius:8px;padding:3px 8px;color:var(--color-paper-muted)}
-.drawer-scenes-page button:disabled{opacity:.4}
+.drawer-scenes-entry>button{display:flex;align-items:center;width:100%;min-height:44px;text-align:start;gap:10px}
+.drawer-scenes-entry>button>svg:first-child{color: var(--color-cinnabar-fg)}
+.drawer-scenes-entry>button>span{min-width:0;flex:1}
+.drawer-scenes-entry small,.drawer-scenes-entry strong{display:block}
+.drawer-scenes-entry small{color:var(--color-paper-muted);font-size:11px}
+.drawer-scenes-entry strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
 
-.scene-panel-title{min-width:0;flex:1}.scene-panel-title small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0 4px;color:var(--color-paper-muted);font-size:11px}
-.scene-tools>button{display:block;width:100%;min-height:44px;border-bottom:1px solid var(--color-haze);text-align:start;font-size:13px}
-.scene-tools details{font-size:12px;color:var(--color-paper-muted);padding:6px 0}.scene-tools details p{padding:6px 0;line-height:1.6}
+.drawer-scenes-page{height:100%;width:84vw;max-width:320px;display:flex;flex-direction:column;background:var(--color-ink);color:var(--color-paper)}
+/* 锚线三条：页边 16 / 印面列 25 / 文本列 57（含头部与检索行） */
+.drawer-scenes-page header{display:flex;align-items:center;margin:0 16px;padding:8px 0;border-bottom:1px solid var(--color-haze)}
+/* 返回键视觉 40 宽，伪元素扩热区到 44×44，不改布局 */
+.drawer-scenes-page header button{position:relative;display:grid;place-items:center;width:40px;height:44px}
+.drawer-scenes-page header button::after{content:"";position:absolute;inset:0 -2px}
+.drawer-scenes-page h2{flex:1;margin-left:1px;font:600 21px var(--font-display);line-height:1.2}
+.scene-panel-title{min-width:0;flex:1}
+.scene-panel-title small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0 1px;color:var(--color-paper-muted);font-size:11px}
+
+/* 主题焦点环：替换浏览器默认蓝框 */
+.drawer-scenes-page :focus-visible{outline:2px solid var(--color-cinnabar-fg);outline-offset:2px;border-radius:4px}
+
+/* 搜索＝细线检索行：图标落印面位、文本对齐正文列；聚焦栏线转强调色 */
+.scene-search{display:flex;align-items:center;gap:8px;margin:8px 16px 0;padding:5px 9px;border-bottom:1px solid var(--color-haze)}
+.scene-search:focus-within{border-bottom-color: var(--color-cinnabar-fg)}
+.scene-search .scene-search-slot{border:0;width:24px;height:24px}
+.scene-search input{min-width:0;flex:1;background:transparent;border:0;color:var(--color-paper);font-size:13px;padding:2px 0}
+.scene-search input::placeholder{color:var(--color-paper-muted)}
+.scene-search input:focus-visible{outline:none}
+
+.scene-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px}
+
+/* 分组头＝报刊 kicker 行：mono 标签 + 发丝栏线 + 计数；双规用于盒装区 */
+.scene-scroll h3{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font:600 10px var(--font-mono);letter-spacing:.08em;color:var(--color-paper-muted)}
+.scene-kicker-rule{flex:1;height:1px;background:var(--color-haze)}
+.scene-kicker-double .scene-kicker-rule{box-shadow:0 3px 0 var(--color-haze)}
+.scene-kicker-count{font-style:normal}
+
+/* 盒装区（CMS / 网页功能）：发丝盒边界，与索引行明确区隔 */
+.scene-box{margin-top:12px;border:1px solid var(--color-haze);border-radius:10px;padding:0 10px 10px}
+.scene-box h3{margin:8px 0 6px}
+/* 盒内与索引同双列；tile 去描边（盒描边即边界），避免双层框 */
+.scene-box .scene-line{border:1px solid transparent;border-radius:8px}
+
+/* 双列紧凑印面 tile：44px 触控高度；当前 tile 描边+底色+印面变色 */
+.scene-scroll ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.scene-line{position:relative;display:flex;align-items:stretch;border:1px solid var(--color-haze);border-radius:8px}
+.scene-line[data-current=true]{border-color: var(--color-cinnabar-fg);background:var(--color-ink-raised);animation:scene-seal .12s ease-out}
+.scene-choice{display:flex;flex:1;min-width:0;align-items:center;gap:8px;min-height:44px;padding:6px 8px;text-align:start}
+.scene-choice:active{background:var(--color-ink-raised)}
+.scene-choice[aria-disabled=true]{cursor:default}
+.scene-slot{display:grid;place-items:center;flex:none;width:24px;height:24px;border:1px solid var(--color-haze);border-radius:6px;color:var(--color-paper-muted)}
+.scene-line[data-current=true] .scene-slot{border-color: var(--color-cinnabar-fg);color: var(--color-cinnabar-fg)}
+.scene-text{flex:1;min-width:0}
+.scene-text strong{display:block;font-size:14px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scene-more{flex:none;display:grid;place-items:center;width:36px;min-height:44px;color:var(--color-paper-muted)}
+
+/* 当前态落定动效：tile 一次显形，不回弹 */
+@keyframes scene-seal{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.scene-line[data-current=true]{animation:none}}
+
+/* 行内编辑（重命名 / 上移下移）保持原地 */
+.scene-inline-edit{padding:6px 8px;background:var(--color-ink-raised)}
+.scene-inline-edit form{display:flex;align-items:center;gap:6px}
+.scene-inline-edit button{min-height:44px;margin-right:8px;font-size:12px;color:var(--color-paper-muted)}
+.drawer-scenes-page .scene-inline-edit input{min-width:0;flex:1;min-height:44px;background:var(--color-ink);color:var(--color-paper);border:1px solid var(--color-haze);border-radius:6px;padding:6px;font-size:13px}
+
+/* 末版工具：与索引行同一栏语法（印面 + 文本列），不再用设置菜单 chevron */
+
+/* 网页功能盒：下划线输入 + 强调色文字按钮 + 一句后果说明 */
+/* 盒内只留表单底线一条发丝；输入与说明左缘对齐 kicker */
+.scene-desk .scene-tool-form{display:flex;align-items:center;gap:8px;padding:0 0 6px;border-bottom:1px solid var(--color-haze)}
+.scene-desk .scene-tool-form input{min-width:0;flex:1;background:transparent;border:0;color:var(--color-paper);font-size:13px;padding:10px 0}
+.scene-desk .scene-tool-form input:focus-visible{outline:none;color: var(--color-cinnabar-fg)}
+.scene-desk .scene-tool-form button{flex:none;display:inline-flex;align-items:center;min-height:44px;font:600 12px var(--font-mono);color: var(--color-cinnabar-fg);padding:0 2px}
+.scene-desk-note{padding:6px 0 0;font-size:11px;line-height:1.5;color:var(--color-paper-muted)}
+
+/* 过滤空态＝邀请：说明 + 清除搜索 */
+.scene-empty{padding:18px 2px;text-align:center}
+.scene-empty p{font-size:12px;color:var(--color-paper-muted)}
+.scene-empty button{display:block;margin:6px auto 0;min-height:44px;font-size:12px;color: var(--color-cinnabar-fg);text-decoration:underline;text-underline-offset:3px}
+
+.drawer-scenes-page button:disabled{opacity:.4}

@@ -1,24 +1,24 @@
 import type { ReactNode } from 'react'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import {
   Bookmark,
   ChevronDown,
   Coffee,
   History,
   Info,
-  Moon,
   Newspaper,
+  Palette,
   PanelLeftClose,
   Settings,
-  Sun,
 } from 'lucide-react'
 
 import { PresetSwitcher, type PresetSwitcherProps } from './PresetSwitcher'
 import { BrandLogo } from './BrandLogo'
+import { ThemeQuickSwitch } from './ThemeQuickSwitch'
 import { chineseDate } from '../lib/time'
 import type { CategoryId, NewsCategory } from '../sources/categories'
 import type { NewsSource } from '../sources/registry'
-import type { ThemeMode } from '../lib/theme'
+import { THEME_SCHEMES, type ThemeMode, type ThemeScheme } from '../lib/theme'
 import type { TabKey } from './TabBar'
 
 interface Props {
@@ -33,6 +33,10 @@ interface Props {
   theme: ThemeMode
   resolvedTheme: 'light' | 'dark'
   onToggleTheme: () => void
+  /** 快速换肤：风格方案当前值与选择回调；缺省时底栏主题按钮退回单击切换明暗。 */
+  scheme?: ThemeScheme
+  onPickTheme?: (mode: ThemeMode) => void
+  onPickScheme?: (scheme: ThemeScheme) => void
   hasUpdate?: boolean
   presetSwitcher?: Omit<PresetSwitcherProps, 'variant'>
   onNavigateHome: () => void
@@ -71,6 +75,10 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   historyCount,
   resolvedTheme,
   onToggleTheme,
+  theme,
+  scheme,
+  onPickTheme,
+  onPickScheme,
   hasUpdate,
   presetSwitcher,
   drawerScenesEntry,
@@ -103,6 +111,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   const isAboutActive = isAboutBranch
 
   const isDrawer = variant === 'drawer'
+  const [themePop, setThemePop] = useState(false)
+  const quickTheme = Boolean(onPickTheme && onPickScheme && scheme)
+  const schemeLabel = THEME_SCHEMES.find((item) => item.id === (scheme ?? 'ink'))?.label ?? '墨问'
 
   return (
     <aside
@@ -137,7 +148,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   有所闻
                 </span>
               )}
-              <span className="font-mono text-[9px] tracking-[0.14em] text-cinnabar-soft font-semibold">
+              <span className="font-mono text-[9px] tracking-[0.14em] text-cinnabar-fg font-semibold">
                 NEWSNOOK
               </span>
             </div>
@@ -170,7 +181,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   <Newspaper
                     size={16}
                     strokeWidth={isHomeActive ? 2 : 1.6}
-                    className={isHomeActive ? 'text-cinnabar' : 'text-paper-faint group-hover:text-paper-muted'}
+                    className={isHomeActive ? 'text-cinnabar-fg' : 'text-paper-faint group-hover:text-paper-muted'}
                   />
                   <span className="text-[13.5px] tracking-wide">速闻</span>
                 </div>
@@ -200,7 +211,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   <Bookmark
                     size={16}
                     strokeWidth={isLaterActive ? 2 : 1.6}
-                    className={isLaterActive ? 'text-cinnabar' : 'text-paper-faint group-hover:text-paper-muted'}
+                    className={isLaterActive ? 'text-cinnabar-fg' : 'text-paper-faint group-hover:text-paper-muted'}
                   />
                   <span className="text-[13.5px] tracking-wide">稍后读</span>
                 </div>
@@ -226,7 +237,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   <History
                     size={16}
                     strokeWidth={isHistoryActive ? 2 : 1.6}
-                    className={isHistoryActive ? 'text-cinnabar' : 'text-paper-faint group-hover:text-paper-muted'}
+                    className={isHistoryActive ? 'text-cinnabar-fg' : 'text-paper-faint group-hover:text-paper-muted'}
                   />
                   <span className="text-[13.5px] tracking-wide">最近阅读</span>
                 </div>
@@ -252,7 +263,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
                   <Settings
                     size={16}
                     strokeWidth={isSettingsActive ? 2 : 1.6}
-                    className={isSettingsActive ? 'text-cinnabar' : 'text-paper-faint group-hover:text-paper-muted'}
+                    className={isSettingsActive ? 'text-cinnabar-fg' : 'text-paper-faint group-hover:text-paper-muted'}
                   />
                   <span className="text-[13.5px] tracking-wide">偏好与设置</span>
                 </div>
@@ -423,23 +434,31 @@ export const DesktopSidebar = memo(function DesktopSidebar({
         </div>
       )}
 
-      {/* 底部实用工具栏 */}
-      <div className="shrink-0 border-t border-haze/60 p-3">
+      {/* 底部实用工具栏：相对定位承载向上展开的快速换肤面板 */}
+      <div className="relative shrink-0 border-t border-haze/60 p-3">
+        {themePop && onPickTheme && onPickScheme && scheme && (
+          <ThemeQuickSwitch
+            theme={theme}
+            resolvedTheme={resolvedTheme}
+            scheme={scheme}
+            onPickTheme={onPickTheme}
+            onPickScheme={onPickScheme}
+            onClose={() => setThemePop(false)}
+          />
+        )}
         <div className="flex items-center justify-between gap-1">
-          {/* 主题切换按钮 */}
+          {/* 主题快速切换：底栏贴屏幕下缘，面板向上展开 */}
           <button
             type="button"
-            onClick={onToggleTheme}
-            aria-label={`当前主题：${resolvedTheme === 'dark' ? '夜读冷墨' : '昼读宣纸'}，点击切换`}
+            onClick={quickTheme ? () => setThemePop((open) => !open) : onToggleTheme}
+            aria-haspopup="menu"
+            aria-expanded={themePop}
+            aria-label={`当前主题：${schemeLabel} · ${resolvedTheme === 'dark' ? '夜读' : '昼读'}，点击快速切换`}
             className="group flex flex-1 items-center gap-2 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-ink-raised text-paper-muted hover:text-paper"
           >
-            {resolvedTheme === 'dark' ? (
-              <Moon size={15} strokeWidth={1.7} className="text-cinnabar-soft" />
-            ) : (
-              <Sun size={15} strokeWidth={1.7} className="text-cinnabar-soft" />
-            )}
-            <span className="font-mono text-[11px] tracking-wide">
-              {resolvedTheme === 'dark' ? '夜读·墨' : '昼读·纸'}
+            <Palette size={15} strokeWidth={1.7} className="text-cinnabar-fg" />
+            <span className="truncate font-mono text-[11px] tracking-wide">
+              {schemeLabel}·{resolvedTheme === 'dark' ? '墨' : '纸'}
             </span>
           </button>
 
@@ -448,7 +467,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             <button
               type="button"
               onClick={onOpenSupport}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-soft transition-colors hover:bg-cinnabar/20 active:scale-[0.97]"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/20 active:scale-[0.97]"
             >
               <Coffee size={12} strokeWidth={1.8} aria-hidden />
               打赏
@@ -462,7 +481,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
             aria-label="关于有所闻"
             className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors ${
               isAboutActive
-                ? 'bg-ink-raised text-cinnabar border border-haze'
+                ? 'bg-ink-raised text-cinnabar-fg border border-haze'
                 : 'text-paper-faint hover:bg-ink-raised hover:text-paper'
             }`}
           >

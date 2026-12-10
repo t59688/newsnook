@@ -65,14 +65,18 @@ export function SettingsShell({ title, caption, toolbar, className, action, foot
                   <Menu size={19} strokeWidth={1.6} className="text-paper" />
                 </button>
               ) : null}
-              <button
-                type="button"
-                onClick={handleBack}
-                aria-label="返回"
-                className="-ml-1.5 shrink-0 p-1.5 transition-transform duration-100 active:scale-[0.88] hover:text-paper"
-              >
-                <ArrowLeft size={19} strokeWidth={1.6} className="text-paper" />
-              </button>
+              {/* 侧边栏模式下导航归抽屉：返回箭头与汉堡并排冗余且拥挤，隐藏之；
+                  退出侧边栏（或侧边栏模式下进入站点工作区）后恢复。 */}
+              {openNavDrawer ? null : (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  aria-label="返回"
+                  className="-ml-1.5 shrink-0 p-1.5 transition-transform duration-100 active:scale-[0.88] hover:text-paper"
+                >
+                  <ArrowLeft size={19} strokeWidth={1.6} className="text-paper" />
+                </button>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
