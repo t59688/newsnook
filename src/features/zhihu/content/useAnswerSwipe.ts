@@ -260,6 +260,9 @@ export function useAnswerSwipe({
         if (gesture) settle(true)
         return
       }
+      // A new single contact cannot inherit the old edge, even when WebView
+      // omits the terminal event and recycles its numeric touch identifier.
+      if (gesture) settle(true)
       const touch = event.touches[0]
       activeTouchId = touch.identifier
       begin(touch.clientX, touch.clientY)

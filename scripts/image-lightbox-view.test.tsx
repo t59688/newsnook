@@ -107,6 +107,11 @@ try {
   await pointer('pointerdown', 200, 100, 2)
   await pointer('pointermove', 300, 100, 2)
   await pointer('pointerup', 300, 100, 2)
+  const anchored = incoming.style.transform
+  await pointer('pointermove', 100, 60, 1)
+  assert.notEqual(incoming.style.transform, anchored, 'remaining finger vertically pans immediately after pinch')
+  await pointer('pointermove', 100, 100, 1)
+
   await pointer('pointerup', 100, 100, 1)
   await pointer('pointerdown', 250)
   await pointer('pointermove', 100)
