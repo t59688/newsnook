@@ -228,8 +228,6 @@ export function BrowserWorkspace({
   const clearPageFind = session.clearFind
   useEffect(() => {setFindOpen(false); clearPageFind()}, [current, session.state.tabId, clearPageFind])
   const active = /^https?:\/\//i.test(current)
-  const pageBehindStatusBar = bottomAddress && active && !covered && !playing
-    && !session.state.error && !session.state.retrying
   // Ink Player can float without stopping playback. Let the website resume
   // behind it; the native frame clips only the floating video's actual rect.
   // A player originating elsewhere must not close this browser's playback UI.
@@ -605,7 +603,7 @@ export function BrowserWorkspace({
     {bottomAddress && <BrowserMediaStrip count={discoveryCount} open={panel === 'media'} onOpen={openMediaPanel}/>}
     <div className="browser-toolbar-row flex h-14 items-center gap-0.5 px-1.5">
       <BrowserIconButton label="返回有所闻" onClick={close}><LogOut size={20} strokeWidth={1.8}/></BrowserIconButton>
-      <BrowserIconButton label="主页" className="browser-toolbar-compact-optional" disabled={session.pending} onClick={goHome}><Home size={20} strokeWidth={1.8}/></BrowserIconButton>
+      <BrowserIconButton label="主页" className="browser-toolbar-compact-optional browser-toolbar-home" disabled={session.pending} onClick={goHome}><Home size={20} strokeWidth={1.8}/></BrowserIconButton>
       <BrowserAddressBar active={active} current={current} privateMode={privateMode}
         mediaCount={discoveryCount} mediaTabId={session.state.tabId} mediaPage={currentMedia?.pageUrl}
         mediaPanelOpen={panel === 'media'} onOpenSite={() => openPanel('site')}
@@ -628,7 +626,7 @@ export function BrowserWorkspace({
     {!bottomAddress && <BrowserMediaStrip count={discoveryCount} open={panel === 'media'} onOpen={openMediaPanel}/>}
     {session.state.loading && <div role="progressbar" aria-label="网页加载进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={session.state.progress ?? 0}
       className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-haze">
-      <div className="h-full bg-cinnabar transition-[width] duration-150" style={{width: Math.max(4, session.state.progress ?? 4) + '%'}}/>
+      <div className="browser-load-progress h-full bg-cinnabar" style={{transform:'scaleX('+Math.min(1,Math.max(.04,(session.state.progress ?? 4)/100))+')'}}/>
     </div>}
   </nav>
 
@@ -643,7 +641,7 @@ export function BrowserWorkspace({
         event.currentTarget.dataset.focusInput = 'keyboard'
       }
     }}
-    style={{paddingTop:pageBehindStatusBar ? 0 : 'var(--sat)', paddingBottom:'var(--sab)'}}>
+    style={{paddingTop:'var(--sat)', backgroundColor:bottomAddress ? 'var(--color-ink)' : 'var(--color-ink-raised)', paddingBottom:'var(--sab)'}}>
     {!bottomAddress && toolbar}
     <div ref={viewport} data-browser-viewport className="relative min-h-0 flex-1 overflow-hidden bg-ink">
       {session.state.openingPopup && !active && !playing && <div role="status" className="flex h-full flex-col items-center justify-center gap-3 text-paper-muted">

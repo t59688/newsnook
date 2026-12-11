@@ -568,7 +568,8 @@ try {
   } }) })
   assert.equal(addressMediaCount(), '1', 'a hash-only navigation still belongs to the same document')
   assert.ok(select('.browser-media-indicator-count').textContent === '1')
-  assert.ok(select('[data-browser-media-prompt]').textContent?.includes('发现 1 个视频'), 'the first discovery is visible inside the address bar')
+  assert.equal(select('.browser-address-label').textContent?.trim(),'watch.example','the host remains the location, even at first media arrival')
+  assert.ok(select('[data-browser-media-prompt]').textContent?.includes('发现 1 个视频'), 'the first discovery stays announced from the address bar')
   await click(button('搜索或输入网址'))
   assert.ok(select('[aria-label="搜索与地址"]'), 'media discovery never replaces the URL/search action')
   await back()
@@ -666,7 +667,7 @@ try {
     assert.equal(bounds.at(-1)?.visible, true)
     const originalTab = current.tabId
     const workspace = select('[aria-label="NewsNook 网页浏览器"]') as HTMLElement
-    assert.match(workspace.style.paddingTop, /^0(?:px)?$/, 'the bottom-toolbar webpage extends behind the status bar')
+    assert.equal(workspace.style.paddingTop, 'var(--sat)', 'website controls must clear the status bar even when the address bar is at the bottom')
     await click(button('搜索或输入网址'))
     assert.equal(bounds.at(-1)?.visible, false, 'search hides native input interception')
     assert.equal(workspace.style.paddingTop, 'var(--sat)', 'browser controls still avoid the status bar')
