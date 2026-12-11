@@ -79,7 +79,6 @@ export interface PrestoreSnapshot {
 interface ManifestState {
   activeSlot: ManifestSlot
   manifest: PrestoreManifest | null
-  backup: PrestoreManifest | null
 }
 
 let manifestStateCache: ManifestState | undefined
@@ -124,14 +123,22 @@ function normalizeSyncCursor(raw: unknown): PrestoreSyncCursor | null {
   }
 }
 
-function normalizeManifest(raw: unknown): PrestoreManifest | null {
-  if (!isRecord(raw) || raw.version !== MANIFEST_VERSION) return null
-  if (typeof raw.revision !== 'number' || !Number.isFinite(raw.revision) || raw.revision < 1) return null
-  if (typeof raw.presetId !== 'string' || typeof raw.planKey !== 'string') return null
-  if (typeof raw.updatedAt !== 'number' || !Number.isFinite(raw.updatedAt)) return null
-  if (typeof raw.perSourceLimit !== 'number' || !Number.isFinite(raw.perSourceLimit)) return null
-  if (!isRecord(raw.sources) || !isRecord(raw.articles)) return null
+type ManifestInput = Pick<PrestoreManifest, 'version' | 'revision' | 'updatedAt' | 'presetId' | 'planKey' | 'perSourceLimit'> & {
+  articles: Record<string, unknown>
+  sources: Record<string, unknown>
+  sync?: unknown
+}
 
+function validManifestHeader(raw: unknown): raw is ManifestInput {
+  return isRecord(raw) && raw.version === MANIFEST_VERSION &&
+    typeof raw.revision === 'number' && Number.isFinite(raw.revision) && raw.revision >= 1 &&
+    typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) &&
+    typeof raw.presetId === 'string' && typeof raw.planKey === 'string' &&
+    typeof raw.perSourceLimit === 'number' && Number.isFinite(raw.perSourceLimit) &&
+    isRecord(raw.sources) && isRecord(raw.articles)
+}
+
+function normalizeManifest(raw: ManifestInput): PrestoreManifest {
   const articles: Record<string, PrestoreArticleEntry> = {}
   for (const [articleId, value] of Object.entries(raw.articles)) {
     if (!articleId || !isRecord(value)) continue
@@ -188,11 +195,12 @@ async function readUtf8(path: string): Promise<string | null> {
   }
 }
 
-async function readManifestSlot(slot: ManifestSlot): Promise<PrestoreManifest | null> {
+async function readManifestSlot(slot: ManifestSlot): Promise<ManifestInput | null> {
   const serialized = await readUtf8(MANIFEST_FILES[slot])
   if (!serialized) return null
   try {
-    return normalizeManifest(JSON.parse(serialized))
+    const raw: unknown = JSON.parse(serialized)
+    return validManifestHeader(raw) ? raw : null
   } catch {
     return null
   }
@@ -209,14 +217,14 @@ async function loadManifestState(): Promise<ManifestState> {
         ...(b ? [{ slot: 'b' as const, manifest: b }] : []),
       ].sort(
         (left, right) =>
-          right.manifest.revision - left.manifest.revision ||
+          Math.floor(right.manifest.revision) - Math.floor(left.manifest.revision) ||
           right.manifest.updatedAt - left.manifest.updatedAt,
       )
       const active = ranked[0]
-      const backup = ranked[1]?.manifest ?? null
+      // Both disk slots remain intact for recovery. Only the winner feeds the UI.
       const state: ManifestState = active
-        ? { activeSlot: active.slot, manifest: active.manifest, backup }
-        : { activeSlot: 'a', manifest: null, backup: null }
+        ? { activeSlot: active.slot, manifest: normalizeManifest(active.manifest) }
+        : { activeSlot: 'a', manifest: null }
       manifestStateCache = state
       return state
     })
@@ -422,7 +430,6 @@ export async function commitPrestoreManifest(
   manifestStateCache = {
     activeSlot: targetSlot,
     manifest,
-    backup: previous,
   }
   manifestStatePromise = null
   // 断点检查点不清理孤儿：本轮已落盘、尚未入清单的正文要留给续传认领，
@@ -434,7 +441,7 @@ export async function clearPrestore(): Promise<void> {
   if (manifestStatePromise) {
     await manifestStatePromise.catch(() => undefined)
   }
-  manifestStateCache = { activeSlot: 'a', manifest: null, backup: null }
+  manifestStateCache = { activeSlot: 'a', manifest: null }
   manifestStatePromise = null
   try {
     await Filesystem.rmdir({

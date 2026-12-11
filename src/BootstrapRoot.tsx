@@ -14,10 +14,8 @@ import { ANDROID_APP_DOWNLOAD_URL, shouldShowWebAppDownloadBanner } from './lib/
 import { applyNativeChrome } from './lib/nativeChrome'
 import { bootMark, bootMeasure, emitFirstUiFallback } from './lib/startupPerf'
 import { log } from './lib/logger'
-import {
-  hydrateNativeStorage,
-  loadPreferences,
-} from './lib/storage'
+import { loadPreferences } from './lib/storage'
+import { initialHydration } from './lib/initialHydration'
 import { applyTheme, applyThemeScheme, themeSurface } from './lib/theme'
 import { normalizePreferences } from './sources/preferences'
 
@@ -30,8 +28,7 @@ import { normalizePreferences } from './sources/preferences'
  * 翻译与代理不会出现「启动后短暂没有密钥」的窗口。
  */
 async function bootstrap(): Promise<void> {
-  bootMark('hydrate-start')
-  await hydrateNativeStorage()
+  await initialHydration()
   bootMark('hydrate-done')
   bootMeasure('hydrate', 'hydrate-start', 'hydrate-done')
 
@@ -106,6 +103,11 @@ export function BootstrapRoot() {
   useLayoutEffect(() => {
     if (!appReady) return
     clearBootSplashShell()
+    // Release only the native launch graphic; this is not a fully-drawn signal.
+    try {
+      (window as Window & { NewsNookNative?: { notifyAppCommitted?: () => void } })
+        .NewsNookNative?.notifyAppCommitted?.()
+    } catch { /* Missing or retired bridge: native timeout still releases the splash. */ }
     bootMark('first-app-commit')
   }, [appReady])
 

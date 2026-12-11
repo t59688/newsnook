@@ -1,3 +1,4 @@
+import {BrowserLoadProgress} from './BrowserLoadProgress'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronRight, Clock3, Copy,
@@ -624,10 +625,7 @@ export function BrowserWorkspace({
       <BrowserIconButton label="网页工具" onClick={() => openPanel(panel === 'menu' ? null : 'menu')}><MoreHorizontal size={20} strokeWidth={1.8}/></BrowserIconButton>
     </div>
     {!bottomAddress && <BrowserMediaStrip count={discoveryCount} open={panel === 'media'} onOpen={openMediaPanel}/>}
-    {session.state.loading && <div role="progressbar" aria-label="网页加载进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={session.state.progress ?? 0}
-      className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-haze">
-      <div className="browser-load-progress h-full bg-cinnabar" style={{transform:'scaleX('+Math.min(1,Math.max(.04,(session.state.progress ?? 4)/100))+')'}}/>
-    </div>}
+    {session.state.loading && <BrowserLoadProgress state={session.state} meter={session.loadMeter}/>}
   </nav>
 
   return <div ref={workspace} tabIndex={-1} role="dialog" aria-label="NewsNook 网页浏览器" aria-modal="true"
@@ -682,7 +680,7 @@ export function BrowserWorkspace({
         </div>
       </div>}
     </div>
-    {agentOpen && <BrowserAgentPanel tabId={session.state.tabId} loading={session.state.loading} progress={session.state.progress}
+    {agentOpen && <BrowserAgentPanel tabId={session.state.tabId} loading={session.state.loading}
       tabs={session.tabs} sheetRef={agentSheetRef} minimized={agentMinimized} onMinimize={()=>setAgentMinimized(true)}
       onNeedAttention={()=>{setPanel(null);setSearchOpen(false);setAgentMinimized(false)}} onBusyChange={setAgentBusy}
       onOperatingChange={setAgentOperating}

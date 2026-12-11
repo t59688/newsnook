@@ -120,6 +120,19 @@ public class MainActivityStartupDrawTest {
         return field.get(instance);
     }
 
+    @Test public void splashWaitsForDocumentAndAppCommitInEitherOrderWithoutReportingDrawn() throws Exception {
+        for (boolean documentFirst : new boolean[]{true, false}) {
+            Launch launch = new Launch();
+            if (documentFirst) launch.listener.onPageCommitVisible(launch.webView, "https://localhost/");
+            else launch.activity.onAppSurfaceCommitted();
+            assertEquals(false, field(launch.activity, "splashMayExit"));
+            if (documentFirst) launch.activity.onAppSurfaceCommitted();
+            else launch.listener.onPageCommitVisible(launch.webView, "https://localhost/");
+            assertEquals(true, field(launch.activity, "splashMayExit"));
+            assertEquals(0, launch.activity.drawnReports);
+        }
+    }
+
     @Test public void documentCommitAndJsFrameDoNotReportBeforeNativeVisualStateAndDraw() throws Exception {
         Launch launch = new Launch();
         launch.commitAndSignal();

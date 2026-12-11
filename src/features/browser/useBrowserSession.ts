@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import {createLoadMeter} from './BrowserLoadProgress'
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core'
 import { loadUserScripts } from './scripts'
 import { reduceBrowserMedia, type BrowserMediaEvent, type BrowserMediaTab } from './browserMedia'
@@ -49,6 +50,7 @@ export function useBrowserSession(
 ) {
   const initialEntry: InitialBrowserEntry = options.initialUrl && /^https?:\/\//i.test(options.initialUrl) ? options.initialUrl
     : recoverySession && !(options.settings ?? DEFAULT_BROWSER_PREFERENCES).privateMode && !(options.settings ?? DEFAULT_BROWSER_PREFERENCES).incognitoMode ? recoverySession : null
+  const [loadMeter] = useState(createLoadMeter)
   const [state, setState] = useState<BrowserState>(EMPTY)
   const [tabs, setTabs] = useState<BrowserTab[]>([])
   const [mediaTabs, setMediaTabs] = useState<ReadonlyMap<number, BrowserMediaTab>>(() => new Map())
@@ -69,6 +71,7 @@ export function useBrowserSession(
   const closing = useRef(false)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const pendingCount = useRef(0)
+  const activating = useRef<{id:number; acknowledgedState:boolean}|null>(null)
   const refreshSequence = useRef(0)
   const initialSession = useRef({entry: initialEntry, settled: initialEntry === null, commandAcknowledged: false, snapshot: -1, hasTabs: false, visible: null as boolean | null})
   const coveredRef = useRef(covered)
@@ -186,21 +189,29 @@ export function useBrowserSession(
       })
     }
     if (Capacitor.getPlatform() === 'android') {
+      listen('loadProgress', (tick:{tabId:number; documentId:string; progress:number}) => {
+        const active=stateRef.current
+        if (active.loading && tick.documentId && tick.documentId===active.documentId && tick.tabId===active.tabId
+          && Number.isInteger(tick.progress) && tick.progress>=0 && tick.progress<=100) loadMeter.update(tick)
+      })
       listen('navigation', (event: BrowserState & {phase?: string}) => {
         ++refreshSequence.current
         if (event.phase === 'start' || (event.tabId != null && event.tabId !== stateRef.current.tabId)) {
           invalidateImages()
           setFindResult(null)
         }
-        setState(previous => {
-          const next = {...previous, ...event, loading: event.loading ?? event.phase === 'start'}
-          stateRef.current = next
-          return next
-        })
+        const next = {...stateRef.current, ...event, loading: event.loading ?? event.phase === 'start'}
+        stateRef.current = next
+        setState(next)
         if (!options.transientSearch && !settingsRef.current.privateMode && !settingsRef.current.incognitoMode && !event.privateMode && event.recordHistory !== false && event.url && /^https?:\/\//i.test(event.url) && event.phase === 'end' && !event.error) {
           visit.current(event.url, event.title || event.url)
         }
-        if (opened.current) void refresh().catch(() => undefined)
+        const selection=activating.current
+        if (selection && event.phase==='state' && event.tabId===selection.id) {
+          // selectTab announces this state before resolving its command. enqueue owns
+          // the definitive roster snapshot; unrelated navigation still reconciles normally.
+          selection.acknowledgedState=true
+        } else if (opened.current) void refresh().catch(() => undefined)
       })
       listen('tabPreviewReady', (event: {tabId?: number; url?: string; preview?: string}) => {
         if (!event.preview || !event.url || event.tabId == null) return
@@ -424,7 +435,18 @@ export function useBrowserSession(
     })
   }, [enqueue, ensureOpen, refresh])
 
-  const activate = useCallback((tab: BrowserTab) => enqueue(() => nativeBrowser.activateTab({index: tab.index})), [enqueue])
+  const activate = useCallback((tab: BrowserTab) => enqueue(async () => {
+    const selection={id:tab.id,acknowledgedState:false}
+    const generation=epoch.current
+    activating.current=selection
+    try { await nativeBrowser.activateTab({index:tab.index}) }
+    catch (failure) {
+      // Native may select successfully before the acknowledgement fails.
+      if (selection.acknowledgedState && live.current && !closing.current && generation===epoch.current)
+        await refresh().catch(()=>undefined)
+      throw failure
+    } finally { if (activating.current===selection) activating.current=null }
+  }), [enqueue,refresh])
   const remove = useCallback((tab: BrowserTab) => enqueue(() => nativeBrowser.removeTab({index: tab.index})), [enqueue])
   const updateScripts = useCallback(() => enqueue(async () => {
     if (opened.current) await nativeBrowser.updateScripts({scripts: loadUserScripts().filter(script => script.enabled)})
@@ -491,7 +513,7 @@ export function useBrowserSession(
 
   const refreshTabs = useCallback(() => refresh(true), [refresh])
 
-  return {state, tabs, mediaTabs, ready, nativePageVisible, initialSessionSettled, pending, error, setError, open, command, activate, remove, updateScripts, updateSettings, updatePalette, clearSiteData,
+  return {state, loadMeter, tabs, mediaTabs, ready, nativePageVisible, initialSessionSettled, pending, error, setError, open, command, activate, remove, updateScripts, updateSettings, updatePalette, clearSiteData,
     images, scanningImages, imageError, scanImages, loadImage, cancelImageRequests, invalidateImages, findResult, findInPage, findNext, clearFind, close,
     refreshTabs}
 }

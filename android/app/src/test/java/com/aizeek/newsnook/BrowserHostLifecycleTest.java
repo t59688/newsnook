@@ -408,7 +408,10 @@ public class BrowserHostLifecycleTest {
         for (int percent = 1; percent <= 100; percent++)
             view.getWebChromeClient().onProgressChanged(view, percent);
         int updates = 0;
-        for (String event : host.events) if ("navigation".equals(event)) updates++;
+        for (String event : host.events) {
+            assertFalse("meter ticks must not request a navigation snapshot", "navigation".equals(event));
+            if ("loadProgress".equals(event)) updates++;
+        }
         assertEquals("UI refresh and bridge traffic must be bounded to 10%% steps", 10, updates);
         assertEquals(100, state().getInt("progress"));
     }
@@ -512,13 +515,24 @@ public class BrowserHostLifecycleTest {
 
     @Test
     @Config(shadows = LongClickableWebView.class)
-    public void longPressedWebLinkUsesCustomChromeAndOpensInANewBackgroundTab() throws Exception {
+    public void textLinkLongPressIsNotConsumedByTheBrowserPopup() throws Exception {
+        assertNull(open("https://example.com/article").error);
+        WebView article = currentView();
+        Shadows.shadowOf(article).setHitTestResult(ShadowWebView.createHitTestResult(
+            WebView.HitTestResult.SRC_ANCHOR_TYPE, "https://example.com/destination"));
+        article.performLongClick(); // the platform may handle it; our custom popup must not.
+        assertNull(linkContextPopup());
+    }
+
+    @Test
+    @Config(shadows = LongClickableWebView.class)
+    public void longPressedLinkedImageUsesCustomChromeAndOpensInANewBackgroundTab() throws Exception {
         assertNull(open("https://example.com/article").error);
         WebView article = currentView();
         int articleTabId = state().getInt("tabId");
         ShadowDialog.reset();
         Shadows.shadowOf(article).setHitTestResult(ShadowWebView.createHitTestResult(
-            WebView.HitTestResult.SRC_ANCHOR_TYPE, "https://developer.android.com/guide"));
+            WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE, "https://developer.android.com/guide"));
 
         assertTrue("a web link long-press must be handled by browser chrome", article.performLongClick());
         assertNull("link actions must never use a platform AlertDialog", ShadowDialog.getLatestDialog());
@@ -565,6 +579,74 @@ public class BrowserHostLifecycleTest {
         assertEquals("a long-pressed foreground link retains its opener", articleTabId, state().getInt("openerTabId"));
         assertEquals("https://developer.android.com/reference", state().getString("url"));
         assertNotSame(article, currentView());
+    }
+
+    @Test public void nativeSelectionRetainsCopyAndExplicitLinkActionsExpireOnNavigation() throws Exception {
+        assertNull(open("https://example.com/article").error);
+        WebView article = currentView();
+        Shadows.shadowOf(article).setHitTestResult(ShadowWebView.createHitTestResult(
+            WebView.HitTestResult.SRC_ANCHOR_TYPE, "https://example.com/link"));
+        final boolean[] copied = {false};
+        android.view.ActionMode.Callback chromium = new android.view.ActionMode.Callback() {
+            public boolean onCreateActionMode(android.view.ActionMode m, android.view.Menu menu) {
+                menu.add(0, android.R.id.copy, 0, "Copy"); return true;
+            }
+            public boolean onPrepareActionMode(android.view.ActionMode m, android.view.Menu menu) { return false; }
+            public boolean onActionItemClicked(android.view.ActionMode m, android.view.MenuItem item) {
+                return copied[0] = item.getItemId() == android.R.id.copy;
+            }
+            public void onDestroyActionMode(android.view.ActionMode m) {}
+        };
+        android.view.ActionMode mode = article.startActionMode(chromium, android.view.ActionMode.TYPE_FLOATING);
+        assertNotNull(mode);
+        android.view.Menu menu = mode.getMenu();
+        assertNotNull(menu.findItem(android.R.id.copy));
+        assertEquals(2, menu.size());
+        assertTrue(menu.performIdentifierAction(android.R.id.copy,0)); assertTrue(copied[0]);
+        // Simulate navigation before an accessibility/menu dispatch arrives.
+        article.getWebViewClient().onPageStarted(article, "https://example.com/next", null);
+        menu.performIdentifierAction(menu.getItem(1).getItemId(),0);
+        assertNull(linkContextPopup());
+
+        // A fresh same-document explicit action opens the existing link sheet.
+        android.view.ActionMode next = article.startActionMode(chromium, android.view.ActionMode.TYPE_FLOATING);
+        assertNotNull(next);
+        android.view.Menu controls = next.getMenu();
+        assertEquals("链接操作", controls.getItem(1).getTitle());
+        assertTrue(controls.performIdentifierAction(controls.getItem(1).getItemId(),0));
+        assertNotNull(linkContextPopup().getContentView().findViewWithTag("link-copy-address"));
+    }
+
+    @Test public void fallbackCopiesLabelOrSelectedSubstringButNeverAfterNavigation() throws Exception {
+        assertNull(open("https://example.com/article").error);
+        WebView article = currentView();
+        Field field = BrowserHostPlugin.class.getDeclaredField("current");
+        field.setAccessible(true);
+        Object tab = field.get(host);
+        java.lang.reflect.Method show = BrowserHostPlugin.class.getDeclaredMethod("showLinkActionSurface",
+            field.getType(), WebView.class, String.class, boolean.class, String.class);
+        show.setAccessible(true);
+        final String label = "Open local sample tab";
+        android.content.ClipboardManager clip = (android.content.ClipboardManager) host.getActivity()
+            .getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        for (int attempt=0; attempt<3; attempt++) {
+            show.invoke(host,tab,article,"https://example.com/link",false,label);
+            View card = linkContextPopup().getContentView();
+            android.widget.TextView text = card.findViewWithTag("link-selectable-text");
+            Field foreground = BrowserHostPlugin.class.getDeclaredField("paper");
+            foreground.setAccessible(true);
+            assertEquals("selected text uses the current menu foreground, not its surface",foreground.getInt(host),text.getCurrentTextColor());
+            android.widget.TextView caption = card.findViewWithTag("link-selection-label");
+            assertEquals("链接文字", caption.getText().toString());
+            assertEquals(text.getId(), caption.getLabelFor());
+            assertEquals(text.getCurrentTextColor(), caption.getCurrentTextColor());
+            assertTrue(text.isTextSelectable());
+            assertEquals(label, text.getText().toString());
+            if (attempt==1) android.text.Selection.setSelection((android.text.Spannable)text.getText(),5,10);
+            if (attempt==2) article.getWebViewClient().onPageStarted(article,"https://example.com/next",null);
+            card.findViewWithTag("link-copy-text").performClick();
+            assertEquals(attempt==0 ? label : "local",clip.getPrimaryClip().getItemAt(0).getText().toString());
+        }
     }
 
     @Test public void missingBackgroundTabOpenerDoesNotCrashFallback() throws Exception {

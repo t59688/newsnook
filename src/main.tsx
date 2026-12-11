@@ -1,3 +1,4 @@
+import './lib/initialHydration'
 import './lib/logger'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

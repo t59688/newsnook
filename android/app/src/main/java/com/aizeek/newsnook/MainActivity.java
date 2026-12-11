@@ -43,6 +43,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     /** Splash recovery must never stand in for a committed document. */
     private boolean webContentReady;
     private boolean splashMayExit;
+    private boolean appSurfaceCommitted;
     /** React has committed the initial surface; native drawing is still pending. */
     private boolean webUiFirstFrameReady;
     private boolean fullyDrawnReported;
@@ -221,6 +222,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
             DisplayRefreshPolicy.configureWebView(webView);
             cancelFirstUiDraw();
             webContentReady = false;
+            appSurfaceCommitted = false;
             webUiFirstFrameReady = false;
             setStartupBenchmarkMarker(null);
             traceStartup("webview-page-started");
@@ -235,7 +237,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
             DisplayRefreshPolicy.configureWebView(webView);
             webView.setBackgroundColor(0xFF0E0F12);
             webContentReady = true;
-            splashMayExit = true;
+            if (appSurfaceCommitted) releaseLaunchSplash.run();
             traceStartup("webview-page-commit-visible");
             maybeRequestFirstUiDraw();
             injectNativeInsets();
@@ -258,8 +260,19 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         );
     };
 
+    void onAppSurfaceCommitted() {
+        if (mainWebViewRetired) return;
+        appSurfaceCommitted = true;
+        if (webContentReady) releaseLaunchSplash.run();
+    }
+
     @androidx.annotation.Keep
     public class NativeThemeBridge {
+        @JavascriptInterface
+        public void notifyAppCommitted() {
+            runOnUiThread(MainActivity.this::onAppSurfaceCommitted);
+        }
+
         @JavascriptInterface
         public void notifyFirstUiPaint() {
             runOnUiThread(MainActivity.this::notifyFirstUiPaintFromConsole);
@@ -661,6 +674,9 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;
+        // onResume may precede decor attachment on a cold launch.
+        DisplayRefreshPolicy.configureWindow(this);
+        DisplayRefreshPolicy.configureWebView(getCapacitorWebView());
 
         // 重新获焦时若仍处视频全屏，系统栏隐藏状态可能已被复位，补一次隐藏
         if (videoFullscreenActive) {

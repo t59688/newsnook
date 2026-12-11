@@ -24,3 +24,9 @@ assert.doesNotMatch(useFeeds, /^import\s+\{[^}]*parseSourcePayload[^}]*\}\s+from
 assert.match(useFeeds, /import\(['"]\.\.\/lib\/parseFeed['"]\)/, 'Network fetching must still load the actual parsers')
 assert.doesNotMatch(useFeeds, /from\s+['"]\.\.\/lib\/parseFeed['"]/, 'Do not load the entire parseFeed barrel for date/page helpers')
 console.log('Android cold-start import boundaries passed')
+
+const watch = source('src/features/sourceWatch/runtime.ts')
+assert.doesNotMatch(watch, /^import .* from ['"]\.\.\/\.\.\/lib\/sourceArticles['"]/m, 'Background watch must not eagerly pull the parser into home')
+
+const catalog = source('src/features/siteCatalog/session.ts')
+assert.doesNotMatch(catalog, /^import \{[^}]*loadCatalogPage[^}]*\} from ['"]\.\/service['"]/m, 'Creating the home catalog controller must not execute its crawler')

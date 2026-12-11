@@ -18,7 +18,6 @@ import {
 interface Props {
   tabId?:number
   loading?:boolean
-  progress?:number
   tabs:AgentTab[]
   sheetRef:RefObject<HTMLElement|null>
   minimized:boolean

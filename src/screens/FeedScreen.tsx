@@ -1,8 +1,11 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, EyeOff, Loader2, Menu, RotateCw, Search, X } from 'lucide-react'
 import { WatchInboxButton } from '../features/sourceWatch/WatchInboxButton'
 
 import { ArticleRow, LeadStory } from '../components/ArticleItem'
+import { useStartupReady } from '../hooks/useStartupReadiness'
+import { scheduleIdleWork } from '../lib/idleWork'
 import { ViewportArticleRow } from '../components/ViewportArticleRow'
 import { BrandLogo } from '../components/BrandLogo'
 import { CategoryRail, type CategoryRailGestureHandle } from '../components/CategoryRail'
@@ -36,6 +39,8 @@ import type { ResolvedTheme } from '../lib/theme'
 const EMPTY_ARTICLE_IDS: ReadonlySet<string> = new Set()
 
 interface Props {
+  /** Only the initial Android home surface, never the source-focus or desktop route. */
+  initialHomeMount?: boolean
   title: string
   caption: string
   articles: Article[]
@@ -216,6 +221,7 @@ const CategoryPeek = memo(function CategoryPeek({
 })
 
 export const FeedScreen = memo(function FeedScreen({
+  initialHomeMount = false,
   title,
   caption,
   articles,
@@ -432,6 +438,25 @@ export const FeedScreen = memo(function FeedScreen({
       : undefined,
   })
 
+  // Limit only the initial DOM work, never the feed, translations, history or
+  // neighboring-category model. A different scope must restore its full height.
+  const startupReady = useStartupReady()
+  const firstScope = useRef({ enabled: initialHomeMount && !isDesktop, categoryId, selectedSourceId })
+  const sameScope = firstScope.current.enabled && !isDesktop && !catalogSource &&
+    firstScope.current.categoryId === categoryId && firstScope.current.selectedSourceId === selectedSourceId
+  const [rowBudget, setRowBudget] = useState(32)
+  const capped = sameScope && articles.length > 64 && rowBudget < articles.length
+  const finishTail = () => flushSync(() => setRowBudget(Infinity))
+  useLayoutEffect(() => {
+    if (!sameScope) firstScope.current.enabled = false
+  }, [sameScope])
+  useEffect(() => {
+    if (!sameScope || !startupReady || rowBudget === Infinity) return
+    if (!capped) { setRowBudget(Infinity); return }
+    // Give input priority and grow in bounded chunks; no permanent virtualization.
+    return scheduleIdleWork(() => startTransition(() => setRowBudget(n => n + 48)))
+  }, [sameScope, startupReady, capped, rowBudget])
+
   const lead = showLead ? articles.find((item) => item.image) : undefined
   const rest = useMemo(
     () => (lead ? articles.filter((item) => item.id !== lead.id) : articles),
@@ -448,6 +473,18 @@ export const FeedScreen = memo(function FeedScreen({
     })
     return Array.from(map.entries())
   }, [rest])
+
+  const mobileRows = capped ? rest.slice(0, rowBudget) : rest
+  const mobileGroups = useMemo(() => {
+    if (!capped) return grouped
+    let remaining = rowBudget
+    return grouped.flatMap(([day, rows]) => {
+      if (remaining <= 0) return []
+      const visible = rows.slice(0, remaining)
+      remaining -= visible.length
+      return [[day, visible] as [string, Article[]]]
+    })
+  }, [grouped, capped, rowBudget])
 
   // 列表内容变更时（分类切换/刷新）执行优雅入场交错；横滑翻页后跳过，避免闪动
   useLayoutEffect(() => {
@@ -490,7 +527,7 @@ export const FeedScreen = memo(function FeedScreen({
 
   useEffect(() => {
     const canLoadMore = paginationState === 'available' || paginationState === 'error'
-    if (!onLoadMoreRef.current || !canLoadMore) return
+    if (capped || !onLoadMoreRef.current || !canLoadMore) return
     const sentinel = loadMoreSentinelRef.current
     const root = containerRef.current
     if (!sentinel || !root) return
@@ -515,7 +552,7 @@ export const FeedScreen = memo(function FeedScreen({
 
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [articles, categoryId, containerRef, paginationState, selectedSourceId])
+  }, [articles, capped, categoryId, containerRef, paginationState, selectedSourceId])
 
   useEffect(
     () => () => {
@@ -542,6 +579,9 @@ export const FeedScreen = memo(function FeedScreen({
   const onListScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.currentTarget
     const top = target.scrollTop
+    if (capped && top > 0 && top + target.clientHeight * 2 >= target.scrollHeight) {
+      setRowBudget(n => n + 48)
+    }
     scrollTopRef.current = top
     if (categoryId) scrollByCategory.current[categoryId] = top
     if (scrollFrameRef.current) return
@@ -748,7 +788,7 @@ export const FeedScreen = memo(function FeedScreen({
           {useCompactCards ? (
             /* 手机双列卡片：保留双列高密度，首条变为跨列编辑特写以建立阅读节奏。 */
             <ul className="editorial-mobile-card-grid grid grid-cols-1 items-start gap-2.5 px-3.5 py-2.5 min-[360px]:grid-cols-2 min-[430px]:gap-3 min-[430px]:px-4">
-              {rest.map((article) => (
+              {mobileRows.map((article) => (
                 <ViewportArticleRow
                   key={article.id}
                   onLongPress={handleArticleLongPress}
@@ -766,7 +806,7 @@ export const FeedScreen = memo(function FeedScreen({
             </ul>
           ) : !isDesktop ? (
             /* 移动端经典单列时间线：按今天/昨天/更早分组 */
-            grouped.map(([bucket, items]) => (
+            mobileGroups.map(([bucket, items]) => (
               <div key={bucket} className="editorial-feed-day-group">
                 <div className="editorial-feed-day page-x flex items-center gap-2.5 pt-5 pb-2 lg:px-6 xl:px-8 2xl:px-10">
                   <span className="font-mono text-[11px] font-medium tracking-[0.18em] text-paper-muted/90">{bucket}</span>
@@ -841,7 +881,7 @@ export const FeedScreen = memo(function FeedScreen({
         </>
       )}
 
-      <footer
+      <footer hidden={capped}
         className={`page-x lg:px-6 xl:px-8 2xl:px-10 pt-10 pb-8 text-center font-mono text-[10px] leading-relaxed text-paper-faint ${
           articles.length === 0 && refreshing ? 'hidden' : ''
         }`}
@@ -906,6 +946,9 @@ export const FeedScreen = memo(function FeedScreen({
       ref={containerRef}
       {...{ [SCROLL_SURFACE_ATTR]: '' }}
       onScroll={onListScroll}
+      onKeyDownCapture={capped ? e => {
+        if (e.key === 'End' || ((e.ctrlKey || e.metaKey) && e.key === 'f')) finishTail()
+      } : undefined}
       className="scroll-hidden h-full overflow-x-hidden overflow-y-auto overscroll-contain bg-ink"
       style={{
         overflowAnchor: 'none',

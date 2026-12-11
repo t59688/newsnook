@@ -1,11 +1,10 @@
 package com.aizeek.newsnook;
 
 import android.app.Activity;
-import android.content.Context;
-import android.content.ContextWrapper;
 import android.os.Build;
 import android.util.Log;
 import android.view.Display;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -51,8 +50,10 @@ final class DisplayRefreshPolicy {
         Window window = activity.getWindow();
         if (window == null) return;
         WindowManager.LayoutParams params = window.getAttributes();
-        Display display = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                ? activity.getDisplay() : activity.getWindowManager().getDefaultDisplay();
+        // Window construction can precede assignment to a display. The optional
+        // vote is retried at resume/navigation; never guess the default screen.
+        View decor = window.peekDecorView();
+        Display display = decor == null ? null : decor.getDisplay();
         float requested = preferredRate(display);
         if (requested <= 0f || params.preferredDisplayModeId != 0) return;
         if (Math.abs(params.preferredRefreshRate - requested) < RATE_TOLERANCE_HZ) return;
@@ -63,15 +64,8 @@ final class DisplayRefreshPolicy {
 
     static void configureWebView(WebView view) {
         if (view == null || Build.VERSION.SDK_INT < 35) return;
-        Context context = view.getContext();
-        while (!(context instanceof Activity) && context instanceof ContextWrapper) {
-            context = ((ContextWrapper) context).getBaseContext();
-        }
-        if (!(context instanceof Activity)) return;
-        Activity activity = (Activity) context;
-        // An individual ViewGroup's vote does not automatically reach its
-        // children. Apply this to each visible WebView, not only the decor.
-        Display display = activity.getDisplay();
+        // Vote for this WebView's own display, including secondary displays.
+        Display display = view.getDisplay();
         float requested = preferredRate(display);
         if (requested <= 0f) return;
         // An unattached View often reports Float.NaN, not a numeric default.

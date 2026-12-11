@@ -1,6 +1,5 @@
 import { fetchSourceText } from '../../lib/http'
 import { log } from '../../lib/logger'
-import { parseSourceArticles } from '../../lib/sourceArticles'
 import type { NewsSource } from '../../sources/registry'
 import {
   hydrateWatchEventsFromCache,
@@ -58,6 +57,7 @@ export async function checkWatchedSources(
           let articles
           try {
             const payload = await fetchSourceText(source, controller.signal)
+            const { parseSourceArticles } = await import('../../lib/sourceArticles')
             articles = await parseSourceArticles(source, payload, controller.signal)
           } finally { clearTimeout(timer) }
           // Do not advance a cursor on an invalid or empty response.

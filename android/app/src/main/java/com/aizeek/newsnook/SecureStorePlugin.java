@@ -105,19 +105,47 @@ public class SecureStorePlugin extends Plugin {
         }
 
         JSObject result = new JSObject();
+        result.put("value", readValue(key));
+        call.resolve(result);
+    }
+
+    /** Fetch only the requested secret fields, never session state or all preferences. */
+    @PluginMethod
+    public void getMany(PluginCall call) {
+        org.json.JSONArray keys = call.getArray("keys");
+        if (keys == null || keys.length() > 256) {
+            call.reject("invalid secret field list");
+            return;
+        }
+        for (int i = 0; i < keys.length(); i++) {
+            Object item = keys.opt(i);
+            if (!(item instanceof String) || !((String) item).startsWith("secret.")
+                    || ((String) item).length() <= 7 || ((String) item).length() > 512) {
+                call.reject("invalid secret field");
+                return;
+            }
+        }
+        JSObject values = new JSObject();
+        for (int i = 0; i < keys.length(); i++) {
+            String key = (String) keys.opt(i);
+            String value = readValue(key);
+            if (value != null) values.put(key, value);
+        }
+        JSObject result = new JSObject();
+        result.put("values", values);
+        call.resolve(result);
+    }
+
+    private String readValue(String key) {
         String stored = prefs().getString(key, null);
         if (stored == null) {
-            result.put("value", null);
-            call.resolve(result);
-            return;
+            return null;
         }
 
         int separator = stored.indexOf(SEPARATOR);
         if (separator <= 0) {
             prefs().edit().remove(key).commit();
-            result.put("value", null);
-            call.resolve(result);
-            return;
+            return null;
         }
 
         try {
@@ -128,14 +156,12 @@ public class SecureStorePlugin extends Plugin {
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), new GCMParameterSpec(GCM_TAG_BITS, iv));
             byte[] plaintext = cipher.doFinal(ciphertext);
-            result.put("value", new String(plaintext, StandardCharsets.UTF_8));
-            call.resolve(result);
+            return new String(plaintext, StandardCharsets.UTF_8);
         } catch (Exception error) {
             // Keystore 密钥失效（恢复出厂、换锁屏方式等）后旧密文永远解不开：清掉并当作没有值，
             // 上层会退回未登录 / 重新填 Secret，不会卡在解密失败的死循环里。
             prefs().edit().remove(key).commit();
-            result.put("value", null);
-            call.resolve(result);
+            return null;
         }
     }
 

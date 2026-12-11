@@ -2097,6 +2097,7 @@ export default function App() {
     return (
       <FeedScreen
         key={`preset:${activePresetId}`}
+        initialHomeMount={!startupReady && mainSurfaceVisible && !settingsRoute && Capacitor.getPlatform() === 'android'}
         watchUnreadCount={watchUnreadCount}
         onOpenWatch={() => setSettingsRoute({ name: 'source-watch' })}
         title={BRAND_TITLE}

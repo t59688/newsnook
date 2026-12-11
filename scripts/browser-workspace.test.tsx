@@ -65,6 +65,7 @@ let fixture = 0
 type Bounds = { top: number; bottom: number; visible: boolean; animateReveal?: boolean; capturePreviewOnHide?: boolean }
 type OpenCall = Bounds & { url: string; embedded: boolean; recoverySession?: BrowserRecoverySession; scripts: unknown[]; palette: Record<string, string> }
 const openCalls: OpenCall[] = []
+let stateReads = 0, tabReads = 0
 const bounds: Bounds[] = []
 let boundsGate: ReturnType<typeof deferred> | null = null
 const commands: { action: string; url?: string }[] = []
@@ -147,8 +148,8 @@ const native = {
     if (generation !== nativeGeneration) return
     if (!args.recoverySession) changeUrl(args.url)
   },
-  state: async () => ({ ...current }),
-  tabs: async () => ({ tabs: tabList.map(tab => ({ ...tab })) }),
+  state: async () => {stateReads++; return {...current}},
+  tabs: async () => {tabReads++; return {tabs:tabList.map(tab => ({...tab}))}},
   setBounds: async (value: Bounds) => {
     bounds.push({ ...value })
     const gate = boundsGate
@@ -659,6 +660,25 @@ try {
   assert.deepEqual([...storage.entries()], storageBeforeDiscovery, 'media discovery never saves URLs or temporary notices to storage')
   console.log('Browser media entry: visible discovery, direct sheet, playback, tab isolation, stale navigation and privacy OK')
 
+  // Exercise the actual native producer's route with the mounted React session.
+  await mount()
+  await visit()
+  const java = readFileSync('android/app/src/main/java/com/aizeek/newsnook/BrowserHostPlugin.java','utf8')
+  const callback = java.split('void onProgressChanged(WebView web, int percent)')[1].split('@Override')[0]
+  const dedicated = callback.includes('notifyListeners("loadProgress"')
+  assert.ok(dedicated || callback.includes('sendNavigation(tab.url, "state")'))
+  Object.assign(current,{loading:true,progress:0,documentId:'doc-active'})
+  await act(async()=>emitNavigation('start'))
+  const beforeReads = stateReads + tabReads
+  for (const progress of [10,20,30,40,50,60,70,80,90,100]) {
+    current.progress=progress
+    await act(async()=> dedicated ? listeners.get('loadProgress')?.({tabId:current.tabId,documentId:'doc-active',progress}) : emitNavigation('state'))
+    assert.equal(document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),String(progress))
+  }
+  console.log('10 native progress milestones: full snapshot bridge reads =',stateReads+tabReads-beforeReads)
+  assert.equal(stateReads+tabReads-beforeReads,0)
+  await act(async()=>listeners.get('loadProgress')?.({tabId:current.tabId,documentId:'prior-document',progress:20}))
+  assert.equal(document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow'),'100')
   for (let iteration = 1; iteration <= 3; iteration++) {
     await mount()
     await click(button('Linux.do'))
@@ -827,11 +847,14 @@ try {
     await playFirst()
     const switchingTab = deferred()
     await click(button('标签页'))
+    const activationReads = stateReads + tabReads
     nextTabChange = switchingTab
     await click(button('打开标签页：Linux.do'))
     await back()
     await click(button('网页工具'))
     await act(async () => switchingTab.resolve())
+    console.log("tab selection: full snapshot bridge reads =",stateReads+tabReads-activationReads)
+    assert.equal(stateReads+tabReads-activationReads,2)
     assert.equal(current.tabId, tabBeforeSwitch)
     assert.ok(document.querySelector('[role="dialog"][aria-label="网页工具"]'), 'a delayed tab activation must preserve a later menu')
     assert.equal(document.querySelector('[data-test-player]'), null, 'completing a tab change still discards the previous tab player')
