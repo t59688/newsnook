@@ -437,8 +437,12 @@ async function inBatches(
 export class MlKitProvider implements TranslationProvider {
   readonly id = 'mlkit' as const
 
-  async translate(request: TranslationRequest): Promise<string[]> {
+  assertConfigured(): void {
     if (!isLocalTranslationAvailable()) throw new Error('当前安装包不包含 ML Kit 本地翻译')
+  }
+
+  async translate(request: TranslationRequest): Promise<string[]> {
+    this.assertConfigured()
     const sourceLanguage = requireConcreteSource(this.id, request.sourceLanguage)
     const response = await inBatches(
       request.texts,
@@ -462,10 +466,14 @@ export class MlKitProvider implements TranslationProvider {
 export class BergamotProvider implements TranslationProvider {
   readonly id = 'bergamot' as const
 
-  async translate(request: TranslationRequest): Promise<string[]> {
+  assertConfigured(): void {
     if (!isBergamotTranslationAvailable()) {
       throw new Error('当前安装包不包含 Bergamot 离线翻译')
     }
+  }
+
+  async translate(request: TranslationRequest): Promise<string[]> {
+    this.assertConfigured()
     const engine = await BergamotTranslation.getEngineState()
     if (!engine.engineReady) {
       throw new Error(engine.engineError ?? 'Bergamot 引擎未就绪')
@@ -497,6 +505,11 @@ abstract class CloudProvider implements TranslationProvider {
   constructor(config: CloudTranslationConfig) {
     this.config = config
   }
+
+  assertConfigured(): void {
+    assertCloudConfig(this.config)
+  }
+
   abstract translate(request: TranslationRequest): Promise<string[]>
 }
 
@@ -504,7 +517,7 @@ export class GoogleProvider extends CloudProvider {
   readonly id = 'google' as const
 
   async translate(request: TranslationRequest): Promise<string[]> {
-    assertCloudConfig(this.config)
+    this.assertConfigured()
     const source = cloudSourceLanguage(this.id, request.sourceLanguage)
     return inBatches(
       request.texts,
@@ -538,7 +551,7 @@ export class AzureProvider extends CloudProvider {
   readonly id = 'azure' as const
 
   async translate(request: TranslationRequest): Promise<string[]> {
-    assertCloudConfig(this.config)
+    this.assertConfigured()
     const url = new URL(this.config.endpoint)
     url.searchParams.set('api-version', '3.0')
     const source = cloudSourceLanguage(this.id, request.sourceLanguage)
@@ -577,7 +590,7 @@ export class DeepLProvider extends CloudProvider {
   readonly id = 'deepl' as const
 
   async translate(request: TranslationRequest): Promise<string[]> {
-    assertCloudConfig(this.config)
+    this.assertConfigured()
     const sourceLang = cloudSourceLanguage(this.id, request.sourceLanguage)
     return inBatches(
       request.texts,
@@ -630,8 +643,12 @@ interface DeepLxResponse {
 export class DeepLXProvider extends CloudProvider {
   readonly id = 'deeplx' as const
 
-  async translate(request: TranslationRequest): Promise<string[]> {
+  override assertConfigured(): void {
     assertCloudConfig(this.config, { apiKeyOptional: true })
+  }
+
+  async translate(request: TranslationRequest): Promise<string[]> {
+    this.assertConfigured()
     const url = deepLxUrl(this.config.endpoint)
     const usesV2 = /\/v2\/translate\/?$/i.test(url.pathname)
     const sourceLang = cloudSourceLanguage(this.id, request.sourceLanguage)
@@ -744,6 +761,11 @@ const OPENAI_COMPLETED_CACHE_LIMIT = 256
 
 export class OpenAiProvider extends CloudProvider {
   readonly id = 'openai' as const
+
+  override assertConfigured(): string {
+    return assertOpenAiConfig(this.config)
+  }
+
   /**
    * 本实例已成功的段落译文。长文里个别段落失败后用户点「重试」，
    * 只需补失败段，不必把整篇再发一遍。Reader 复用同一实例；
@@ -761,7 +783,7 @@ export class OpenAiProvider extends CloudProvider {
   }
 
   async translate(request: TranslationRequest): Promise<string[]> {
-    const base = assertOpenAiConfig(this.config)
+    const base = this.assertConfigured()
     const model = this.config.model!.trim()
     const url = `${base}/chat/completions`
     const concurrency = normalizeOpenAiConcurrency(this.config.concurrency)
@@ -869,7 +891,7 @@ export class OpenAiProvider extends CloudProvider {
 export function createTranslationProvider(
   providerId: TranslationProviderId,
   config?: CloudTranslationConfig,
-): TranslationProvider {
+): TranslationProvider & { assertConfigured(): void } {
   if (providerId === 'mlkit') return new MlKitProvider()
   if (providerId === 'bergamot') return new BergamotProvider()
   if (!config) throw new Error('翻译服务配置缺失')

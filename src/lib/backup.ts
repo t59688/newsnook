@@ -17,8 +17,9 @@ import {
   READING_POSITION_KEY,
   clearSyncSafetySnapshot,
   loadEnabledSources,
-  loadIdSet,
-  loadLaterArticles,
+  decodeLaterRows,
+  loadIdSetSnapshot,
+  loadLaterSnapshot,
   loadPreferences,
   loadPresetsState,
   loadReadingPositions,
@@ -119,29 +120,40 @@ function compactArticle(article: Article): Article {
   return metadata
 }
 
+// Import is a replacement, never a merge of the successfully parsed rows.
+// Omit an invalid section as a unit; unrelated sections remain selectable.
 function articleArray(value: unknown): Article[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter(
-      (item): item is Article =>
-        isPlainObject(item) && typeof item.id === 'string' && typeof item.title === 'string',
-    )
-    .map(compactArticle)
+  if (!Array.isArray(value) || !decodeLaterRows(value).exportable) return []
+  return value.map(compactArticle)
+}
+
+function readArray(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every(id => typeof id === 'string' && !!id)) return []
+  return stringArray(value)
 }
 
 /** 采集当前本机配置。读不到的分区直接缺省，不写空壳。 */
-export function collectBackup(appVersion?: string): BackupPayload {
+function collectSyncData(): BackupData {
   const preferences = loadPreferences()
   const presets = loadPresetsState()
   const enabled = loadEnabledSources()
-  const laterItems = loadLaterArticles()
-  const readIds = [...loadIdSet('read')]
-  const readingPositions = normalizeReadingPositions(loadReadingPositions())
-
   const data: BackupData = {}
   if (preferences != null) data.preferences = preferences
   if (presets != null) data.presets = presets
   if (enabled?.length) data.enabledSources = enabled
+  return data
+}
+
+export function collectBackup(appVersion?: string): BackupPayload {
+  const data = collectSyncData()
+  const later = loadLaterSnapshot()
+  const read = loadIdSetSnapshot('read')
+  if (!later.exportable || !read.complete) {
+    throw new Error('稍后读或已读记录不完整，无法生成完整备份。原数据未改动。')
+  }
+  const laterItems = later.items
+  const readIds = [...read.items]
+  const readingPositions = normalizeReadingPositions(loadReadingPositions())
   if (laterItems.length) data.laterItems = laterItems.map(compactArticle)
   if (readIds.length) data.readIds = readIds
   if (Object.keys(readingPositions).length) data.readingPositions = readingPositions
@@ -206,7 +218,7 @@ export function parseBackup(text: string): BackupPayload {
   const laterItems = articleArray(source.laterItems)
   if (laterItems.length) data.laterItems = laterItems
 
-  const readIds = stringArray(source.readIds)
+  const readIds = readArray(source.readIds)
   if (readIds.length) data.readIds = readIds
 
   const positions = normalizeReadingPositions(source.readingPositions)
@@ -288,8 +300,10 @@ export async function restoreBackup(
   push('preferences', data.preferences != null ? normalizePreferences(data.preferences) : null)
   push('presets', data.presets != null ? normalizePresetsState(data.presets) : null)
   push('enabledSources', data.enabledSources?.length ? data.enabledSources : null)
-  push('laterItems', data.laterItems?.length ? data.laterItems : null)
-  push('readIds', data.readIds?.length ? data.readIds : null)
+  const later = articleArray(data.laterItems)
+  const read = readArray(data.readIds)
+  push('laterItems', later.length ? later : null)
+  push('readIds', read.length ? read : null)
 
   const positions = normalizeReadingPositions(data.readingPositions)
   push('readingPositions', Object.keys(positions).length ? positions : null)
@@ -319,15 +333,9 @@ export interface SyncSafetySnapshot {
 }
 
 export function captureSyncSafetySnapshot(appVersion?: string): SyncSafetySnapshot {
-  const full = collectBackup(appVersion)
-  const data: BackupData = {}
-  if (full.data.preferences != null) data.preferences = full.data.preferences
-  if (full.data.presets != null) data.presets = full.data.presets
-  if (full.data.enabledSources?.length) data.enabledSources = full.data.enabledSources
-
   const snapshot: SyncSafetySnapshot = {
     createdAt: Date.now(),
-    payload: { ...full, data },
+    payload: { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: Date.now(), appVersion, data: collectSyncData() },
   }
   saveSyncSafetySnapshot(snapshot)
   log.sync.info('captured pre-sync safety snapshot')

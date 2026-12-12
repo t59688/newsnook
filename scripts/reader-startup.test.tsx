@@ -75,6 +75,7 @@ const { createRoot } = await import('react-dom/client')
 const { ReaderScreen } = await import('../src/screens/ReaderScreen')
 const { StartupReadinessProvider } = await import('../src/components/StartupReadiness')
 const { DEFAULT_PREFERENCES } = await import('../src/sources/preferences')
+const { SHARE_PENDING_TITLE } = await import('../src/lib/shareLink')
 const { saveCachedBody } = await import('../src/lib/bodyCache')
 const article: Article = {
   id: 'startup-reader', title: 'Offline article', summary: 'Summary', publishedAt: 1, hasRealDate: true,
@@ -89,10 +90,10 @@ const onReady = () => { readyCalls++ }
 const noop = () => {}
 const sources: [] = []
 const root = createRoot(document.getElementById('root')!)
-function surface(startupVisible = true) {
+function surface(startupVisible = true, entry = article) {
   return <React.StrictMode><StartupReadinessProvider onReady={onReady}>
     {!startupVisible && <aside>Browser overlay controls</aside>}
-    <ReaderScreen article={article} saved={false} onClose={noop} onToggleLater={noop}
+    <ReaderScreen article={entry} saved={false} onClose={noop} onToggleLater={noop}
       onCacheChange={noop} translationPrefs={DEFAULT_PREFERENCES.translation}
       readAloudPrefs={DEFAULT_PREFERENCES.readAloud} customSources={sources} startupVisible={startupVisible}/>
   </StartupReadinessProvider></React.StrictMode>
@@ -168,6 +169,20 @@ try {
   assert.match(document.body.textContent ?? '', /Hot cached article body/)
   await frame(); await frame()
   assert.equal(readyCalls, 1)
+
+  const key = 'newsnook:body:v1:' + article.id
+  for (const metadata of [undefined, null, { ...article, title: {}, image: 99 }]) {
+    await reset()
+    const raw = JSON.stringify({ ...prestored, article: metadata })
+    data.set(key, raw)
+    await act(async () => root.render(surface(true, { ...article, title: SHARE_PENDING_TITLE })))
+    await frame(); await frame()
+    assert.equal(readyCalls, 1)
+    assert.equal(localReads + networkReads, 0)
+    assert.match(document.body.textContent ?? '', /Restored offline body is available/)
+    if (metadata === undefined) assert.equal(JSON.parse(data.get(key)!).article.id, article.id)
+    else assert.equal(data.get(key), raw, 'invalid metadata must not trigger legacy backfill')
+  }
 
   await reset()
   await act(async () => root.render(surface(false)))

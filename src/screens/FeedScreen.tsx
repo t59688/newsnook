@@ -1,3 +1,4 @@
+import { useAfterFirstDraw } from '../hooks/useAfterFirstDraw'
 import { flushSync } from 'react-dom'
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, EyeOff, Loader2, Menu, RotateCw, Search, X } from 'lucide-react'
@@ -440,7 +441,8 @@ export const FeedScreen = memo(function FeedScreen({
 
   // Limit only the initial DOM work, never the feed, translations, history or
   // neighboring-category model. A different scope must restore its full height.
-  const startupReady = useStartupReady()
+  const initialRevealPending = useRef(true)
+  const startupReady = useAfterFirstDraw(useStartupReady())
   const firstScope = useRef({ enabled: initialHomeMount && !isDesktop, categoryId, selectedSourceId })
   const sameScope = firstScope.current.enabled && !isDesktop && !catalogSource &&
     firstScope.current.categoryId === categoryId && firstScope.current.selectedSourceId === selectedSourceId
@@ -488,6 +490,11 @@ export const FeedScreen = memo(function FeedScreen({
 
   // 列表内容变更时（分类切换/刷新）执行优雅入场交错；横滑翻页后跳过，避免闪动
   useLayoutEffect(() => {
+    if (initialRevealPending.current && sameScope && articles.length && listRef.current?.querySelector('li.article-row-item, [data-reveal]')) {
+      initialRevealPending.current = false
+      markRevealedAll(listRef.current)
+      return
+    }
     if (skipRevealAfterSwipe.current) {
       skipRevealAfterSwipe.current = false
       if (listRef.current) markRevealedAll(listRef.current)
@@ -496,7 +503,7 @@ export const FeedScreen = memo(function FeedScreen({
     if (listRef.current) {
       revealItems(listRef.current, reduced)
     }
-  }, [categoryId, articles, reduced])
+  }, [categoryId, articles, reduced, sameScope])
 
   // 分类切换时，恢复该分类上次记住的滚动位置（若初次访问则平滑归零）
   useLayoutEffect(() => {

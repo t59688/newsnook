@@ -1,7 +1,7 @@
 import { isPaginationControlLabel } from './navigationRoles'
 import type { FrameworkHint } from '../frameworkDetect/types'
 import type { CatalogLink, CatalogProfile, CatalogRequest } from './types'
-import { siteUrl, searchCapabilityUrl, isSensitiveCatalogField } from './context'
+import { siteUrl, searchCapabilityUrl, isSensitiveCatalogField } from './siteUrl'
 import type { NewsSource } from '../../sources/registry'
 
 const ENGINES = new Set(['generic', 'maccms', 'seacms', 'fyfcms', 'zanpian', 'nnyy', 'jeecms', 'wordpress', 'typecho', 'dedecms', 'empirecms', 'pbootcms', 'eyoucms', 'zblog', 'drupal', 'joomla', 'hugo', 'hexo', 'ghost'])

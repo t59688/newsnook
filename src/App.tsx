@@ -1,3 +1,4 @@
+import { supportsDrawNotification, useAfterFirstDraw } from './hooks/useAfterFirstDraw'
 import { useNativeBackSubscription } from './hooks/useNativeBackSubscription'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -77,7 +78,7 @@ import {
   hasSeenSyncOnboarding,
   listCacheStats,
   loadEnabledSources,
-  loadIdSet,
+  loadIdSetSnapshot,
   markSchemeOnboardingSeen,
   markSyncOnboardingSeen,
   saveEnabledSources,
@@ -294,7 +295,7 @@ function drainBodyPrefetchQueue(): void {
         const { resolveArticleBody } = await import('./lib/resolveBody')
         if (task.signal.aborted || !task.shouldPin()) return
         const resolved = await resolveArticleBody(task.article, task.signal, task.extraSources)
-        if (task.signal.aborted) return
+        if (task.signal.aborted || !task.shouldPin()) return
         if (resolved.bodySource === 'video') return
         const previewArticle = withArticlePreviewImage(task.article, resolved.contentHtml, resolved.image)
         const cached = saveCachedBody(
@@ -303,7 +304,7 @@ function drainBodyPrefetchQueue(): void {
             html: resolved.contentHtml,
             bodySource: resolved.bodySource,
           },
-          { pinned: task.shouldPin() },
+          { pinned: true },
         )
         if (cached) task.onCacheChange(previewArticle)
       } catch {
@@ -341,10 +342,11 @@ export default function App() {
   const [browserOpen, setBrowserOpen] = useState(false)
   useStartupBlocker(!launchUrlReady)
   const startupReady = useStartupReady()
+  const backgroundReady = useAfterFirstDraw(startupReady)
   useEffect(() => {
-    if (!startupReady) return
+    if (!backgroundReady) return
     return startCatalogMaintenance()
-  }, [startupReady])
+  }, [backgroundReady])
   useEffect(() => {
     if (!startupReady) return
     let active = true
@@ -382,18 +384,7 @@ export default function App() {
   }, [prefs.readAloud, prefs.translation.ai])
 
   const [wikiReady, setWikiReady] = useState(false)
-  useEffect(() => {
-    // Load the wiki/HTML parser after the real home page gets its first paint.
-    // Do not make its import part of React's cold-start critical path.
-    let secondFrame = 0
-    const firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => setWikiReady(true))
-    })
-    return () => {
-      cancelAnimationFrame(firstFrame)
-      if (secondFrame) cancelAnimationFrame(secondFrame)
-    }
-  }, [])
+  const [wikiSettingsRequest, setWikiSettingsRequest] = useState(0)
 
   const [tab, setTab] = useState<TabKey>('today')
   const [activeSiteId, setActiveSiteId] = useState<SiteId | null>(() => loadActiveSiteId())
@@ -614,7 +605,8 @@ export default function App() {
     setTab('today')
     startProductTourNow()
   }, [setSettingsRoute, startProductTourNow])
-  const [readIds, setReadIds] = useState<Set<string>>(() => loadIdSet('read'))
+  const [initialRead] = useState(() => loadIdSetSnapshot('read'))
+  const [readIds, setReadIds] = useState(initialRead.items)
   /** 推荐排序经 ref 读取已读集合：打开文章返回时不重排，避免列表跳动 */
   const readIdsRef = useRef(readIds)
   readIdsRef.current = readIds
@@ -633,7 +625,7 @@ export default function App() {
     if (!cacheSnapshotReadyRef.current) return
     setCacheSnapshot(readCacheSnapshot())
   }, [])
-  const { later, laterRef, toggleLater, removeLater } = useLaterArticles(notifyCacheChange)
+  const { later, laterRef, laterComplete, laterReadable, isLaterCurrent, toggleLater, removeLater } = useLaterArticles(notifyCacheChange)
 
   useEffect(() => {
     const needsSnapshot =
@@ -1054,27 +1046,27 @@ export default function App() {
   const initialBodyPinsReconciledRef = useRef(false)
 
   useEffect(() => saveEnabledSources(enabledIds), [enabledIds])
-  useEffect(() => saveIdSet('read', readIds), [readIds])
+  useEffect(() => saveIdSet('read', readIds, initialRead), [readIds, initialRead])
 
   useEffect(() => {
     laterRef.current = later
-    if (!startupReady) return
+    if (!startupReady || !laterReadable) return
     const controller = new AbortController()
     // Reconciliation parses every cached body. Preserve offline pin repair and
     // prefetch, but let the initial usable surface display before this scan.
     const maintainBodies = () => {
-      if (controller.signal.aborted || laterRef.current !== later) return
+      if (controller.signal.aborted || laterRef.current !== later || !isLaterCurrent()) return
       const pinnedIds = new Set(later.map((item) => item.id))
-      syncBodyPins(pinnedIds)
+      syncBodyPins(pinnedIds, laterComplete)
       initialBodyPinsReconciledRef.current = true
 
       later.forEach((article) => {
-        if (article.contentType === 'video' || hasCachedBody(article.id)) return
+        if ((!laterComplete && (!article.sourceId || !article.originUrl)) || article.contentType === 'video' || hasCachedBody(article.id)) return
         if (findSource(article.sourceId, prefs.customSources)?.paused) return
         prefetchBody({
           article,
           signal: controller.signal,
-          shouldPin: () => laterRef.current.some((item) => item.id === article.id),
+          shouldPin: () => isLaterCurrent() && laterRef.current.some((item) => item.id === article.id),
           onCacheChange: handleBodyCacheChange,
           extraSources: prefs.customSources,
         })
@@ -1090,7 +1082,7 @@ export default function App() {
       cancelMaintenance?.()
       controller.abort()
     }
-  }, [later, laterRef, notifyCacheChange, handleBodyCacheChange, prefs.customSources, startupReady])
+  }, [later, laterRef, laterComplete, laterReadable, isLaterCurrent, notifyCacheChange, handleBodyCacheChange, prefs.customSources, startupReady])
 
   const customSourcesRef = useRef(prefs.customSources)
   customSourcesRef.current = prefs.customSources
@@ -1265,6 +1257,20 @@ export default function App() {
   // restore its local offline snapshot; network refresh never blocks readiness.
   // Covered lazy pages do not delay the selected browser, reader or onboarding.
   const mainSurfaceVisible = !showSchemeOnboarding && !reading && !browserOpen
+  const ordinaryAndroidHome = Capacitor.getPlatform() === 'android' && mainSurfaceVisible && tab === 'today' && !activeSiteId && !settingsRoute
+  useEffect(() => {
+    if (wikiReady || (supportsDrawNotification() && ordinaryAndroidHome && !backgroundReady)) return
+    // Do not make its import part of React's cold-start critical path.
+    let secondFrame = 0
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => setWikiReady(true))
+    })
+    return () => {
+      cancelAnimationFrame(firstFrame)
+      if (secondFrame) cancelAnimationFrame(secondFrame)
+    }
+  }, [ordinaryAndroidHome, backgroundReady, wikiReady])
+
   useStartupBlocker(
     mainSurfaceVisible && !activeSiteId && !settingsRoute &&
     tab === 'today' && !prestore.restored,
@@ -2052,7 +2058,7 @@ export default function App() {
           onOpenTypographySettings={() => setSettingsRoute({ name: 'typography' })}
           onOpenAppearanceSettings={() => setSettingsRoute({ name: 'appearance' })}
           onOpenTranslationSettings={() => setSettingsRoute({ name: 'translation' })}
-          onOpenWikiSettings={() => window.dispatchEvent(new Event('newsnook:open-wiki-settings'))}
+          onOpenWikiSettings={() => setWikiSettingsRequest(n => n + 1)}
           onOpenReadAloudSettings={() => setSettingsRoute({ name: 'read-aloud' })}
           onOpenAiSettings={() => setSettingsRoute({ name: 'ai' })}
           onOpenProxySettings={() => setSettingsRoute({ name: 'proxy' })}
@@ -2413,9 +2419,9 @@ export default function App() {
         <OpenInAppBanner href={openInAppUrl} onDismiss={() => setOpenInAppDismissed(true)} />
       )}
 
-      {wikiReady && (
+      {(wikiReady || wikiSettingsRequest > 0 || Boolean(reading) || Boolean(activeSiteId)) && (
         <Suspense fallback={null}>
-          <WikiSelectionLayer />
+          <WikiSelectionLayer settingsRequest={wikiSettingsRequest} />
         </Suspense>
       )}
 

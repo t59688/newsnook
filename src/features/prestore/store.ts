@@ -2,6 +2,7 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 
 import { sha1Hex } from '../../lib/hash'
 import { log } from '../../lib/logger'
+import { restoreDurableArticle } from '../../lib/storage'
 import { withCachedBodyPreview } from '../../lib/bodyCache'
 import type { BodySource } from '../../lib/resolveBody'
 import type { Article } from '../../lib/types'
@@ -97,13 +98,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function normalizeArticle(articleId: string, raw: unknown): Article | null {
-  if (!isRecord(raw)) return null
-  if (raw.id !== articleId || typeof raw.title !== 'string' || typeof raw.sourceId !== 'string') {
-    return null
-  }
+  if (!isRecord(raw) || typeof raw.sourceId !== 'string') return null
   if (typeof raw.sourceName !== 'string' || typeof raw.sourceLabel !== 'string') return null
   if (typeof raw.originUrl !== 'string') return null
-  return raw as unknown as Article
+  return restoreDurableArticle(raw, articleId)
 }
 
 function normalizeSyncCursor(raw: unknown): PrestoreSyncCursor | null {
@@ -350,7 +348,7 @@ export async function loadPrestoredBody(articleId: string): Promise<PrestoredBod
     return null
   }
   return {
-    article: file.record.article,
+    article: restoreDurableArticle(file.record.article, articleId) ?? manifest.articles[articleId].article,
     html: file.record.html,
     bodySource: file.record.bodySource,
     savedAt: file.record.savedAt,
@@ -368,7 +366,7 @@ export async function claimPrestoredBody(article: Article): Promise<PrestoreArti
     sourceId: file.record.article.sourceId,
     bytes: file.bytes,
     savedAt: file.record.savedAt,
-    article: file.record.article,
+    article: restoreDurableArticle(file.record.article, article.id) ?? article,
   }
 }
 

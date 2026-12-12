@@ -118,6 +118,8 @@ export function useFeedTranslation(
             ? resolveAiFeatureConfig(prefs, 'translation')
             : prefs.cloud[prefs.provider]
         const provider = createTranslationProvider(prefs.provider, config)
+        // Setup errors belong to the provider, not article IDs. Keep those titles retryable.
+        provider.assertConfigured()
 
         /** 本轮已处理过的条目，避免 onBatch 与最终结果循环对同一译文双重校验与写入 */
         const appliedIds = new Set<string>()

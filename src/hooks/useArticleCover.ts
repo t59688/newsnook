@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { articleCoverUrl } from '../lib/articleAudio'
-import { recoverArticleCover } from '../lib/articleCoverRecovery'
 import type { Article } from '../lib/types'
+
+// An optional cover may fail without making the original article unusable.
+async function recoverArticleCover(article: Article, brokenUrl: string) {
+  const recovery = await import('../lib/articleCoverRecovery').catch(() => undefined)
+  return recovery?.recoverArticleCover(article, brokenUrl)
+}
 
 type Recovery = {
   articleId: string

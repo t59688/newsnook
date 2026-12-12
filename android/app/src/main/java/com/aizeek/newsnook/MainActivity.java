@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     /** React has committed the initial surface; native drawing is still pending. */
     private boolean webUiFirstFrameReady;
     private boolean fullyDrawnReported;
+    private boolean backgroundDrawRequested;
     /** OS timing belongs to the content draw; the external ready marker follows it. */
     private boolean startupOsReportSent;
     private boolean startupResumed;
@@ -124,8 +125,20 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         fullyDrawnReported = true;
         traceStartup("fully-drawn-real-ui");
         setStartupBenchmarkMarker("newsnook-first-frame-ready");
+        notifyOptionalWorkAfterDraw(webView);
     }
 
+    private void notifyOptionalWorkAfterDraw(WebView webView) {
+        if (!backgroundDrawRequested || !fullyDrawnReported || mainWebViewRetired ||
+                webView == null || webView != getCapacitorWebView()) return;
+        backgroundDrawRequested = false;
+        try {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('newsnook:after-first-draw'))", null);
+        } catch (RuntimeException error) {
+            // A retired renderer cannot invalidate a completed draw. JS has its own fallback.
+            Log.w(STARTUP_TRACE, "Could not notify optional work after the first draw", error);
+        }
+    }
     private void setStartupBenchmarkMarker(String value) {
         if (!BuildConfig.STARTUP_BENCHMARK) return;
         // An active WebView accessibility provider replaces the host node and can
@@ -268,6 +281,14 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
 
     @androidx.annotation.Keep
     public class NativeThemeBridge {
+        @JavascriptInterface
+        public void requestAfterFirstDraw() {
+            runOnUiThread(() -> {
+                if (mainWebViewRetired) return;
+                backgroundDrawRequested = true;
+                notifyOptionalWorkAfterDraw(getCapacitorWebView());
+            });
+        }
         @JavascriptInterface
         public void notifyAppCommitted() {
             runOnUiThread(MainActivity.this::onAppSurfaceCommitted);

@@ -73,6 +73,158 @@ try {
   assert.deepEqual(later.later, [], 'same-turn toggles use the latest ref and cannot add duplicates')
   assert.equal(bodyCacheStats().pinned, 0)
   console.log('Later pinning: explicit save survives pre-idle eviction, persistence and immediate removal passed')
+  const laterKey = 'newsnook:later-items'
+  const readKey = 'newsnook:read'
+  const { loadIdSet, loadIdSetSnapshot, loadLaterSnapshot, saveIdSet, saveLaterArticles, writeRestoredKeys } = await import('../src/lib/storage')
+  const { collectBackup, captureSyncSafetySnapshot, parseBackup, restoreBackup, BACKUP_FORMAT } = await import('../src/lib/backup')
+  const { syncBodyPins } = await import('../src/lib/bodyCache')
+  const flush = () => {
+    for (const callback of idle.values()) callback()
+    idle.clear()
+  }
+  let mount = 0
+  const relaunch = async () => {
+    await act(async () => root.render(<React.StrictMode><Harness key={++mount} /></React.StrictMode>))
+    flush()
+  }
+  flush()
+  for (const raw of ['null', '{}', '"abc"', '[', '']) {
+    data.set(readKey, raw)
+    data.set(laterKey, raw)
+    assert.deepEqual([...loadIdSet('read')], [])
+    assert.deepEqual(loadLaterArticles(), [])
+    await relaunch()
+    assert.equal(later.laterReadable, false)
+    await act(async () => { assert.equal(later.toggleLater(favorite), false) })
+    flush()
+    assert.deepEqual(later.later, [])
+    assert.equal(data.get(laterKey), raw)
+    assert.equal(data.get(readKey), raw)
+    assert.throws(() => collectBackup())
+    assert.ok(captureSyncSafetySnapshot().payload)
+  }
+  data.set(readKey, JSON.stringify(['first', null, 3, 'last', 'first']))
+  const read = loadIdSetSnapshot('read')
+  assert.deepEqual([...read.items], ['first', 'last'])
+  assert.equal(read.complete, false)
+  data.set(readKey, JSON.stringify(['first', null, 3, 'last', 'concurrent']))
+  saveIdSet('read', new Set([...read.items, 'added']), read)
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.deepEqual([...loadIdSet('read')], ['first', 'last', 'concurrent', 'added'])
+  assert.ok(JSON.parse(data.get(readKey)!).includes(null))
+  assert.equal(loadIdSetSnapshot('read').complete, false)
+  data.set(readKey, '[]')
+  const broken = { id: incoming.id, title: false }
+  const legacy = { id: 'legacy', title: 'Imported' }
+  const mixed = JSON.stringify([favorite, null, broken, legacy, { ...ordinary, image: {}, summary: 3, publishedAt: 1e99 }])
+  data.set(laterKey, mixed)
+  syncBodyPins(new Set([incoming.id]))
+  const pins = () => JSON.parse(data.get('newsnook:body:index')!)
+  await relaunch()
+  assert.deepEqual(later.later.map(item => item.id), [favorite.id, legacy.id, ordinary.id])
+  assert.equal(later.laterComplete, false)
+  assert.equal(later.laterReadable, true)
+  assert.equal(later.later[1].originUrl, '')
+  assert.equal(later.later[2].image, undefined)
+  assert.equal(later.later[2].summary, '')
+  assert.equal(later.later[2].hasRealDate, false)
+  assert.equal(data.get(laterKey), mixed)
+  assert.throws(() => collectBackup())
+  await act(async () => { later.removeLater(incoming.id) })
+  flush()
+  assert.equal(data.get(laterKey), mixed)
+  const repair = () => syncBodyPins(new Set(later.later.map(item => item.id)), later.laterComplete)
+  repair()
+  assert.equal(pins()[incoming.id].pinned, true)
+  assert.equal(pins()[favorite.id].pinned, true)
+  await act(async () => { later.removeLater(favorite.id) })
+  assert.equal(pins()[favorite.id].pinned, undefined)
+  await relaunch()
+  repair()
+  assert.equal(later.laterComplete, false)
+  assert.equal(pins()[incoming.id].pinned, true)
+  assert.deepEqual(later.later.map(item => item.id), [legacy.id, ordinary.id])
+  await act(async () => { later.toggleLater(favorite) })
+  await relaunch()
+  repair()
+  assert.equal(pins()[incoming.id].pinned, true)
+  assert.equal(pins()[favorite.id].pinned, true)
+  assert.deepEqual(JSON.parse(data.get(laterKey)!), JSON.parse(mixed))
+  data.set(laterKey, JSON.stringify([legacy]))
+  assert.equal(collectBackup().data.laterItems?.[0]?.id, legacy.id)
+  assert.equal(data.get(laterKey), JSON.stringify([legacy]))
+  const large = [...Array.from({ length: 100 }, (_, i) => article(String(i))), broken, null]
+  data.set(laterKey, JSON.stringify(large))
+  await relaunch()
+  await act(async () => { later.toggleLater(favorite) })
+  await relaunch()
+  assert.equal(later.later.length, 100)
+  assert.deepEqual(JSON.parse(data.get(laterKey)!).slice(-2), [broken, null])
+  saveLaterArticles([ordinary])
+  saveIdSet('read', new Set(['stale']))
+  await writeRestoredKeys([['later-items', [favorite]], ['read', ['restored']]])
+  flush()
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.deepEqual([...loadIdSet('read')], ['restored'])
+  assert.equal(loadLaterSnapshot().complete, true)
+  assert.deepEqual(loadLaterArticles(), [favorite])
+  await relaunch()
+  repair()
+  assert.equal(pins()[incoming.id].pinned, undefined)
+  assert.equal(pins()[favorite.id].pinned, true)
+  // Delay the old App's maintenance and actions past a backup replacement,
+  // before reload has had a chance to unmount the original React tree.
+  const old = later
+  const maintain = () => {
+    if (old.isLaterCurrent()) syncBodyPins(new Set(old.later.map(item => item.id)), old.laterComplete)
+  }
+  syncBodyPins(new Set([incoming.id]))
+  const replacement = writeRestoredKeys([['later-items', [incoming]]])
+  maintain()
+  await act(async () => {
+    assert.equal(old.removeLater(favorite.id), false)
+    assert.equal(old.toggleLater(ordinary), false)
+  })
+  assert.equal(pins()[incoming.id].pinned, true)
+  assert.deepEqual(later.later, [favorite])
+  await replacement
+  flush()
+  assert.deepEqual(loadLaterArticles(), [incoming])
+  await relaunch()
+  assert.equal(later.isLaterCurrent(), true)
+  assert.deepEqual(later.later, [incoming])
+  const invalid = parseBackup(JSON.stringify({
+    format: BACKUP_FORMAT, version: 1,
+    data: { laterItems: [legacy, null], readIds: ['old', false], enabledSources: ['demo'] },
+  }))
+  assert.deepEqual(invalid.data, { enabledSources: ['demo'] })
+  const result = await restoreBackup(invalid, ['readIds', 'laterItems', 'enabledSources'])
+  assert.deepEqual(result.restored, ['enabledSources'])
+  assert.deepEqual(loadLaterArticles(), [incoming])
+  assert.deepEqual([...loadIdSet('read')], ['restored'])
+  const invalidMetadata = parseBackup(JSON.stringify({
+    format: BACKUP_FORMAT, version: 1,
+    data: { laterItems: [legacy, { ...favorite, sourceLabel: {} }], readIds: ['restored'] },
+  }))
+  assert.deepEqual(invalidMetadata.data, { readIds: ['restored'] })
+  const loaded = parseBackup(JSON.stringify({
+    format: BACKUP_FORMAT, version: 1,
+    data: { laterItems: [legacy] },
+  }))
+  await restoreBackup(loaded, ['laterItems'])
+  await relaunch()
+  assert.deepEqual(later.later.map(item => item.id), [legacy.id])
+  assert.equal(data.get(laterKey), JSON.stringify([legacy]))
+  const oversized = Array.from({ length: 501 }, (_, i) => article(String(i)))
+  data.set(readKey, JSON.stringify(oversized.map(item => item.id)))
+  data.set(laterKey, JSON.stringify(oversized.slice(0, 101)))
+  const allRead = loadIdSetSnapshot('read')
+  saveIdSet('read', allRead.items, allRead)
+  await relaunch()
+  await new Promise(resolve => setTimeout(resolve, 300))
+  assert.equal(loadIdSet('read').size, 501)
+  assert.equal(loadLaterArticles().length, 101)
+  console.log('Read/later recovery: non-destructive mount, partial edit/restart, legacy, unknown pins and restore passed')
 } finally {
   await act(async () => root.unmount())
   Date.now = realDateNow

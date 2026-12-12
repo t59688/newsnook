@@ -31,6 +31,13 @@ Object.assign(globalThis, {
 })
 
 const { createRoot } = await import('react-dom/client')
+const { mock } = await import('node:test')
+const motion = await import('../src/lib/motion')
+const effects:string[]=[]
+mock.module('../src/lib/motion.ts',{namedExports:{...motion,
+  revealItems:(node:HTMLElement, reduced:boolean)=>{if(node.querySelector('li.article-row-item'))effects.push('animate');return motion.revealItems(node,reduced)},
+  markRevealedAll:(node:HTMLElement)=>{if(node.querySelector('li.article-row-item'))effects.push('instant');return motion.markRevealedAll(node)}
+}})
 const { FeedScreen } = await import('../src/screens/FeedScreen')
 const { SCROLL_SURFACE_ATTR } = await import('../src/lib/gestureStyles')
 
@@ -62,6 +69,21 @@ let key = 0
 const render = async (overrides: Partial<React.ComponentProps<typeof FeedScreen>> = {}) =>
   act(async () => root.render(React.createElement(FeedScreen, { ...props, ...overrides, key })))
 try {
+  for(const mode of ['classic','cards'] as const){
+    key++; effects.length=0;
+    await render({homeFeedLayout:mode,categoryId:'all',articles:[]});
+    assert.deepEqual(effects,[]);
+    await render({homeFeedLayout:mode,categoryId:'all',articles:articles.slice(0,3)});
+    assert.deepEqual(effects,['instant']);
+    await render({homeFeedLayout:mode,categoryId:'all',articles:articles.slice(0,4)});
+    assert.equal(effects.at(-1),'animate');
+    await render({homeFeedLayout:mode,categoryId:'other',articles:articles.slice(4,7)});
+    assert.equal(effects.at(-1),'animate');
+  }
+  key++; effects.length=0;
+  await render({initialHomeMount:false, articles:articles.slice(0,3)});
+  assert.deepEqual(effects,['animate']); loadObservers=0;
+  key++;
   await render()
   console.log('Actual initial React article row count:', rows().length)
   assert.equal(rows().length, 32)

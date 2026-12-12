@@ -2,6 +2,7 @@ import {
   approxStoredBytes,
   listKeys,
   readRaw,
+  restoreDurableArticle,
   removeLocalKeys,
   writeRawOrThrow,
 } from './storage'
@@ -25,7 +26,8 @@ export interface CachedBody {
   html: string
   bodySource: BodySource
   /** v1 早期缓存没有该字段，读取时仍兼容，但不会出现在最近阅读中 */
-  article?: Article
+  // Missing legacy metadata can be backfilled. Present but invalid metadata must not trigger a rewrite.
+  article?: Article | null
   savedAt: number
 }
 
@@ -161,12 +163,17 @@ function evict(index: BodyIndex, needed: number, preserveIds = new Set<string>()
   return next
 }
 
+function belongsToAnotherArticle(body: CachedBody, articleId: string): boolean {
+  return body.article?.id !== undefined && body.article.id !== articleId
+}
+
 export function loadCachedBody(articleId: string): CachedBody | null {
   const key = keyOf(articleId)
   const raw = readRaw(key)
   if (!raw) return null
 
   const body = parseBody(raw)
+  if (body && belongsToAnotherArticle(body, articleId)) return null
   // 旧摘要 Feed / YouTube 占位文案 / 误判付费墙兜底缓存，丢弃后重新抽取
   const stale =
     Boolean(body) &&
@@ -191,6 +198,7 @@ export function loadCachedBody(articleId: string): CachedBody | null {
     saveIndex({ ...index, [articleId]: { ...entry, usedAt: Date.now() } })
   }
 
+  if (body.article !== undefined) body.article = restoreDurableArticle(body.article, articleId)
   return body
 }
 
@@ -264,18 +272,18 @@ export function withCachedBodyPreview(article: Article): Article {
   if (article.image) return article
   const raw = readRaw(keyOf(article.id))
   const body = raw ? parseBody(raw) : null
-  if (!body || body.bodySource === 'blocked' || body.bodySource === 'video') return article
+  if (!body || belongsToAnotherArticle(body, article.id) || body.bodySource === 'blocked' || body.bodySource === 'video') return article
   return withArticlePreviewImage(article, body.html, body.article?.image)
 }
 
 /** 稍后读集合变化时以业务状态为准，修复异步预取或旧版本留下的固定标记。 */
-export function syncBodyPins(articleIds: Set<string>): void {
+export function syncBodyPins(articleIds: Set<string>, complete = true): void {
   const index = loadReconciledIndex()
   let changed = false
   const next: BodyIndex = {}
 
   for (const [id, entry] of Object.entries(index)) {
-    const pinned = articleIds.has(id)
+    const pinned = articleIds.has(id) || (!complete && !!entry.pinned)
     if (Boolean(entry.pinned) !== pinned) changed = true
     next[id] = { ...entry, ...(pinned ? { pinned: true } : {}) }
     if (!pinned) delete next[id].pinned
@@ -299,7 +307,8 @@ export function hasCachedBody(articleId: string): boolean {
   const key = keyOf(articleId)
   const raw = readRaw(key)
   if (!raw) return false
-  if (parseBody(raw)) return true
+  const body = parseBody(raw)
+  if (body) return !belongsToAnotherArticle(body, articleId)
   removeLocalKeys([key])
   return false
 }
@@ -311,10 +320,11 @@ export function listCachedArticles(limit = 30): CachedArticleEntry[] {
     .flatMap(([id, entry]) => {
       const raw = readRaw(keyOf(id))
       const body = raw ? parseBody(raw) : null
-      if (!body?.article) return []
+      const article = restoreDurableArticle(body?.article, id)
+      if (!article) return []
       return [
         {
-          article: body.article,
+          article,
           savedAt: entry.savedAt,
           usedAt: entry.usedAt,
           pinned: Boolean(entry.pinned),

@@ -1,6 +1,6 @@
-import { parseHTML } from 'linkedom'
+import { Parser } from 'htmlparser2'
 
-import { inferImageDisplayRole } from './normalizeImages'
+import { inferImageDisplayRole } from './imageRole'
 import type { Article } from './types'
 
 const PLACEHOLDER_RE = /(?:\/images\/v2\/t\.png|spacer\.gif|lazy\.png|placeholder|1x1)\b/i
@@ -26,27 +26,43 @@ export function previewImageUrl(value: unknown, baseUrl?: string): string | unde
 
 export function firstImageIn(html: string, baseUrl?: string, excludedUrl?: string): string | undefined {
   if (!/<img\b/i.test(html)) return undefined
-  const { document } = parseHTML(html)
-  for (const img of Array.from(document.querySelectorAll('img'))) {
-    if (img.getAttribute('data-reader-role') === 'badge' || inferImageDisplayRole(img) !== 'content') continue
-    for (const name of ['data-src', 'data-original', 'data-lazy-src', 'data-actualsrc', 'data-url', 'data-preview', 'src', 'data-srcset', 'srcset']) {
-      const raw = img.getAttribute(name)
-      const candidates = name.endsWith('srcset') ? (raw ?? '').split(',').map((part) => part.trim().split(/\s+/)[0]) : [raw]
-      for (const candidate of candidates) {
-        const url = previewImageUrl(candidate, baseUrl)
+  let result: string | undefined
+  let templateDepth = 0
+  // Same tokenization settings as LinkeDOM. querySelectorAll intentionally
+  // excludes descendants of template elements, including nested templates.
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (name === 'template') { templateDepth++; return }
+      if (templateDepth || name !== 'img') return
+      const img = {getAttribute: (key: string) => Object.prototype.hasOwnProperty.call(attributes, key) ? attributes[key] : null}
+      result = coverFromImage(img, baseUrl, excludedUrl)
+      if (result) parser.pause()
+    },
+    onclosetag(name) { if (name === 'template') templateDepth-- },
+  }, {lowerCaseAttributeNames: false, decodeEntities: true, xmlMode: false})
+  parser.end(html)
+  return result
+}
+
+function coverFromImage(img: Pick<Element,'getAttribute'>, baseUrl?: string, excludedUrl?: string): string | undefined {
+  if (img.getAttribute('data-reader-role') === 'badge' || inferImageDisplayRole(img) !== 'content') return undefined
+  for (const name of ['data-src', 'data-original', 'data-lazy-src', 'data-actualsrc', 'data-url', 'data-preview', 'src', 'data-srcset', 'srcset']) {
+    const raw = img.getAttribute(name)
+    const candidates = name.endsWith('srcset') ? (raw ?? '').split(',').map((part) => part.trim().split(/\s+/)[0]) : [raw]
+    for (const candidate of candidates) {
+      const url = previewImageUrl(candidate, baseUrl)
+      if (url && url !== excludedUrl) return url
+    }
+  }
+  const advance = img.getAttribute('data-advance')
+  if (advance) {
+    try {
+      const entries = JSON.parse(atob(advance)) as Array<{ Url?: string; url?: string }>
+      for (const entry of entries) {
+        const url = previewImageUrl(entry.Url || entry.url, baseUrl)
         if (url && url !== excludedUrl) return url
       }
-    }
-    const advance = img.getAttribute('data-advance')
-    if (advance) {
-      try {
-        const entries = JSON.parse(atob(advance)) as Array<{ Url?: string; url?: string }>
-        for (const entry of entries) {
-          const url = previewImageUrl(entry.Url || entry.url, baseUrl)
-          if (url && url !== excludedUrl) return url
-        }
-      } catch { /* Ignore malformed lazy image payloads. */ }
-    }
+    } catch { /* Ignore malformed lazy image payloads. */ }
   }
   return undefined
 }

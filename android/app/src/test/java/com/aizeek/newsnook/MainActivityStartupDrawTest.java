@@ -48,6 +48,8 @@ public class MainActivityStartupDrawTest {
         boolean attached = true;
         boolean shown = true;
         boolean retired;
+        int optionalAcks;
+        boolean failOptionalAck;
         boolean failNextVisualRequest;
         int callsAfterRetirement;
 
@@ -68,6 +70,10 @@ public class MainActivityStartupDrawTest {
         @Override public int getWindowVisibility() { return android.view.View.VISIBLE; }
         @Override public String getUrl() { return "https://localhost/"; }
         @Override public void evaluateJavascript(String script, ValueCallback<String> callback) {
+            if (script.contains("newsnook:after-first-draw")) {
+                if (failOptionalAck) throw new IllegalStateException("retired renderer");
+                optionalAcks++;
+            }
             if (retired) callsAfterRetirement++;
         }
         @Override public void postOnAnimation(Runnable action) { animationCallbacks.add(action); }
@@ -148,6 +154,28 @@ public class MainActivityStartupDrawTest {
         assertEquals("duplicate transports and draws report only once", 1, launch.activity.drawnReports);
     }
 
+    @Test public void optionalWorkDoesNotSignalOrPreemptTheFirstUiDraw() throws Exception {
+        Launch launch = new Launch();
+        MainActivity.NativeThemeBridge bridge = launch.activity.new NativeThemeBridge();
+        bridge.requestAfterFirstDraw();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(0, launch.webView.optionalAcks);
+        assertEquals(0, launch.activity.drawnReports);
+        launch.commitAndSignal();
+        launch.visualReady();
+        assertEquals(0, launch.webView.optionalAcks);
+        launch.draw();
+        assertEquals(1, launch.activity.drawnReports);
+        assertEquals(1, launch.webView.optionalAcks);
+        bridge.requestAfterFirstDraw();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(2, launch.webView.optionalAcks);
+        launch.webView.failOptionalAck = true;
+        bridge.requestAfterFirstDraw();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(2, launch.webView.optionalAcks);
+        assertEquals(1, launch.activity.drawnReports);
+    }
     @Test public void osReportBelongsToTheDrawingFrameWhileReadinessWaitsForDrawCompletion() throws Exception {
         Launch launch = new Launch();
         launch.commitAndSignal();

@@ -96,7 +96,7 @@ interface Props {
   article: Article
   saved: boolean
   onClose: () => void
-  onToggleLater: (article: Article) => void
+  onToggleLater: (article: Article) => boolean | void
   onCacheChange: (article?: Article) => void
   /** 返回 true 表示已消费系统返回（例如关闭大图），供 App 回退栈使用 */
   overlayCloserRef?: MutableRefObject<(() => boolean) | null>
@@ -622,7 +622,7 @@ export function ReaderScreen({
     setError(null)
 
     /** 分享深链的标题是占位符；缓存里若存过真标题，命中时直接顶上，不必等联网 */
-    const restoreTitle = (cachedArticle?: Article) => {
+    const restoreTitle = (cachedArticle?: Article | null) => {
       if (!isPendingShareTitle(article.title)) return
       setResolvedTitle(usableShareTitle(cachedArticle?.title))
     }
@@ -638,7 +638,7 @@ export function ReaderScreen({
         setLoadState('ready')
         setLocalBodyRestoredFor(article.id)
         restoreTitle(cached.article)
-        if (!cached.article) {
+        if (cached.article === undefined) {
           saveCachedBody(article, {
             html: cached.html,
             bodySource: cached.bodySource,
@@ -877,6 +877,10 @@ export function ReaderScreen({
     () => withResolvedShareTitle(article, resolvedTitle),
     [article, resolvedTitle],
   )
+
+  const handleToggleLater = () => {
+    if (onToggleLater(laterArticle) === false) showToast('稍后读未能更新，请检查存储或从备份恢复。')
+  }
 
   const readAloudDocument = useMemo(
     () =>
@@ -1560,7 +1564,7 @@ export function ReaderScreen({
               </button>
               <button
                 type="button"
-                onClick={() => onToggleLater(laterArticle)}
+                onClick={handleToggleLater}
                 aria-pressed={saved}
                 aria-label={saved ? '取消收藏' : '收藏'}
                 className="flex h-9 items-center gap-1 px-1 transition-colors duration-200"
@@ -1997,7 +2001,7 @@ export function ReaderScreen({
               handleSelectTranslationMode('compare')
             }
           }}
-          onToggleLater={() => onToggleLater(laterArticle)}
+          onToggleLater={handleToggleLater}
           onShare={openShareSheet}
           onBackToList={onClose}
           onOpenSettings={() => {

@@ -21,6 +21,7 @@ on:
       - 'capacitor.config.*'
       - 'tsconfig*.json'
       - 'vite.config.*'
+      - 'vite.android.config.ts'
       - 'package*.json'
       - '.github/workflows/browser-agent-ci.yml'
   workflow_dispatch:
@@ -56,7 +57,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser-agent:chromium
       - run: npm run lint
-      - run: npm run build
+      - run: npm run build:android-web
       - run: npx cap sync android
       - name: Native behavior and cloud debug build
         working-directory: android
@@ -106,7 +107,7 @@ jobs:
           test -r /dev/kvm
           test -w /dev/kvm
       - run: npm ci
-      - run: npm run build
+      - run: npm run build:android-web
       - run: npx cap sync android
       - name: Compile the app and instrumented tests
         working-directory: android
