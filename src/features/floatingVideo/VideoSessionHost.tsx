@@ -20,6 +20,9 @@ export function VideoSessionHost({ manager, session, onFloatingBounds }: {
     return element
   })
   const windowSlotRef = useRef<HTMLDivElement>(null)
+  // The runtime owns the only auto-hide timer; the frame is a sibling portal.
+  const [windowChrome, setWindowChrome] = useState<import('./context').WindowChrome>('shown')
+  const revealWindowChrome = useRef<(() => void) | null>(null)
   // Changing a React portal target remounts FloatingVideoWindow; preserve its
   // on-screen geometry when a browser-owned player detaches to document.body.
   const lastFloatingBounds = useRef<FloatingVideoBounds | null>(null)
@@ -43,7 +46,7 @@ export function VideoSessionHost({ manager, session, onFloatingBounds }: {
     }
   }, [manager, session.id])
   const presentation = useMemo(() => ({
-    mode: session.mode, detached: !session.slot, float,
+    mode: session.mode, detached: !session.slot, float, setWindowChrome, revealWindowChrome,
     openPage: () => manager.openPage(session.id),
     setImmersive: (value: boolean) => manager.setImmersive(session.id, value),
     claimPlayback: () => manager.claimPlayback(session.id),
@@ -88,6 +91,7 @@ export function VideoSessionHost({ manager, session, onFloatingBounds }: {
       <InkVideoPlayerRuntime {...session.props} overlayContainer={overlayContainer} />
     </VideoPresentationContext.Provider>, host)}
     {createPortal(<FloatingVideoWindow
+      chrome={windowChrome} onReveal={() => revealWindowChrome.current?.()}
       domFullscreen={domFullscreen}
       title={session.props.title || '文章视频'} active={session.mode === 'floating'} hidden={immersive || session.mode !== 'floating'} slotRef={windowSlotRef}
       onRestore={restore} onClose={close} onBoundsChange={syncFloatingBounds}

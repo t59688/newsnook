@@ -118,8 +118,19 @@ function clearBridge() {
   // Test the behavior rather than the old exact padding numbers.
   assert.match(css, /\.ink-video-top-chrome\s*\{[^}]*padding:\s*9px 14px 23px/s)
   assert.match(css, /\.ink-video-bottom-chrome\s*\{[^}]*padding:\s*27px 14px 9px/s)
-  assert.match(css, /\[data-video-fullscreen='true'\] \.ink-video-top-chrome\s*\{[^}]*--video-sat/s)
-  assert.match(css, /\[data-video-fullscreen='true'\] \.ink-video-bottom-chrome\s*\{[^}]*--video-sab/s)
+  // Presence and ='true' are equivalent only if the inline player omits the
+  // attribute. Read grouped selectors too: side insets are shared by both bars.
+  assert.match(player, /data-video-fullscreen=\{immersive \? 'true' : undefined\}/)
+  for (const bar of ['top', 'bottom']) {
+    const declarations = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, selectors]) => selectors.split(',').some(selector =>
+        selector.trim().replace("[data-video-fullscreen='true']", '[data-video-fullscreen]') === `[data-video-fullscreen] .ink-video-${bar}-chrome`))
+      .map(([, , rules]) => rules).join('\n')
+    assert.match(declarations, /padding-left:\s*[^;}]*var\(--video-sal\b/)
+    assert.match(declarations, /padding-right:\s*[^;}]*var\(--video-sar\b/)
+    if (bar === 'top') assert.match(declarations, /padding-top:\s*[^;}]*var\(--video-sat\b/)
+    else assert.match(declarations, /padding-bottom:\s*[^;}]*var\(--video-sab\b/)
+  }
   assert.doesNotMatch(player, /ink-video-top-chrome[^\n]*var\(--sal/)
 
   const capConfig = readFileSync(join(process.cwd(), 'capacitor.config.ts'), 'utf8')

@@ -273,8 +273,9 @@ const cases: Array<[string, (render: Render) => Promise<void>]> = [
     const v = video()
     await act(async () => v.dispatchEvent(new window.Event('canplay')))
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="播放速度"]')!.click())
-    const fastRate = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === '1.5x')
-    assert.ok(fastRate)
+    const fastRate = [...document.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="播放速度"] button')]
+      .find(button => button.textContent === '1.5×')
+    assert.ok(fastRate, 'the playback speed menu must offer 1.5×')
     await act(async () => fastRate.click())
     assert.equal(v.playbackRate, 1.5)
     await act(async () => { v.currentTime = 42; await v.play(); v.pause() })

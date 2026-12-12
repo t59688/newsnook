@@ -96,7 +96,9 @@ for (const scenario of ['http', 'timeout', 'resume-playing', 'resume-paused']) {
     if (shouldSucceed) {
       await act(async () => video.dispatchEvent(new window.Event('loadedmetadata')))
       await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="播放速度"]')!.click())
-      const fastRate = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === '1.5x')!
+      const fastRate = [...document.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="播放速度"] button')]
+        .find(button => button.textContent === '1.5×')
+      assert.ok(fastRate, 'the playback speed menu must offer 1.5×')
       await act(async () => fastRate.click())
       await act(async () => { video.currentTime = 42; await video.play(); if (scenario === 'resume-paused') video.pause() })
     }

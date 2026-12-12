@@ -43,9 +43,8 @@
   align-items: flex-start;
   min-width: 0;
   height: 51px;
-  padding: 4px 5px 0 4px;
+  padding: 2px 2px 0 0;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(5, 8, 12, .68), rgba(5, 8, 12, .18) 70%, transparent);
   opacity: 1;
   transition: opacity 190ms ease;
 }
@@ -73,7 +72,7 @@
   top: 13px;
   left: 42px;
   display: block;
-  max-width: calc(100% - 132px);
+  max-width: calc(100% - 206px);
   pointer-events: none;
   overflow: hidden;
   white-space: nowrap;
@@ -89,7 +88,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   margin-left: auto;
   position: relative;
   z-index: 1;
@@ -100,17 +99,20 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 35px;
-  height: 35px;
+  width: 38px;
+  height: 38px;
   border: 0;
   border-radius: 10px;
-  background: rgba(10, 13, 18, .20);
+  background: transparent;
   color: rgba(255, 255, 255, .95);
   cursor: pointer;
   transition: background-color 170ms ease, transform 170ms ease;
 }
 .floating-video-actions button:active { background: rgba(255, 255, 255, .18); transform: scale(.94); }
 .floating-video-actions button:hover { background: rgba(15, 20, 27, .55); }
+/* A modal owns the entire tiny stage, including the grip and resize corners. */
+[data-floating-chrome='panel'] .floating-video-chrome,
+[data-floating-chrome='panel'] .floating-video-resize { display:none; }
 [data-floating-chrome='hidden'] .floating-video-chrome { opacity: 0; }
 [data-floating-chrome='hidden'] .floating-video-actions { pointer-events: none; }
 [data-floating-chrome='hidden'] .floating-video-actions button { pointer-events: none; }
@@ -130,7 +132,6 @@
 }
 [data-floating-chrome='hidden'] .floating-video-idle-grip { opacity: 1; }
 
-/* Floating playback offers only one central play/pause and a quiet timeline. */
 /* Compact HUDs: readable feedback without hiding the film behind large overlays. */
 [data-video-compact] .ink-gesture-level {
   display: flex;
@@ -158,29 +159,38 @@
 [data-video-compact] .ink-gesture-secondary { display: none; }
 [data-video-compact] .ink-video-top-chrome { display: none; }
 [data-video-compact] .ink-video-bottom-chrome {
-  /* The last 44px belongs to the resize hit target, never the seek slider. */
-  padding: 0 44px 4px 10px;
-  background: linear-gradient(to top, rgba(5, 8, 12, .40), transparent);
+  /* Reserve the frame's drag/restore/close strip and separate the timeline
+     from the bottom right 44px resize handle. */
+  top:0; display:flex; padding:0 87px 1px 9px;
+  background:linear-gradient(to top,rgba(5,8,12,.54),transparent 37px),
+    linear-gradient(to bottom,rgba(5,8,12,.68),transparent 51px);
 }
-[data-video-compact] .ink-video-bottom-chrome > div:last-child { display: none; }
-[data-video-compact] .ink-video-bottom-chrome > div:first-child { margin: 0; gap: 0; }
-[data-video-compact] .ink-video-bottom-chrome .video-time { display: none; }
-[data-video-compact] .ink-video-bottom-chrome .ink-video-seek-track { height: 2px; }
-[data-video-compact] .ink-video-bottom-chrome .ink-seek::-webkit-slider-thumb { width: 10px; height: 10px; margin-top: -4px; box-shadow: none; }
-[data-video-compact] .ink-video-bottom-chrome .ink-seek::-moz-range-thumb { width: 10px; height: 10px; box-shadow: none; }
-[data-video-compact] .ink-video-abs-center {
-  transition: opacity 170ms ease;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, .16);
-  background: rgba(8, 12, 17, .40);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, .18);
+[data-video-compact] .ink-player-timeline { padding:0; }
+[data-video-compact] .ink-player-control-row { height:0; }
+[data-video-compact] .ink-player-control-row button:not(.ink-player-rate-button) {
+  position:absolute; width:38px; height:38px; border-radius:9px;
 }
-[data-floating-chrome='hidden'] .ink-video-mini-toggle {
-  opacity: 0;
-  pointer-events: none;
+[data-video-compact] .ink-player-mute-control { top:2px; right:118px; }
+[data-video-compact] .ink-player-more-control { top:2px; right:80px; }
+[data-video-compact] .video-fullscreen-control { bottom:0; right:44px; }
+[data-video-compact] .ink-player-control-row svg { width:16px; height:16px; }
+[data-video-compact] .ink-player-more-control svg { width:19px; height:19px; }
+[data-video-compact] .ink-video-bottom-chrome .video-time { display:none; }
+[data-video-compact] .ink-video-bottom-chrome .ink-video-seek-track { height:2px; }
+[data-video-compact] .ink-video-bottom-chrome .ink-seek::-webkit-slider-thumb { width:10px; height:10px; margin-top:-3.5px; box-shadow:none; }
+[data-video-compact] .ink-video-bottom-chrome .ink-seek::-moz-range-thumb { width:10px; height:10px; box-shadow:none; }
+[data-video-compact] .ink-video-mini-toggle {
+  width:44px; height:44px; border:0; background:none; box-shadow:none;
 }
-[data-video-compact] .video-extended-control { display: none; }
+[data-video-compact] .ink-video-mini-toggle svg {
+  width:33px; height:33px; padding:8px; margin:0; border-radius:50%;
+  background:rgba(8,12,17,.54); fill:currentColor; fill-opacity:1;
+}
+[data-video-compact] .ink-video-mini-toggle svg.lucide-play { padding-left:9px; padding-right:7px; }
+[data-video-compact] .ink-player-stage-panel { padding-bottom:0; }
+[data-video-compact] .ink-player-option-layer, [data-video-compact] .ink-player-stage-sheet {
+  background:rgba(8,12,17,.64);
+}
 [data-mini-progress] {
   position: absolute;
   inset: auto 0 0;
@@ -230,8 +240,9 @@
 .floating-video-tip {
   position: absolute;
   z-index: 12;
-  top: 41px;
-  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 10px;
   right: auto;
   max-width: calc(100% - 26px);
   padding: 0;
@@ -242,7 +253,7 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, .80);
   font-size: 10px;
   line-height: 1.5;
-  pointer-events: auto;
+  pointer-events: none;
 }
 .floating-video-window :focus-visible,
 .video-session-page :focus-visible {
@@ -258,6 +269,7 @@
   display:flex; align-items:center; gap:8px; min-height:57px; padding:0 12px;
   border-bottom:1px solid rgba(255,255,255,.1);
 }
+.video-session-page header button { display:flex; align-items:center; justify-content:center; flex:none; width:44px; height:44px; }
 .video-session-page h2 { flex:1; min-width:0; font-size:15px; font-weight:580; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .video-session-page-content {
   max-width:1060px; width:100%; margin:0 auto; padding:clamp(12px,3vw,27px);
