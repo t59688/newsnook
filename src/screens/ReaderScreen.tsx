@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { ArrowLeft, BookmarkCheck, BookmarkPlus, ChevronDown, Globe, Languages, LoaderCircle, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Volume2, X } from 'lucide-react'
+import { ArrowLeft, BookmarkCheck, BookmarkPlus, ChevronDown, Globe, Languages, LoaderCircle, LockKeyhole, MessageSquare, MoreHorizontal, RefreshCw, ScrollText, Volume2, X } from 'lucide-react'
 
 import { AiSpeedReadPanel } from '../components/AiSpeedReadPanel'
 import { ImageLightbox } from '../components/ImageLightbox'
@@ -59,9 +59,9 @@ import {
   usableShareTitle,
   withResolvedShareTitle,
 } from '../lib/shareLink'
-import { resolveArticleBody, pageUserAgentForArticle, type BodySource } from '../lib/resolveBody'
+import { resolveArticleBody, pageUserAgentForArticle, type BodySource, type PublisherPreviewSource } from '../lib/resolveBody'
 import { articleCoverUrl } from '../lib/articleAudio'
-import { isExcerptUpgrade, shouldRecheckCachedExcerpt, shouldReplaceCachedBody } from '../lib/feedBodyEvidence'
+import { isCachedExcerptSource, isExcerptUpgrade, isPublisherPreviewSource, shouldRecheckCachedExcerpt, shouldReplaceCachedBody } from '../lib/feedBodyEvidence'
 import { shouldRenderStandaloneCover } from '../lib/articlePreview'
 import { articleRelativeTime } from '../lib/time'
 import { extractEmbeddedVideoPageUrl } from '../lib/videoArticle'
@@ -121,6 +121,36 @@ interface Props {
 }
 
 type LoadState = 'loading' | 'ready' | 'error'
+
+const BODY_SOURCE_LABELS: Record<BodySource, string> = {
+  feed: '来自订阅源正文',
+  'feed-excerpt': '来自订阅源 · 完整性未确认',
+  'publisher-preview': '原站预览',
+  'publisher-login-preview': '原站预览',
+  'publisher-paid-preview': '原站预览',
+  readability: '来自原站网页',
+  netease: '来自网易正文接口',
+  video: '视频报道 · 应用内播放',
+  blocked: '原站正文不可读取 · 仅摘要',
+}
+
+const PUBLISHER_ACCESS_COPY: Record<PublisherPreviewSource, { title: string; description: string; action: string }> = {
+  'publisher-preview': {
+    title: '原站限制阅读',
+    description: '公开预览到此结束。请前往原站查看阅读条件。',
+    action: '前往原站继续阅读',
+  },
+  'publisher-login-preview': {
+    title: '登录后继续阅读',
+    description: '公开预览到此结束。请登录原站，按账号权限继续阅读。',
+    action: '前往原站登录',
+  },
+  'publisher-paid-preview': {
+    title: '订阅或付费后阅读',
+    description: '公开预览到此结束。后续内容需在原站订阅或购买。',
+    action: '查看原站订阅方式',
+  },
+}
 
 export function ReaderScreen({
   article,
@@ -633,7 +663,7 @@ export function ReaderScreen({
       if (cached && !shouldReplaceCachedBody(article, cached)) {
         setHtml(cached.html)
         setBodySource(cached.bodySource)
-        setExcerptSavedAt(cached.bodySource === 'feed-excerpt' ? cached.savedAt : null)
+        setExcerptSavedAt(isCachedExcerptSource(cached.bodySource) ? cached.savedAt : null)
         setFromCache(true)
         setLoadState('ready')
         setLocalBodyRestoredFor(article.id)
@@ -686,7 +716,7 @@ export function ReaderScreen({
           if (controller.signal.aborted) return
           setHtml(resolved.contentHtml)
           setBodySource(resolved.bodySource)
-          setExcerptSavedAt(resolved.bodySource === 'feed-excerpt' ? Date.now() : null)
+          setExcerptSavedAt(isCachedExcerptSource(resolved.bodySource) ? Date.now() : null)
           setResolvedOriginUrl(resolved.resolvedOriginUrl)
           setResolvedTitle(resolved.title)
           setLoadState('ready')
@@ -715,13 +745,13 @@ export function ReaderScreen({
         if (prestored && !shouldReplaceCachedBody(article, prestored)) {
           setHtml(prestored.html)
           setBodySource(prestored.bodySource)
-          setExcerptSavedAt(prestored.bodySource === 'feed-excerpt' ? prestored.savedAt : null)
+          setExcerptSavedAt(isCachedExcerptSource(prestored.bodySource) ? prestored.savedAt : null)
           setFromCache(true)
           setLoadState('ready')
           setLocalBodyRestoredFor(article.id)
           restoreTitle(prestored.article)
           const previewArticle = withArticlePreviewImage(withResolvedShareTitle(article, prestored.article.title), prestored.html, prestored.article.image)
-          if (prestored.bodySource !== 'feed-excerpt') {
+          if (!isCachedExcerptSource(prestored.bodySource)) {
             saveCachedBody(previewArticle, { html: prestored.html, bodySource: prestored.bodySource })
           }
           onCacheChange(previewArticle)
@@ -755,7 +785,7 @@ export function ReaderScreen({
     lastConnectionTypeRef.current = connectionType
   }, [connectionType])
   useEffect(() => {
-    if (retryToken !== 0 || loadState !== 'ready' || bodySource !== 'feed-excerpt' ||
+    if (retryToken !== 0 || loadState !== 'ready' || !isCachedExcerptSource(bodySource) ||
         excerptSavedAt === null || connectionType === 'none' ||
         (typeof navigator !== 'undefined' && navigator.onLine === false)) return
     const now = Date.now()
@@ -764,10 +794,21 @@ export function ReaderScreen({
     if (previous?.id === article.id && now - previous.at < 2 * 60_000) return
     excerptAttemptRef.current = { id: article.id, at: now }
     const controller = new AbortController()
-    void resolveArticleBody(article, controller.signal, customSources).then((resolved) => {
-      if (controller.signal.aborted || !isExcerptUpgrade(html, resolved)) return
+    const publisherPreview = isPublisherPreviewSource(bodySource)
+    void resolveArticleBody(article, controller.signal, customSources, undefined, { directPublisherOnly: publisherPreview }).then((resolved) => {
+      if (controller.signal.aborted) return
       const newer = loadCachedBody(article.id)
-      if (newer && newer.bodySource !== 'feed-excerpt') return
+      if (newer && (newer.bodySource !== bodySource || newer.html !== html)) return
+      if (!isExcerptUpgrade(html, resolved, publisherPreview)) {
+        // Record a successful public check without replacing the readable copy
+        // or touching a durable offline snapshot. Failures can still be retried.
+        if (publisherPreview && isPublisherPreviewSource(resolved.bodySource)) {
+          saveCachedBody(newer?.article ?? article, { html, bodySource: resolved.bodySource })
+          setBodySource(resolved.bodySource)
+          setExcerptSavedAt(Date.now())
+        }
+        return
+      }
       const updated = withArticlePreviewImage(withResolvedShareTitle(article, resolved.title), resolved.contentHtml, resolved.image)
       saveCachedBody(updated, { html: resolved.contentHtml, bodySource: resolved.bodySource })
       setHtml(resolved.contentHtml)
@@ -810,12 +851,11 @@ export function ReaderScreen({
     return () => clearTimeout(timer)
   }, [article.contentType, article.videoUrl, html, loadState])
   const coverUrl = articleCoverUrl(article.image)
-  // The feed might already include the metadata cover as its first image.
-  // Only suppress that duplicate; non-feed article covers keep their styling.
+  // Any source can promote an inline image to the list cover. Keep the
+  // editorial image and its caption, regardless of how the body was loaded.
   const showStandaloneCover = useMemo(
-    () => Boolean(coverUrl && (!['feed', 'feed-excerpt'].includes(bodySource || '') ||
-      shouldRenderStandaloneCover(article.image, html, article.originUrl))),
-    [coverUrl, bodySource, article.image, article.originUrl, html],
+    () => loadState === 'ready' && shouldRenderStandaloneCover(coverUrl, html, article.originUrl),
+    [loadState, coverUrl, article.originUrl, html],
   )
   const autoLoadMedia = shouldAutoLoadMedia({
     wifiOnlyAutoLoadMedia: Boolean(wifiOnlyAutoLoadMedia),
@@ -1166,24 +1206,9 @@ export function ReaderScreen({
       onDeferredPhase,
     },
   )
-  const sourceHint = useMemo(() => {
-    const origin =
-      bodySource === 'feed'
-        ? '来自订阅源正文'
-        : bodySource === 'feed-excerpt'
-          ? '来自订阅源 · 完整性未确认'
-          : bodySource === 'netease'
-            ? '来自网易正文接口'
-            : bodySource === 'readability'
-              ? '已在应用内抽取原文'
-              : bodySource === 'video'
-                ? '视频报道 · 应用内播放'
-                : bodySource === 'blocked'
-                  ? '原站正文不可读取 · 仅摘要'
-                  : null
-    if (!origin) return null
-    return fromCache ? `${origin} · 离线缓存` : origin
-  }, [bodySource, fromCache])
+  const publisherAccess = isPublisherPreviewSource(bodySource) ? PUBLISHER_ACCESS_COPY[bodySource] : undefined
+  const sourceLabel = bodySource && BODY_SOURCE_LABELS[bodySource]
+  const sourceHint = sourceLabel && fromCache ? `${sourceLabel} · 离线缓存` : sourceLabel
 
   const isBlockedBody = bodySource === 'blocked'
 
@@ -1191,7 +1216,10 @@ export function ReaderScreen({
   const originUrl = resolvedOriginUrl || article.originUrl
 
   const openOriginal = () => {
-    if (originUrl) openContentLink(originUrl, { returnToReader: true })
+    if (originUrl) openContentLink(originUrl, {
+      returnToReader: true,
+      preferSystemBrowser: Boolean(publisherAccess),
+    })
   }
 
   /**
@@ -1907,6 +1935,42 @@ export function ReaderScreen({
               {loadState === 'ready' && (
                 <div data-reader-block className="mt-8">
                   <div className="h-px w-full bg-haze" />
+                  {publisherAccess && (
+                    <aside
+                      aria-labelledby="publisher-access-heading"
+                      className="mt-5 rounded-2xl border border-haze bg-ink-raised/80 p-4 text-[13px] leading-relaxed text-paper-muted"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-cinnabar/10 text-cinnabar-fg">
+                          <LockKeyhole size={17} strokeWidth={1.7} aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <h2 id="publisher-access-heading" className="font-semibold text-paper">{publisherAccess.title}</h2>
+                          <p className="mt-1">{publisherAccess.description}</p>
+                        </div>
+                      </div>
+                      {originUrl && (
+                        <button
+                          type="button"
+                          onClick={openOriginal}
+                          className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-haze bg-ink px-3 font-medium text-cinnabar-fg transition-colors hover:border-cinnabar/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cinnabar"
+                        >
+                          <Globe size={15} strokeWidth={1.7} aria-hidden="true" />
+                          {publisherAccess.action}
+                        </button>
+                      )}
+                    </aside>
+                  )}
+                  {originUrl && bodySource === 'readability' && (
+                    <button
+                      type="button"
+                      onClick={openOriginal}
+                      className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-cinnabar-fg hover:underline"
+                    >
+                      <Globe size={15} strokeWidth={1.7} aria-hidden="true" />
+                      查看原文
+                    </button>
+                  )}
                   <p className="mt-4 font-mono text-[10px] leading-relaxed text-paper-faint">
                     来源 {article.sourceName}
                     <br />

@@ -29,6 +29,7 @@ import { decodeGoogleNewsUrl, isGoogleNewsArticleUrl } from './googleNewsDecode'
 import { sanitizeArticleHtml } from './sanitize'
 import type { Article } from './types'
 import { hasBrokenTextEncoding } from './textEncoding'
+import { isPublisherPreviewSource } from './feedBodyEvidence'
 import {
   CRAWLER_FALLBACK_UAS,
   buildBlockedPublisherFallback,
@@ -65,7 +66,7 @@ import {
   withVideoDiscoveryFailed,
 } from './resolveBody/video'
 
-export type { BodySource, MediaResolvedHandler, ResolvedBody } from './resolveBody/shared'
+export type { BodySource, MediaResolvedHandler, PublisherPreviewSource, ResolvedBody } from './resolveBody/shared'
 export {
   CRAWLER_FALLBACK_UAS,
   buildBlockedPublisherFallbackForTest,
@@ -192,6 +193,7 @@ export async function resolveArticleBody(
   signal?: AbortSignal,
   extraSources?: NewsSource[],
   onMediaResolved?: MediaResolvedHandler,
+  { directPublisherOnly = false }: { directPublisherOnly?: boolean } = {},
 ): Promise<ResolvedBody> {
   // The list cache keeps a lightweight completeness signal, not full HTML.
   // Rehydrate only complete/legacy generic feeds when their body is absent.
@@ -514,6 +516,11 @@ export async function resolveArticleBody(
     if (hasBrokenTextEncoding(extracted.contentHtml)) {
       throw new Error('正文字符集解析失败')
     }
+    // A short public preview is a successful extraction, not a reason to
+    // retry with other user agents or sniff unrelated media on the page.
+    if (isPublisherPreviewSource(extracted.bodySource)) {
+      return withRelatedFromPage({ ...extracted, resolvedOriginUrl }, pageHtml, pageUrl, article, extraSources, signal)
+    }
     if (!/<video\b/i.test(extracted.contentHtml)) {
       const mayContainMedia = isLikelyVideoPageUrl(pageUrl) || /<(?:video|source|iframe)\b|VideoObject|\.m3u8(?:[?"'])|\.mpd(?:[?"'])|\.mp4(?:[?"'])/i.test(pageHtml)
       if (mayContainMedia) {
@@ -565,6 +572,10 @@ export async function resolveArticleBody(
     }
     return resolved
   }
+
+  // Recheck a known public preview once using the publisher's normal URL.
+  // An error must not trigger alternative user agents, mirrors or retries.
+  if (directPublisherOnly) return tryExtract(originUrl)
 
   for (const pageUrl of candidates) {
     if (!pageUrl || tried.has(pageUrl)) continue

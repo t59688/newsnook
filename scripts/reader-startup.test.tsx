@@ -6,6 +6,8 @@ import { Capacitor } from '@capacitor/core'
 import { BROWSER_OPEN_EVENT, type BrowserOpenDetail } from '../src/features/browser/browserOpen'
 import type { Article } from '../src/lib/types'
 import type { PrestoredBody } from '../src/features/prestore/store'
+import type { ResolvedBody } from '../src/lib/resolveBody/shared'
+import { PUBLISHER_PREVIEW_RECHECK_MS } from '../src/lib/feedBodyEvidence'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -42,11 +44,12 @@ Object.assign(globalThis, {
 let localRead = deferred<PrestoredBody | null>()
 let localReads = 0
 let networkReads = 0
+let networkRead = deferred<ResolvedBody>()
 mock.module('../src/features/prestore/store.ts', { namedExports: {
   loadPrestoredBody: () => { localReads++; return localRead.promise },
 } })
 mock.module('../src/lib/resolveBody.ts', { namedExports: {
-  resolveArticleBody: () => { networkReads++; return new Promise(() => {}) },
+  resolveArticleBody: () => { networkReads++; return networkRead.promise },
   pageUserAgentForArticle: () => undefined,
 } })
 // Keep ReaderScreen and its body rendering real. Isolate optional audio/AI and
@@ -73,10 +76,11 @@ mock.module('../src/lib/volumePageTurn.ts', { namedExports: {
 } })
 const { createRoot } = await import('react-dom/client')
 const { ReaderScreen } = await import('../src/screens/ReaderScreen')
+const { openContentLink } = await import('../src/features/browser/browserOpen')
 const { StartupReadinessProvider } = await import('../src/components/StartupReadiness')
 const { DEFAULT_PREFERENCES } = await import('../src/sources/preferences')
 const { SHARE_PENDING_TITLE } = await import('../src/lib/shareLink')
-const { saveCachedBody } = await import('../src/lib/bodyCache')
+const { loadCachedBody, saveCachedBody } = await import('../src/lib/bodyCache')
 const article: Article = {
   id: 'startup-reader', title: 'Offline article', summary: 'Summary', publishedAt: 1, hasRealDate: true,
   sourceId: 'test', sourceName: 'Test', sourceLabel: 'Test', sourceGroup: 'custom',
@@ -107,6 +111,7 @@ async function reset() {
   await act(async () => root.render(null))
   data.clear()
   localRead = deferred<PrestoredBody | null>()
+  networkRead = deferred<ResolvedBody>()
   localReads = networkReads = readyCalls = 0
 }
 try {
@@ -147,6 +152,91 @@ try {
   assert.deepEqual(webOpen.mock.calls.map(call => call.arguments), [['https://example.org/source', '_blank', 'noopener,noreferrer']])
   assert.equal(webClick.defaultPrevented, true)
   webOpen.mock.restore()
+
+  const android = mock.method(Capacitor, 'getPlatform', () => 'android')
+  const photo = 'https://images.infzm.com/cms/cover.JPG'
+  const illustrated = { ...article, image: photo }
+  const photoHtml = `<figure><img src="/api/image?url=${encodeURIComponent(photo)}"><figcaption>配图说明</figcaption></figure><p>公开段落</p>`
+  for (const bodySource of ['readability', 'publisher-preview'] as const) {
+    await reset()
+    assert.ok(saveCachedBody(illustrated, { html: photoHtml, bodySource }))
+    await act(async () => root.render(surface(true, illustrated)))
+    assert.ok(!document.querySelector('.editorial-reader-cover'), 'a cached inline hero must not be duplicated')
+    assert.match(document.querySelector('.reader-prose')?.textContent ?? '', /配图说明/)
+    assert.equal(localReads + networkReads, 0)
+    if (bodySource === 'publisher-preview') {
+      assert.match(document.body.textContent ?? '', /原站预览 · 离线缓存/)
+    } else {
+      assert.doesNotMatch(document.body.textContent ?? '', /原站预览/)
+    }
+    const label = bodySource === 'publisher-preview' ? '前往原站继续阅读' : '查看原文'
+    const button = Array.from(document.querySelectorAll('.editorial-reader-main button')).find(el => el.textContent === label)
+    assert.ok(button)
+    const previousRequests = browserRequests.length
+    await act(async () => { button.dispatchEvent(new window.Event('click', { bubbles: true })) })
+    if (bodySource === 'publisher-preview') {
+      assert.equal(externalBrowserOpen.mock.callCount(), 1, 'use the browser with the publisher session')
+      assert.deepEqual(externalBrowserOpen.mock.calls[0].arguments, [{ url: article.originUrl }])
+      assert.equal(browserRequests.length, previousRequests)
+      assert.equal(openContentLink('javascript:alert(1)', { preferSystemBrowser: true }), false)
+      assert.equal(openContentLink('https://name:secret@example.org', { preferSystemBrowser: true }), false)
+      assert.equal(externalBrowserOpen.mock.callCount(), 1)
+      externalBrowserOpen.mock.mockImplementationOnce(async () => { throw new Error('No Custom Tabs provider') })
+      await act(async () => { button.dispatchEvent(new window.Event('click', { bubbles: true })) })
+    }
+    assert.equal(browserRequests.length, previousRequests + 1)
+    assert.deepEqual(browserRequests.at(-1), { url: article.originUrl, returnToReader: true })
+  }
+  await reset()
+  await act(async () => root.render(surface(true, { ...illustrated, image: 'https://images.infzm.com/cms/other.JPG' })))
+  await act(async () => localRead.resolve({ ...prestored, html: photoHtml, bodySource: 'publisher-preview', savedAt: Date.now() }))
+  assert.ok(document.querySelector('.editorial-reader-cover'), 'a distinct cover survives restoration')
+  assert.match(document.body.textContent ?? '', /原站预览 · 离线缓存/)
+  assert.equal(networkReads, 0)
+  android.mock.restore()
+
+  for (const [bodySource, title, action] of [
+    ['publisher-login-preview', '登录后继续阅读', '前往原站登录'],
+    ['publisher-paid-preview', '订阅或付费后阅读', '查看原站订阅方式'],
+  ] as const) {
+    await reset()
+    assert.ok(saveCachedBody(illustrated, { html: photoHtml, bodySource }))
+    await act(async () => root.render(surface(true, illustrated)))
+    const prose = document.querySelector('.reader-prose')
+    const notice = document.querySelector('aside[aria-labelledby="publisher-access-heading"]')
+    assert.ok(prose && notice, 'restricted articles have a labeled footer notice')
+    const readerOrder = Array.from(document.querySelectorAll('.reader-prose, aside[aria-labelledby="publisher-access-heading"]'))
+    assert.ok(readerOrder.indexOf(prose) < readerOrder.indexOf(notice), 'notice comes after article body')
+    assert.equal(notice.querySelector('h2')?.textContent, title)
+    assert.equal(notice.querySelector('button')?.textContent, action)
+    assert.match(document.body.textContent ?? '', /原站预览 · 离线缓存/)
+    assert.equal(networkReads, 0)
+  }
+
+  for (const opened of [false, true]) {
+    await reset()
+    const savedAt = Date.now() - PUBLISHER_PREVIEW_RECHECK_MS - 1000
+    const stored = { ...prestored, html: photoHtml, bodySource: 'publisher-login-preview' as const, savedAt }
+    await act(async () => root.render(surface()))
+    await act(async () => localRead.resolve(stored))
+    assert.equal(networkReads, 1, 'recheck stale publisher preview once while keeping it readable')
+    assert.match(document.querySelector('.reader-prose')?.textContent ?? '', /公开段落/)
+    assert.match(document.body.textContent ?? '', /原站预览 · 离线缓存/)
+    const contentHtml = photoHtml + '<p>原站新增公开段落。</p>'
+    await act(async () => networkRead.resolve({ contentHtml, bodySource: opened ? 'readability' : 'publisher-paid-preview' }))
+    assert.equal(networkReads, 1)
+    const refreshed = loadCachedBody(article.id)
+    assert.ok(refreshed && refreshed.savedAt > savedAt)
+    if (opened) {
+      assert.equal(refreshed.bodySource, 'readability')
+      assert.doesNotMatch(document.body.textContent ?? '', /原站预览/)
+      assert.match(document.querySelector('.reader-prose')?.textContent ?? '', /原站新增公开段落/)
+    } else {
+      assert.equal(refreshed.bodySource, 'publisher-paid-preview')
+      assert.match(document.body.textContent ?? '', /订阅或付费后阅读/)
+      assert.match(document.body.textContent ?? '', /原站预览 · 离线缓存/)
+    }
+  }
 
   await reset()
   await act(async () => root.render(surface()))
