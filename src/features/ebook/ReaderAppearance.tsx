@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { AlignCenter, AlignLeft, BookOpen, FlipHorizontal2, Focus, Hand, Layers, Minus, MoveHorizontal, MoveVertical, Plus, ScrollText, Smartphone, Sparkles, Sun, Type, WrapText, type LucideIcon } from 'lucide-react'
+import { AlignCenter, AlignLeft, BookOpen, FlipHorizontal2, Focus, Hand, Layers, Minus, MoveHorizontal, MoveVertical, PanelsTopLeft, Plus, ScrollText, Smartphone, Sparkles, Sun, Type, WrapText, type LucideIcon } from 'lucide-react'
 import type { ReaderPreference } from './model'
 
 type Change=(patch:Partial<ReaderPreference>)=>void
@@ -32,10 +32,6 @@ function SettingSwitch({label,checked,Icon,onChange}:{label:string;checked:boole
     <i aria-hidden/>
   </label>
 }
-const papers=[
-  {id:'auto',caption:'跟随',label:'跟随应用'},{id:'paper',caption:'白纸',label:'白纸'},{id:'sepia',caption:'暖纸',label:'暖纸'},
-  {id:'night',caption:'夜读',label:'夜读'},{id:'ink',caption:'墨水',label:'墨水'},
-] as const
 export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous,fit,zoom,onFit,onZoom,pdfHint}:{
   prefs:ReaderPreference;change:Change;update:Change;pdf:boolean;fixed:boolean;paged:boolean;continuous:boolean;
   fit:'page'|'width';zoom:number;onFit:(fit:'page'|'width')=>void;onZoom:(zoom:number)=>void;pdfHint?:string
@@ -55,14 +51,9 @@ export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous
           <ChoiceGroup label="PDF 排版" items={[{id:'auto',label:'自适应',icon:WrapText},{id:'original',label:'保留原版',icon:ScrollText}]} value={prefs.pdfMode} onChange={pdfMode=>change({pdfMode})}/>
           {pdfHint&&<p className="bk-tool-help">{pdfHint}</p>}
         </section>}
-        <fieldset className="bk-tool-fieldset"><legend>{fixed?'阅读区背景':'纸张'}</legend>
-          <div className="bk-paper-choices">
-            {papers.map(({id,label,caption})=><button key={id} data-paper-choice={id} type="button" aria-pressed={prefs.theme===id} aria-label={label} onClick={()=>change({theme:id})}>
-              <span className="bk-paper-chip" aria-hidden>{id==='auto'?<Layers size={18}/>:<span>文</span>}</span>
-              <span aria-hidden>{caption}</span>
-            </button>)}
-          </div>
-        </fieldset>
+        <ChoiceGroup label={fixed?'阅读区背景':'正文背景'}
+          items={[{id:'app',label:'应用底色',icon:PanelsTopLeft},{id:'raised',label:'柔和底色',icon:Layers}]}
+          value={prefs.surface} onChange={surface=>change({surface})}/>
         {fixed?<section className="bk-tool-option-block">
           <ChoiceGroup label="页面缩放" items={[{id:'width',label:'适应宽度',icon:FlipHorizontal2},{id:'page',label:'适应整页',icon:Focus}]} value={fit} onChange={onFit}/>
           <div className="bk-tool-zoom">

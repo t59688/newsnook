@@ -289,7 +289,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       <button className="bk-loading-back bk-icon" aria-label="返回书架" onClick={()=>setReading(null)}><ArrowLeft size={21}/></button>
       <FolioReaderLoading title={reading.title} format={reading.format}/>
     </div>}>
-      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} resolvedTheme={resolvedTheme} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
+      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
     </Suspense>}
   </section>
 }

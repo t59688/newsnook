@@ -4,7 +4,7 @@ import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlight
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
-import { markTheme, useBookPreference } from './preference'
+import { useBookPreference } from './preference'
 import { capturedSelection, drawBookHighlights, locateTextOffset, type TextAnchor } from './annotationDom'
 import { PdfStream, type PdfJump } from './PdfStream'
 import { ReadingStatus } from './ReadingWindow'
@@ -54,7 +54,7 @@ function getFraction(root:HTMLElement,paged:boolean){
   return max<=1?1:Math.min(1,Math.max(0,(paged?Math.abs(root.scrollLeft):root.scrollTop)/max))
 }
 
-export default function BookReader({book,onClose,translationPrefs,onTranslationSettings,resolvedTheme}:{book:Book;onClose:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:()=>void;resolvedTheme:'light'|'dark'}){
+export default function BookReader({book,onClose,translationPrefs,onTranslationSettings}:{book:Book;onClose:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:()=>void}){
   const [prefs,update]=useBookPreference(), [session,setSession]=useState<BookSession|null>(null)
   const [chapter,setChapter]=useState<BookChapter|null>(null), [index,setIndex]=useState(book.place.section)
   const [fraction,setFraction]=useState(book.place.fraction), [error,setError]=useState('')
@@ -416,7 +416,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   }
   function pickChapter(section:number,anchor?:string,offset?:number){move(section,{fraction:0,anchor,offset});hideSheet()}
   const changePrefs=(patch:Partial<ReaderPreference>)=>{
-    if (patch.theme || patch.brightness!==undefined || patch.keepAwake!==undefined || patch.motion || patch.tapTurn!==undefined) {
+    if (patch.surface || patch.brightness!==undefined || patch.keepAwake!==undefined || patch.motion || patch.tapTurn!==undefined) {
       update(patch)
       return
     }
@@ -495,8 +495,8 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   } as CSSProperties
   const sheetTitle=sheet==='toc'?'目录与导航':sheet==='search'?'查找正文':sheet==='marks'?'书签和笔记':sheet==='style'?'阅读设置':editItem?'编辑笔记':'写笔记'
   const canStep=Boolean(session&&!error)
-  return createPortal(<section className={'bk-reader '+markTheme(prefs,resolvedTheme)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
-    data-folio-theme={resolvedTheme} data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
+  return createPortal(<section className="bk-reader" style={variables} data-font={prefs.font} data-body-surface={prefs.surface} aria-label={'阅读 '+book.title}
+    data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
       if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement||sheet||password)return
       if(['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(event.key)){event.preventDefault();step(event.key==='ArrowRight'||event.key==='PageDown'?1:-1,isPdf&&event.key.startsWith('Arrow'))}
       if(event.key==='Escape'){event.preventDefault();close()}
@@ -547,6 +547,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     </div>
     {loading&&!holdingPdf&&!password&&<FolioReaderLoading title={book.title} format={book.format} className="bk-loading"/>}
     {holdingPdf&&presentedIndex!==index&&<FolioPagePending key={index} placement="turn"/>}
+    <div className="bk-reader-dim" aria-hidden />
     </div>
     {selection&&!sheet&&<div className="bk-selection" role="toolbar" aria-label="选中文本">
       <button onPointerDown={e=>e.preventDefault()} onClick={saveHighlight}><Highlighter size={16}/>划线</button>
@@ -574,7 +575,6 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
         <button onClick={()=>setSheet('style')}><Settings2 size={18}/>版式</button>
       </nav>
     </footer>
-    <div className="bk-reader-dim" aria-hidden />
     <BookReaderNotice message={status} onClear={setStatus}/>
     {password&&<BookPanel title={password.wrong?'密码不正确':'PDF 需要密码'} onClose={()=>dismissPassword()}>
       <form className="bk-form" onSubmit={e=>{e.preventDefault();dismissPassword(password.value)}}>

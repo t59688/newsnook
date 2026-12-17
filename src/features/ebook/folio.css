@@ -1,28 +1,10 @@
 
-/* Folio: the book is the visual subject. The application frame follows NewsNook's theme. */
-:is(.bk-shelf[data-paper-theme],.bk-reader[data-folio-theme]){
-  --bk-folio-bg:#f6f0e6;--bk-folio-elev:#fffdf8;--bk-folio-text:#231d18;
-  --bk-folio-muted:#655a4d;--bk-folio-rule:#e0d6c7;--bk-folio-accent:#ab402a;--bk-folio-selection:#f3e1d6;
-  --bk-display:"Noto Serif SC","Songti SC","STSong","SimSun",var(--font-display,Georgia),serif;
-}
-:is(.bk-shelf[data-paper-theme=dark],.bk-reader[data-folio-theme=dark]){
-  --bk-folio-bg:#191715;--bk-folio-elev:#24211e;--bk-folio-text:#f0e7d9;
-  --bk-folio-muted:#c4b6a6;--bk-folio-rule:#42372e;--bk-folio-accent:#f0a472;--bk-folio-selection:#382b22;
-}
-.bk-shelf[data-paper-theme],.bk-reader[data-folio-theme] :is(.bk-panel,.bk-reader-head,.bk-reader-foot,.bk-reader-loading,.bk-selection){
-  --bk-bg:var(--bk-folio-bg);--bk-elev:var(--bk-folio-elev);--bk-text:var(--bk-folio-text);
-  --bk-muted:var(--bk-folio-muted);--bk-rule:var(--bk-folio-rule);--bk-accent:var(--bk-folio-accent);--bk-selection:var(--bk-folio-selection);
-  color:var(--bk-text)
-}
-.bk-reader[data-folio-theme] .bk-reader-head{background:var(--bk-bg)}
+/* Folio supplies layout and texture. Colors are the application theme tokens. */
 .bk-shelf[data-paper-theme]{
-  --bk-pulp:#e9ded0;--bk-ledge:#e5d9c7;--bk-ledge-front:#d2c0ab;--bk-dock:#fcf8f0;
-  --bk-shadow:0 8px 18px -16px #432a1f68,0 1px 2px #3c26160d;
+  --bk-pulp:var(--color-haze);--bk-ledge:var(--color-ink-raised);--bk-ledge-front:var(--color-ink-deep);
+  --bk-dock:var(--color-ink-raised);--bk-shadow:var(--shadow-lift);
   background:radial-gradient(circle at 1px 1px,var(--bk-pulp) .58px,transparent .7px) 0 0/16px 16px,var(--bk-bg);
   scrollbar-color:var(--bk-rule) transparent
-}
-.bk-shelf[data-paper-theme=dark]{
-  --bk-pulp:#25201a;--bk-ledge:#352b23;--bk-ledge-front:#261f1a;--bk-dock:#24201c;--bk-shadow:0 5px 16px #0003
 }
 .bk-shelf-inner{max-width:76rem;min-height:100%;padding:0 clamp(.78rem,4vw,2.8rem) calc(6.5rem + var(--sab,env(safe-area-inset-bottom,0px)))}
 .bk-shelf-head{position:sticky;top:0;z-index:2;min-height:56px;margin:0 0 .8rem;padding:0 .05rem;border-bottom:1px solid var(--bk-rule);background:var(--bk-bg);gap:.36rem}
@@ -166,8 +148,6 @@
 .bk-cover-options button:hover>span{color:var(--bk-accent)}
 .bk-shelf .bk-danger{color:var(--bk-accent);background:color-mix(in srgb,var(--bk-accent) 12%,var(--bk-elev));border-color:color-mix(in srgb,var(--bk-accent) 35%,var(--bk-rule))}
 .bk-shelf[data-paper-theme] .bk-panel{--bk-bg:inherit;--bk-elev:inherit;--bk-text:inherit;--bk-muted:inherit;--bk-rule:inherit;--bk-accent:inherit}
-.bk-reader.bk-paper{--bk-bg:#f6f0e6;--bk-elev:#fffdf6;--bk-text:#241f19;--bk-muted:#62574a;--bk-accent:#a44130;--bk-rule:#dfd4c3}
-.bk-reader.bk-night{--bk-bg:#171513;--bk-elev:#26221d;--bk-text:#f0e8d9;--bk-muted:#c2b4a2;--bk-rule:#423930;--bk-accent:#edaa83}
 .bk-reader-head{grid-template-columns:76px minmax(0,1fr) 88px;gap:.2rem}
 .bk-reader-head .bk-reader-running{text-align:center;padding-inline:0}
 .bk-reader-running h1{margin:0;font:700 1rem/1.18 "Noto Serif SC","Songti SC","SimSun",var(--font-display,Georgia),serif}
@@ -180,7 +160,6 @@
 .bk-reader-foot .bk-page-controls input[type=range]::-moz-range-track{height:3px;background:var(--bk-rule);border-radius:9px}
 .bk-reader-foot .bk-page-controls input[type=range]::-moz-range-thumb{width:12px;height:12px;background:var(--bk-accent);border:2px solid var(--bk-elev);border-radius:50%;box-shadow:0 0 0 1px var(--bk-accent)}
 .bk-reader .bk-themes{grid-template-columns:repeat(5,minmax(0,1fr))}
-.bk-themes button[data-swatch=auto] span{background:linear-gradient(135deg,#f6f0e6 50%,#211c16 50%);color:#9b531b;border-color:#af906b}
 @media(min-width:640px){
   .bk-book-grid:not(.bk-book-list){grid-template-columns:repeat(4,minmax(0,1fr))}
   .bk-note-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

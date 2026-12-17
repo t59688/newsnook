@@ -131,6 +131,29 @@ try {
     await scenes.getByRole('button',{name:'书架',exact:true}).click()
     await scenes.waitFor({state:'detached'})
   }
+  const selectAppScheme=async(label,scheme)=>{
+    await tabbar.getByRole('button',{name:'我的',exact:true}).click()
+    await page.getByRole('button',{name:/^外观/}).click()
+    await page.getByRole('button',{name:'选择'+label+'风格',exact:true}).click()
+    await page.waitForFunction(id=>document.documentElement.dataset.scheme===id,scheme)
+    await page.getByRole('button',{name:/^返回/}).first().click()
+  }
+  const expectAppColors=async(locator,{accent=true,raised=false,prop='backgroundColor'}={})=>{
+    const colors=await locator.evaluate((el,{raised,prop})=>{
+      const probe=document.createElement('span')
+      probe.style.backgroundColor=raised?'var(--color-ink-raised)':'var(--color-ink)'
+      probe.style.color='var(--color-cinnabar-fg)'
+      document.body.append(probe)
+      const actual=getComputedStyle(el)
+      const result={surface:actual[prop],expected:getComputedStyle(probe).backgroundColor,
+        accent:actual.getPropertyValue('--bk-accent').trim(),globalAccent:getComputedStyle(document.documentElement).getPropertyValue('--color-cinnabar-fg').trim()}
+      probe.remove()
+      return result
+    },{raised,prop})
+    assert.equal(colors.surface,colors.expected,'Folio surface must use the active App palette')
+    if(accent)assert.equal(colors.accent,colors.globalAccent,'Folio accent must use the active App palette')
+    return colors
+  }
   await tabbar.getByRole('button',{name:'我的',exact:true}).click()
   await page.getByRole('button',{name:/最近阅读/}).click()
   const historyInput=page.getByRole('searchbox',{name:'搜索标题、来源和摘要'})
@@ -162,13 +185,19 @@ try {
   assert.equal(await watchInput.evaluate(el=>document.activeElement===el),true)
   await page.getByRole('button',{name:/返回/}).first().click()
   console.log('App search focus: reading history, local search and watched sources: PASS')
+  await selectAppScheme('竹青','celadon')
   await books()
   await page.getByRole('heading',{name:'把想读的书放在这里',exact:true}).waitFor()
+  const celadon=await expectAppColors(page.locator('.bk-shelf'))
   await page.getByRole('button',{name:'退出书架',exact:true}).click()
   await tabbar.getByRole('button',{name:'我的',exact:true}).waitFor()
   assert.equal(await tabbar.getByRole('button',{name:'我的',exact:true}).getAttribute('aria-current'),'page')
+  await selectAppScheme('群青','pearl')
   await books()
   await page.getByRole('heading',{name:'把想读的书放在这里',exact:true}).waitFor()
+  const pearl=await expectAppColors(page.locator('.bk-shelf'))
+  assert.notEqual(celadon.surface,pearl.surface,'changing the real App preset must repaint the existing Folio shelf')
+  assert.notEqual(celadon.accent,pearl.accent,'changing the real App preset must recolor Folio controls')
   for(const width of [320,360,768,1120,390]){
     await page.setViewportSize({width,height:844})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,'no bookshelf overflow at '+width)
@@ -194,6 +223,8 @@ try {
   await page.locator('input[webkitdirectory]').setInputFiles(join(scratch,'scan'))
   const discovery=page.getByRole('dialog',{name:'扫描结果',exact:true})
   await discovery.waitFor()
+  await expectAppColors(discovery)
+  await discovery.waitFor()
   assert.equal(await discovery.getByText('unsupported.bin').count(),0)
   assert.equal(await discovery.getByRole('button',{name:'导入图书',exact:true}).isDisabled(),true)
   await discovery.getByRole('button',{name:/全选当前列表的 1 本/}).click()
@@ -218,6 +249,10 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
   console.log('mobile entry, bulk import, folder scope, dedupe, favorites: PASS')
 
+  if(await page.locator('html[data-theme=light]').count()){
+    await page.getByRole('button',{name:'切换夜间主题',exact:true}).click()
+    await page.locator('html[data-theme=dark] .bk-shelf').waitFor()
+  }
   const readerModule=/\/assets\/BookReader-[^/]+\.js$|\/features\/ebook\/BookReader\.tsx(?:\?|$)/
   let letReaderLoad
   const gate=new Promise(resolve=>{letReaderLoad=resolve})
@@ -249,10 +284,9 @@ try {
   await page.getByRole('button',{name:/潮水开始/}).click()
   await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='1 / 2')
   await page.getByRole('button',{name:'版式',exact:true}).click()
-  await page.getByRole('button',{name:'夜读',exact:false}).click()
   await page.getByRole('button',{name:'左右翻页',exact:true}).click()
   await page.getByRole('button',{name:'关闭面板',exact:true}).click()
-  assert.ok(await page.locator('.bk-reader.bk-night').count())
+  assert.ok(await page.locator('html[data-theme=dark] .bk-reader').count())
   assert.ok(await page.locator('[data-flow=pages]').count())
   await page.getByRole('button',{name:'向后翻页',exact:true}).click()
   await page.waitForFunction(()=>document.querySelector('.bk-reading-viewport')?.scrollLeft>10)
@@ -314,7 +348,7 @@ try {
   await books()
   await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).click()
   await page.locator('.bk-reading-prose h1').getByText('潮汐尾声').waitFor()
-  assert.ok(await page.locator('.bk-reader.bk-night').count())
+  assert.ok(await page.locator('html[data-theme=dark] .bk-reader').count())
   await page.getByRole('button',{name:/标记/}).click()
   await page.getByText('一份保存在本机的笔记',{exact:true}).waitFor()
   const nativeDownload=page.waitForEvent('download')
@@ -358,8 +392,7 @@ try {
     }))
     assert.equal(geometry.fit&&geometry.visible,true,title+' stays within the actual viewport '+JSON.stringify(geometry))
     assert.ok(geometry.close>=44,title+' has a full-size close target')
-    assert.equal(await panel.evaluate(el=>getComputedStyle(el).getPropertyValue('--bk-bg').trim()),
-      await page.locator('.bk-shelf').evaluate(el=>getComputedStyle(el).getPropertyValue('--bk-bg').trim()),title+' shares the main Folio theme')
+    await expectAppColors(panel)
     if(process.env.EBOOK_TOOL_SHOTS)await page.screenshot({path:join(process.env.EBOOK_TOOL_SHOTS,shot+'.png'),animations:'disabled',timeout:9000})
     return panel
   }
@@ -402,12 +435,12 @@ try {
   await stream.locator('[data-pdf-section="2"] .bk-pdf[data-ready=true] canvas').waitFor()
   await style().click()
   await checkReaderTool('阅读设置','settings-paper')
-  assert.equal(await page.locator('.bk-paper-choices button').count(),5)
-  const priorPanel=await page.getByRole('dialog',{name:'阅读设置'}).evaluate(el=>getComputedStyle(el).backgroundColor)
-  await page.getByRole('button',{name:'暖纸',exact:true}).click()
-  assert.ok(await page.locator('.bk-reader.bk-sepia').count())
-  assert.equal(await page.getByRole('dialog',{name:'阅读设置'}).evaluate(el=>getComputedStyle(el).backgroundColor),priorPanel,'switching the book paper leaves app chrome on the chosen global theme')
-  await page.getByRole('button',{name:'夜读',exact:true}).click()
+  await expectAppColors(page.locator('.bk-reader'))
+  await page.getByRole('button',{name:'柔和底色',exact:true}).click()
+  await page.locator('.bk-reader[data-body-surface=raised]').waitFor()
+  await expectAppColors(bookPage,{raised:true})
+  await expectAppColors(page.getByRole('dialog',{name:'阅读设置'}))
+  await page.getByRole('button',{name:'应用底色',exact:true}).click()
   await page.getByRole('button',{name:'亮度与手势',exact:true}).click()
   await checkReaderTool('阅读设置','settings-comfort')
   const brightness=page.getByRole('slider',{name:'阅读亮度'})
@@ -456,7 +489,7 @@ try {
       return channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4
     }).reduce((sum,channel,i)=>sum+channel*[.2126,.7152,.0722][i],0)
     const dark=getLuminance(getComputedStyle(reader).backgroundColor)
-    return reader.classList.contains('bk-night')&&dark<.06&&(getLuminance(getComputedStyle(e).color)+.05)/(dark+.05)>=7
+    return document.documentElement.dataset.theme==='dark'&&dark<.06&&(getLuminance(getComputedStyle(e).color)+.05)/(dark+.05)>=7
   }))
   await page.touchscreen.tap(195,390)
   await page.locator('.bk-reader[data-chrome=false][data-immersive=true] .bk-reading-status time').waitFor()
@@ -711,16 +744,22 @@ try {
   await checkButton('阅读 山间来信').locator('[data-cover="ink"]').waitFor()
   await page.reload({waitUntil:'domcontentloaded'});await books()
   await checkButton('阅读 山间来信').locator('[data-cover="ink"]').waitFor()
+  if(await page.locator('html[data-theme=dark]').count()){
+    await checkButton('切换日间主题').click()
+    await page.locator('.bk-shelf[data-paper-theme=light]').waitFor()
+  }
   await checkButton('切换夜间主题').click()
   await page.locator('.bk-shelf[data-paper-theme=dark]').waitFor()
+  await expectAppColors(page.locator('.bk-shelf'))
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'folio-product-dark.png')})
   await checkButton('阅读 山间来信').click()
   await page.locator('.bk-reading-prose').getByText(/树、流水/).waitFor()
   await style().click()
-  await checkButton('白纸').click()
-  await page.locator('.bk-reader.bk-paper[data-folio-theme=dark]').waitFor()
+  await checkButton('柔和底色').click()
+  await page.locator('html[data-theme=dark] .bk-reader[data-body-surface=raised]').waitFor()
+  await expectAppColors(bookPage,{raised:true})
   await checkReaderTool('阅读设置','settings-main-dark')
-  await checkButton('夜读').click()
+  await checkButton('应用底色').click()
   await closePanel()
   await checkButton('返回书架').click()
   await checkButton('切换日间主题').click()
@@ -749,9 +788,9 @@ try {
   await card.getByRole('button',{name:/回到原文 · 潮汐档案/}).click()
   await page.locator('.bk-reading-prose h1').getByText('潮汐尾声').waitFor()
   await style().click()
-  await checkButton('跟随应用').click()
+  await checkButton('应用底色').click()
   await closePanel()
-  await page.locator('.bk-reader.bk-paper').waitFor()
+  await page.locator('html[data-theme=light] .bk-reader[data-body-surface=app]').waitFor()
   await checkButton('返回书架').click()
   await card.getByText('港口手记 · 已校对',{exact:true}).waitFor()
   await card.getByRole('button',{name:'删除笔记',exact:true}).click()

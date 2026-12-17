@@ -14,7 +14,7 @@ export type Annotation = {
   createdAt: number; updatedAt?: number; label: string; quote?: string; from?: number; to?: number; color?: MarkColor
 }
 export type ReaderPreference = {
-  theme: 'auto' | 'paper' | 'sepia' | 'night' | 'ink'; font: 'serif' | 'sans' | 'mono'
+  surface: 'app' | 'raised'; font: 'serif' | 'sans' | 'mono'
   size: number; lineHeight: number; brightness: number; margin: number
   flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean
   immersed: boolean; keepAwake: boolean; pdfMode: 'auto' | 'original'; pdfFlow: 'continuous' | 'single'
@@ -22,7 +22,7 @@ export type ReaderPreference = {
 
 export const defaultReadingPlace: ReadingPlace = { section: 0, fraction: 0 }
 export const defaultPreference: ReaderPreference = {
-  theme: 'auto', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
+  surface: 'app', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
   flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false,
   immersed: false, keepAwake: false, pdfMode: 'auto', pdfFlow: 'continuous',
 }
@@ -111,7 +111,8 @@ function pick<T extends string>(items: readonly T[], value: unknown, fallback: T
 export function makePreference(value: unknown): ReaderPreference {
   const r = value && typeof value === 'object' ? value as Record<string,unknown> : {}
   return {
-    theme: pick(['auto','paper','sepia','night','ink'], r.theme, defaultPreference.theme),
+    // Old standalone reader palettes deliberately fall back to the App surface.
+    surface: pick(['app','raised'], r.surface, defaultPreference.surface),
     font: pick(['serif','sans','mono'], r.font, defaultPreference.font),
     size: adjust(r.size,13,34,defaultPreference.size),
     lineHeight: adjust(r.lineHeight,1.25,2.45,defaultPreference.lineHeight),

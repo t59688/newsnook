@@ -6,7 +6,7 @@
   max-height:min(85dvh,46rem);
   border:1px solid var(--bk-rule);
   border-radius:23px 23px 0 0;
-  box-shadow:0 -12px 44px #17141029;
+  box-shadow:var(--shadow-lift);
 }
 .bk-reader-tools-panel .bk-panel-inner{
   padding:0 var(--bk-tool-gutter) max(16px,var(--sab,env(safe-area-inset-bottom,0px)));
@@ -79,16 +79,6 @@
 .bk-tool-fieldset{min-width:0;border:0;margin:0;padding:0}
 .bk-tool-fieldset legend{margin:0 0 6px;color:var(--bk-text);font-size:13px;font-weight:670}
 .bk-tool-option-block{display:grid;gap:7px;min-width:0}
-.bk-paper-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-.bk-paper-choices button{min-width:0;min-height:60px;display:grid;place-items:center;align-content:center;gap:5px;padding:2px;border-radius:8px;color:var(--bk-muted);font-weight:570;font-size:12px;white-space:nowrap}
-.bk-paper-chip{display:grid;place-items:center;position:relative;width:min(100%,39px);height:32px;border:1px solid #79736878;border-radius:6px;background:var(--bk-elev);color:var(--bk-text)}
-.bk-paper-chip span{font:650 18px/1 var(--font-display,serif)}
-.bk-paper-choices button[data-paper-choice=paper] .bk-paper-chip{background:#f9f7f1;color:#24211e}
-.bk-paper-choices button[data-paper-choice=sepia] .bk-paper-chip{background:#f1e3c7;color:#3a2b17}
-.bk-paper-choices button[data-paper-choice=night] .bk-paper-chip{background:#1e2021;color:#e6ded1}
-.bk-paper-choices button[data-paper-choice=ink] .bk-paper-chip{background:#fff;color:#141413}
-.bk-paper-choices button[aria-pressed=true]{color:var(--bk-accent);font-weight:690}
-.bk-paper-choices button[aria-pressed=true] .bk-paper-chip{outline:1px solid var(--bk-accent);outline-offset:2px;border-color:var(--bk-accent)}
 .bk-tool-zoom{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;min-height:44px}
 .bk-tool-zoom button{height:44px;width:44px;border-radius:7px;background:var(--bk-elev);color:var(--bk-text)}
 .bk-tool-zoom button:active:not(:disabled){color:var(--bk-accent)}
@@ -136,7 +126,7 @@
   .bk-reader-tools-panel .bk-translation-modes button{gap:4px;font-size:12px}
 }
 @media(forced-colors:active){
-  .bk-paper-choices button[aria-pressed=true] .bk-paper-chip,.bk-tool-switch input:focus-visible+i{outline:2px solid Highlight}
+  .bk-tool-switch input:focus-visible+i{outline:2px solid Highlight}
   .bk-tool-switch input:checked+i,.bk-reader-tools-panel .bk-tool-primary:not(:disabled){background:Highlight;color:HighlightText}
   .bk-tool-switch input:checked+i::after{background:HighlightText}
   .bk-tool-tabs button[aria-pressed=true],.bk-tool-segments button[aria-pressed=true]{outline:1px solid Highlight;outline-offset:-2px}
