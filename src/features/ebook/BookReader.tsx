@@ -14,6 +14,7 @@ import { alignPdfZoom, beginPdfPinch, pdfZoomFocus, type PdfPinch } from './pdfV
 import { PDF_ZOOM_EDGE_RATE, type PdfZoomAnchor } from './pdfZoomGeometry'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import { BookPanel } from './BookPanel'
+import { FolioReaderLoading } from './FolioLoading'
 import { BookSearchField } from './BookSearchField'
 import { BookProse } from './BookProse'
 import { BookTranslationPanel } from './BookTranslationPanel'
@@ -539,7 +540,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
       </div>}
       {displayedPdfText&&<BookProse key={displayedPdfText.index} html={displayedPdfText.html} root={prose} section={displayedPdfText.index} translation={translation.view} pdf/>}</>
         : chapter&&<BookProse key={index} html={chapter.html} root={prose} section={index} translation={translation.view}/>}
-      {loading&&!holdingPdf&&<p className="bk-loading" role="status">正在载入正文…</p>}
+      {loading&&!holdingPdf&&<FolioReaderLoading title={book.title} format={book.format} className="bk-loading"/>}
       {holdingPdf&&pdfTurnNotice&&<p className="bk-pdf-turn-note" role="status">{title} · 正在准备</p>}
       {error&&<div className={'bk-reading-error '+(isPdf&&pdfPresentation?'bk-pdf-turn-error':'')}><BookOpenText size={27}/><h2>暂时无法阅读</h2><p>{error}</p><button className="bk-btn" onClick={()=>{if(isPdf&&session&&!continuous)setPdfRasterRetry(r=>r+1);else setRetry(r=>r+1)}}>重试</button></div>}
     </div>

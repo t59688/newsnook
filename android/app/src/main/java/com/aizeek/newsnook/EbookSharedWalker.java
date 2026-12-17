@@ -24,6 +24,12 @@ final class EbookSharedWalker {
 
     static boolean walk(List<Root> roots, int maxVisits, int maxDepth, boolean stream,
                         BooleanSupplier canceled, Predicate<String> knownType, TakeFile files) {
+        return walk(roots, maxVisits, maxDepth, stream, canceled, knownType, files, () -> {}, () -> {});
+    }
+
+    static boolean walk(List<Root> roots, int maxVisits, int maxDepth, boolean stream,
+                        BooleanSupplier canceled, Predicate<String> knownType, TakeFile files,
+                        Runnable onDirectory, Runnable onEntry) {
         ArrayDeque<Directory> queue = new ArrayDeque<>();
         for (Root root : roots) {
             queue.add(new Directory(root, root.directory, root.label, 0));
@@ -38,12 +44,14 @@ final class EbookSharedWalker {
         while (!queue.isEmpty() && !canceled.getAsBoolean()) {
             Directory dir = queue.removeFirst();
             if (!seen.add(dir.file)) continue;
+            onDirectory.run();
             // On Android 8+, consume directory entries lazily so large directories cannot allocate an unbounded array.
             try (Children children = open(dir.file, stream)) {
                 while (children.iterator.hasNext()) {
                     if (canceled.getAsBoolean()) return truncated;
                     File child = children.iterator.next();
                     if (++visited > maxVisits) return true;
+                    onEntry.run();
                     String name = child.getName();
                     if (name.startsWith(".") || dir.depth == 0 && name.equalsIgnoreCase("Android")) continue;
                     if (child.isDirectory()) {

@@ -48,6 +48,8 @@ const trace={serial,android,provider,fixture:file,apk:basename(apk),checks:[]}
 const scanFixture='NewsNook-Scan-'+Date.now()
 const scanDirectory='/sdcard/Android/media/'+scanFixture
 const scanFile=scanFixture+'.md', scanRemote=scanDirectory+'/'+scanFile, scanLocal=join(artifact,scanFile)
+const scanAdded=scanFixture+'-second.md', scanAddedRemote=scanDirectory+'/'+scanAdded, scanAddedLocal=join(artifact,scanAdded)
+const scanStress=scanDirectory+'/metadata-check'
 const ack=label=>{trace.checks.push(label);console.log(label+': PASS')}
 const appVersion=command(aapt,['dump','badging',apk]).match(/versionName='([^']+)'/)?.[1]
 const localSha=createHash('sha256').update(readFileSync(apk)).digest('hex')
@@ -332,6 +334,16 @@ try {
       await fixtureButton.locator('img').evaluate(image=>image.decode())
       assert.ok(await fixtureButton.locator('img').evaluate(image=>image.naturalWidth>=24))
       inQaBook=true
+      await page.evaluate(()=>{
+        const state={seen:false,animation:null,observer:null}
+        const find=()=>{
+          const leaf=document.querySelector('.bk-reader-loading .bk-signal-leaf')
+          if(leaf){state.seen=true;state.animation=getComputedStyle(leaf).animationName}
+        }
+        state.observer=new MutationObserver(find)
+        state.observer.observe(document.body,{subtree:true,childList:true})
+        window.ebookOpeningProof=state
+      })
       await touch(fixtureButton)
       await showControls()
       await click(/^版式$/,'Open PDF layout settings')
@@ -362,6 +374,13 @@ try {
           left:page.left-view.left,right:view.right-page.right,top:page.top-view.top,bottom:view.bottom-page.bottom}
       })
       screenshot('mumu-pdf-centered')
+      trace.readerOpening=await page.evaluate(()=>{
+        const state=window.ebookOpeningProof
+        state.observer.disconnect()
+        return {seen:state.seen,animation:state.animation,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}
+      })
+      assert.equal(trace.readerOpening.seen,true,'the actual native reader opens with the Folio loading mark')
+      assert.equal(trace.readerOpening.animation,trace.readerOpening.reduced?'none':'bk-folio-leaf')
       ack('Whole PDF page is centered horizontally and vertically in MuMu')
       await appTap('返回书架')
       await room.waitFor()
@@ -386,25 +405,41 @@ try {
       writeFileSync(scanLocal,'# '+scanFixture+'\n\nAn original document for Android import.\n')
       device('shell','mkdir','-p',scanDirectory)
       device('push',scanLocal,scanRemote)
+      if(process.env.EBOOK_MUMU_SCAN_STRESS==='1'){
+        device('shell','mkdir','-p',scanStress)
+        device('shell','sh','-c',"'"+'d="'+scanStress+'"; i=0; while [ "$i" -lt 30 ]; do mkdir "$d/$i"; j=0; while [ "$j" -lt 600 ]; do : > "$d/$i/item-$j.tmp"; j=$((j+1)); done; i=$((i+1)); done'+"'")
+      }
+      await page.evaluate(()=>{
+        const samples=[]
+        const record=()=>{
+          const meter=document.querySelector('.bk-scan-progress[data-visited]')
+          if(!meter)return
+          const sample={visited:Number(meter.dataset.visited),folders:Number(meter.dataset.folders),found:Number(meter.dataset.found)}
+          if(!samples.length||samples[samples.length-1].visited!==sample.visited||samples[samples.length-1].folders!==sample.folders)samples.push(sample)
+        }
+        const observer=new MutationObserver(record)
+        observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-visited','data-folders','data-found']})
+        window.ebookScanProof={samples,observer}
+      })
       let permissionTested=false
       const start=async()=>{
         await appTap('导入')
         await appTap(/^全盘扫描/)
       }
       await start()
-      const explanation=page.getByRole('dialog',{name:'在设备上查找电子书'})
-      const chooser=page.getByRole('dialog',{name:'选择要导入的图书'})
+      const explanation=page.getByRole('heading',{name:'在设备上查找电子书',exact:true})
+      const authorization=page.getByRole('button',{name:'前往系统授权',exact:true})
+      const chooser=page.getByRole('dialog',{name:'扫描结果',exact:true})
       await Promise.race([explanation.waitFor(),chooser.waitFor()])
       if(await explanation.isVisible()){
         const systemLabel=/所有文件访问权限|授予管理所有文件的权限|允许访问所有文件|允许管理所有文件|允许访问权限|允许访问全部文件|All files access|Allow access to manage all files/i
-        await touch(explanation.getByRole('button',{name:'前往系统授权'}))
+        await touch(authorization)
         await until(systemLabel,'Android special app access settings')
         device('shell','input','keyevent','4')
-        await room.getByText('未获得共享存储权限。仍可选取文件或扫描文件夹。').waitFor()
+        await page.getByText('尚未取得共享存储权限。你也可以直接选择文件夹。').waitFor()
         assert.equal(await chooser.count(),0)
-        await start()
         await explanation.waitFor()
-        await touch(explanation.getByRole('button',{name:'前往系统授权'}))
+        await touch(authorization)
         await until(systemLabel,'Android special app access settings')
         const switchNode=nodes().find(node=>node.package==='com.android.settings'&&node.checkable==='true'&&node.clickable==='true'&&node.checked==='false')
         assert.ok(switchNode,'the OS permission switch is off before explicit action')
@@ -414,15 +449,32 @@ try {
       }
       await chooser.waitFor({timeout:35_000})
       trace.scanMillis=Number(await chooser.locator('[data-scan-millis]').getAttribute('data-scan-millis'))
-      assert.equal(await chooser.getByRole('button',{name:'导入所选图书'}).isDisabled(),true,'device scan never selects or imports files by default')
+      trace.liveScanSamples=await page.evaluate(()=>window.ebookScanProof.samples)
+      if(process.env.EBOOK_MUMU_SCAN_STRESS==='1')assert.ok(trace.liveScanSamples.some(p=>p.visited>0),'real Android counter must advance during a larger scan')
+      assert.equal(await chooser.getByRole('button',{name:'导入图书',exact:true}).isDisabled(),true,'device scan never selects or imports files by default')
       const query=chooser.getByRole('searchbox',{name:'筛选扫描结果'})
-      if(await query.count())await query.fill(scanFixture)
-      const found=chooser.getByRole('checkbox',{name:new RegExp(scanFixture)})
-      await touch(found)
-      await chooser.getByRole('checkbox',{name:new RegExp(scanFixture),checked:true}).waitFor()
-      await touch(chooser.getByRole('button',{name:'导入所选图书'}))
+      await query.fill(scanFixture)
+      await chooser.getByRole('checkbox',{name:scanFile,exact:true}).waitFor()
+      await touch(chooser.getByRole('button',{name:/全选当前列表的 1 本/}))
+      await chooser.getByRole('checkbox',{name:scanFile,exact:true,checked:true}).waitFor()
+      writeFileSync(scanAddedLocal,'# '+scanAdded+'\n\nA new ebook added after the first scan.\n')
+      device('push',scanAddedLocal,scanAddedRemote)
+      assert.equal(await chooser.getByRole('checkbox',{name:scanAdded,exact:true}).count(),0)
+      await query.blur()
+      await touch(chooser.getByRole('button',{name:'重新扫描',exact:true}))
+      await chooser.getByRole('checkbox',{name:scanAdded,exact:true,checked:false}).waitFor({timeout:35_000})
+      await chooser.getByRole('checkbox',{name:scanFile,exact:true,checked:false}).waitFor()
+      trace.rescanMillis=Number(await chooser.locator('[data-scan-millis]').getAttribute('data-scan-millis'))
+      inQaBook=true
+      screenshot('mumu-folio-scan-filtered')
+      inQaBook=false
+      await touch(chooser.getByRole('checkbox',{name:scanAdded,exact:true}))
+      await chooser.getByRole('checkbox',{name:scanAdded,exact:true,checked:true}).waitFor()
+      await touch(chooser.getByRole('button',{name:'导入 1 本图书',exact:true}))
       await chooser.waitFor({state:'detached'})
-      await shelfBook(scanFixture).waitFor({timeout:20_000})
+      await shelfBook(scanAdded.replace(/\.md$/,'')).waitFor({timeout:20_000})
+      await page.evaluate(()=>{window.ebookScanProof.observer.disconnect()})
+      ack('Live native scan progress, current-result select all, rescan picks up newly added file and clears stale selections')
       trace.androidPermissionPromptExercised=permissionTested
       ack(permissionTested?'Android denied permission, user granted through Settings, selected file discovered and imported':'Android previously granted scan, selected file discovered and imported')
       if(permissionTested){
@@ -544,6 +596,10 @@ try {
 } finally {
   writeFileSync(join(artifact,'mumu-check.json'),JSON.stringify(trace,null,2)+'\n')
   // Only remove the exact synthetic download created above. Never clear the app or touch unrelated files.
-  try{device('shell','rm','-f',remote,epubRemote,xmlPath,scanRemote);if(storageOnly)device('shell','rmdir',scanDirectory)}catch{}
+  try{
+    if(storageOnly&&process.env.EBOOK_MUMU_SCAN_STRESS==='1')device('shell','sh','-c',"'"+'d="'+scanStress+'"; for x in "$d"/[0-9]*; do [ -d "$x" ] && rm -f "$x"/item-*.tmp && rmdir "$x"; done; rmdir "$d"'+"'")
+    device('shell','rm','-f',remote,epubRemote,xmlPath,scanRemote,scanAddedRemote)
+    if(storageOnly)device('shell','rmdir',scanDirectory)
+  }catch{}
   console.log('MuMu evidence: '+artifact)
 }

@@ -11,16 +11,19 @@ import type { TranslationPrefs } from '../translation/types'
 import { booksRepository } from './repository'
 import { importEbook } from './importBooks'
 import { pdfCoverRevision, pdfShelfCover, useOriginalShelfCovers } from './shelfCovers'
-import { cancelSharedBooks, chooseBookFolder, forgetBookScan, hasNativeBookFolder, scanSharedBooks, sharedBookStatus, withScannedBook,
-  type FolderBook, type SharedBookStatus } from './nativeFiles'
-import { classifyBook, importFileLimit, type Annotation, type Book } from './model'
+import { forgetBookScan, hasNativeBookFolder, sharedBookStatus, type SharedBookStatus } from './nativeFiles'
+import { FolioBookSignal, FolioReaderLoading } from './FolioLoading'
+import type { ScanImport } from './BookScanScreen'
+import type { ScanSource } from './scanCatalog'
+import type { Annotation, Book } from './model'
 import './ebook.css'
 import './folio.css'
+import './folio-import.css'
 
 const BookReader=lazy(()=>import('./BookReader'))
+const BookScanScreen=lazy(()=>import('./BookScanScreen').then(module=>({default:module.BookScanScreen})))
 type Filter='all'|'recent'|'favorites'|'finished'
 type View='library'|'notes'|'history'
-type Scan = { files: FolderBook[]; local?: Map<string,File>; permit?:string; truncated:boolean; device?:boolean; scanMillis?:number }
 type ImportJob = { label:string; run:()=>Promise<'duplicate'|'imported'> }
 const filters:[Filter,string,typeof BookOpen][]=[['all','全部',BookOpen],['recent','最近',Clock3],['favorites','收藏',Star],['finished','已读完',BookmarkCheck]]
 const errorText=(err:unknown)=>err instanceof Error?err.message:'操作未完成。'
@@ -38,10 +41,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
   const [sortOpen,setSortOpen]=useState(false)
   const [layout,setLayout]=useState<'grid'|'list'>(()=>{try{return localStorage.getItem('newsnook:ebook:view')==='list'?'list':'grid'}catch{return 'grid'}})
   const [reading,setReading]=useState<Book|null>(null),[selection,setSelection]=useState<Book|null>(null)
-  const [importOpen,setImportOpen]=useState(false),[scan,setScan]=useState<Scan|null>(null),[selectedKeys,setSelectedKeys]=useState<Set<string>>(new Set())
-  const [sharedStatus,setSharedStatus]=useState<SharedBookStatus>('unavailable'),[scanPermission,setScanPermission]=useState(false)
-  const [deviceScan,setDeviceScan]=useState(false),[scanQuery,setScanQuery]=useState(''),[scanLimit,setScanLimit]=useState(80)
-  const scanRequest=useRef(0)
+  const [importOpen,setImportOpen]=useState(false),[scanSource,setScanSource]=useState<ScanSource|null>(null)
+  const [sharedStatus,setSharedStatus]=useState<SharedBookStatus>('unavailable')
+  const [browserFolder,setBrowserFolder]=useState<File[]>()
   const [pending,setPending]=useState(''),[notice,setNotice]=useState(''),[failed,setFailed]=useState<{label:string;reason:string}[]>([])
   const [removing,setRemoving]=useState(false),[changing,setChanging]=useState(false)
   const [bookTitle,setBookTitle]=useState(''),[bookAuthor,setBookAuthor]=useState('')
@@ -58,9 +60,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     if(!hasNativeBookFolder())return
     let active=true
     void sharedBookStatus().then(status=>{if(active)setSharedStatus(status)}).catch(()=>{})
-    return ()=>{active=false;scanRequest.current++;void cancelSharedBooks().catch(()=>{})}
+    return ()=>{active=false}
   },[])
-  useOriginalShelfCovers(shelf,books,refresh,page==='library'&&!reading)
+  useOriginalShelfCovers(shelf,books,refresh,page==='library'&&!reading&&!scanSource)
   useHardwareBackLayer(page!=='library'&&!reading,()=>{setPage('library');return true})
   useEffect(()=>{if(searchOpen&&page==='library')searchInput.current?.focus()},[page,searchOpen])
   useEffect(()=>{
@@ -109,89 +111,22 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     event.target.value=''
     if(files.length)void importJobs(files.map(f=>({label:f.name,run:()=>importEbook(f)})))
   }
-  const bindScan=(data:Scan)=>{
-    setScan(data);setScanQuery('');setScanLimit(80)
-    setSelectedKeys(new Set(data.device?[]:data.files.filter(f=>f.available).map(f=>f.key)))
-  }
   const scanWeb=(event:ChangeEvent<HTMLInputElement>)=>{
-    const files=Array.from(event.target.files??[])
-    event.target.value=''
+    const files=Array.from(event.currentTarget.files??[])
+    event.currentTarget.value=''
     if(!files.length)return
-    const data:Scan={files:[],local:new Map(),truncated:false}
-    for(const f of files){
-      const format=classifyBook(f.name)
-      if(!format)continue
-      if(data.files.length>=1200){data.truncated=true;break}
-      const key=String(data.files.length), path=(f.webkitRelativePath||f.name).split('/').slice(0,-1).join('/')
-      const available=f.size<=importFileLimit(format)
-      data.files.push({key,name:f.name,path,bytes:f.size,available})
-      if(available)data.local?.set(key,f)
-    }
-    bindScan(data)
+    setBrowserFolder(files);setScanSource('folder')
   }
-  const chooseFolder=async()=>{
+  const chooseBrowserFolder=()=>folderInput.current?.click()
+  const chooseFolder=()=>{
     setImportOpen(false);setFailed([]);setNotice('')
-    if(!hasNativeBookFolder()){folderInput.current?.click();return}
-    setPending('正在扫描授权文件夹…')
-    try{
-      const result=await chooseBookFolder()
-      if(!result.canceled&&result.selection){
-        bindScan({permit:result.selection,files:result.entries??[],truncated:Boolean(result.truncated)})
-      }
-    }catch(err){setNotice(errorText(err))}
-    finally{setPending('')}
+    if(hasNativeBookFolder())setScanSource('folder')
+    else chooseBrowserFolder()
   }
-  const runDeviceScan=async()=>{
-    setScanPermission(false);setImportOpen(false);setNotice('');setFailed([])
-    const request=++scanRequest.current
-    setDeviceScan(true);setPending('正在查找设备上的电子书…')
-    try{
-      const result=await scanSharedBooks()
-      if(request!==scanRequest.current){
-        if(result.selection)await forgetBookScan(result.selection).catch(()=>{})
-        return
-      }
-      if(result.selection){
-        setSharedStatus('ready')
-        bindScan({files:result.entries??[],permit:result.selection,truncated:Boolean(result.truncated),device:true,scanMillis:result.scanMillis})
-      }else if(result.denied||result.unavailable){
-        setSharedStatus(result.denied?'permission':'unavailable')
-        setNotice(result.denied?'未获得共享存储权限。仍可选取文件或扫描文件夹。':'此设备无法扫描全部共享存储。请选择文件或文件夹。')
-      }
-    }catch(err){if(request===scanRequest.current)setNotice(errorText(err))}
-    finally{if(request===scanRequest.current){setDeviceScan(false);setPending('')}}
-  }
-  const cancelDeviceScan=()=>{
-    scanRequest.current++;void cancelSharedBooks().catch(()=>{})
-    setDeviceScan(false);setPending('');setNotice('已取消扫描。')
-  }
-  const closeScan=()=>{
-    if(scan?.permit)void forgetBookScan(scan.permit).catch(()=>{})
-    setScan(null)
-  }
-  const lowerScanQuery=scanQuery.trim().toLocaleLowerCase()
-  const visibleScanFiles=scan?.files.filter(file=>!lowerScanQuery||(file.name+' '+file.path).toLocaleLowerCase().includes(lowerScanQuery))??[]
-  const selectAllVisible=()=>{
-    const available=visibleScanFiles.filter(file=>file.available)
-    const all=available.every(file=>selectedKeys.has(file.key))
-    setSelectedKeys(current=>{
-      const next=new Set(current)
-      for(const file of available)if(all)next.delete(file.key);else next.add(file.key)
-      return next
-    })
-  }
-  const scanImport=()=>{
-    if(!scan)return
-    const captured=scan
-    setScan(null)
-    void importJobs(captured.files.filter(f=>f.available&&selectedKeys.has(f.key)).map(f=>({
-      label:f.name,run:()=>{
-        const file=captured.local?.get(f.key)
-        if(file)return importEbook(file)
-        if(captured.permit)return withScannedBook(captured.permit,f.key,importEbook)
-        return Promise.reject(new Error('文件未获访问授权。'))
-      },
-    }))).finally(()=>{if(captured.permit)void forgetBookScan(captured.permit).catch(()=>{})})
+  const closeScan=()=>{setScanSource(null);setBrowserFolder(undefined)}
+  const receiveScanImport=(jobs:ScanImport[],permit?:string)=>{
+    closeScan()
+    void importJobs(jobs).finally(()=>{if(permit)void forgetBookScan(permit).catch(()=>{})})
   }
   const showDetails=(book:Book)=>{setSelection(book);setBookTitle(book.title);setBookAuthor(book.author??'');setRemoving(false);setChanging(false);setEditingCover(false)}
   async function toggleFavorite(book:Book){
@@ -244,7 +179,6 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       {issue&&<div className="bk-shelf-message" role="alert"><p>{issue}</p><button className="bk-btn" onClick={()=>void refresh()}>重试</button></div>}
       {(pending||notice)&&<div role="status" className="bk-status">
         {pending&&<span className="bk-spinner" aria-hidden />}{pending||notice}
-        {deviceScan&&<button type="button" className="bk-btn bk-scan-cancel" onClick={cancelDeviceScan}>取消扫描</button>}
         {!pending&&<button className="bk-icon" onClick={()=>{setNotice('');setFailed([])}} aria-label="关闭导入消息"><X size={16}/></button>}
       </div>}
       {failed.length>0&&<details className="bk-import-feedback"><summary>查看未导入的文件</summary>
@@ -260,7 +194,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         <p>EPUB、PDF、TXT 与 Markdown。阅读进度、摘录和书签随书保存在本机。</p>
         <div className="bk-empty-actions">
           <button className="bk-btn bk-primary" disabled={Boolean(pending)} onClick={()=>fileInput.current?.click()}><Upload size={17}/> 选取文件</button>
-          <button className="bk-btn" disabled={Boolean(pending)} onClick={()=>void chooseFolder()}><FolderOpen size={17}/> 扫描文件夹</button>
+          <button className="bk-btn" disabled={Boolean(pending)} onClick={chooseFolder}><FolderOpen size={17}/> 扫描文件夹</button>
         </div>
       </div>}
 
@@ -323,40 +257,17 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     </BookPanel>}
     {importOpen&&<BookPanel title="把书放进书架" onClose={()=>setImportOpen(false)}>
       <button className="bk-list-row bk-picker" onClick={()=>{setImportOpen(false);fileInput.current?.click()}}><Upload size={20}/><span>选取文件<small>可一次导入多本</small></span></button>
-      <button className="bk-list-row bk-picker" onClick={()=>void chooseFolder()}><FolderOpen size={20}/><span>扫描文件夹<small>查找授权文件夹及子目录</small></span></button>
-      {sharedStatus!=='unavailable'&&<button className="bk-list-row bk-picker" onClick={()=>{
-        setImportOpen(false)
-        // Native rechecks the permission because it may have changed in Android Settings.
-        void sharedBookStatus().then(status=>{
-          if(status==='ready')void runDeviceScan()
-          else if(status==='permission')setScanPermission(true)
-          else {setSharedStatus(status);setNotice('此设备可使用系统文件选择器或按文件夹扫描。')}
-        }).catch(()=>setNotice('暂时无法打开设备扫描。'))
-      }}><ScanSearch size={20}/><span>全盘扫描<small>查找设备共享存储中的电子书</small></span></button>}
+      <button className="bk-list-row bk-picker" onClick={chooseFolder}><FolderOpen size={20}/><span>扫描文件夹<small>查找授权文件夹及子目录</small></span></button>
+      {sharedStatus!=='unavailable'&&<button className="bk-list-row bk-picker" onClick={()=>{setImportOpen(false);setScanSource('device')}}><ScanSearch size={20}/><span>全盘扫描<small>查找设备共享存储中的电子书</small></span></button>}
       <p className="bk-muted">支持 EPUB、PDF、TXT 和 Markdown。所有图书保存在本机。</p>
     </BookPanel>}
-    {scanPermission&&<BookPanel title="在设备上查找电子书" onClose={()=>setScanPermission(false)}>
-      <div className="bk-scan-permission"><ScanSearch size={26} aria-hidden="true"/><div><h3>授权访问共享存储</h3><p>扫描 PDF、EPUB、TXT 和 Markdown 的文件名与路径。选中并确认后才会读取原文件，全程在本机运行。</p></div></div>
-      <div className="bk-form-actions">
-        <button className="bk-btn bk-primary" onClick={()=>void runDeviceScan()}>前往系统授权</button>
-        <button className="bk-btn" onClick={()=>{setScanPermission(false);void chooseFolder()}}>改为选择文件夹</button>
-      </div>
-    </BookPanel>}
-    {scan&&<BookPanel title="选择要导入的图书" onClose={closeScan}>
-      {scan.files.length>8&&<BookSearchField label="筛选扫描结果" placeholder="按书名或文件夹筛选" value={scanQuery} onChange={value=>{setScanQuery(value);setScanLimit(80)}}/>}
-      <div className="bk-scan-top" data-scan-millis={scan.scanMillis}><p>找到 {scan.files.length} 个文件{lowerScanQuery?' · 匹配 '+visibleScanFiles.length+' 个':''}，已选 {selectedKeys.size} 个。</p>
-        {visibleScanFiles.some(file=>file.available)&&<button className="bk-btn" onClick={selectAllVisible}>{visibleScanFiles.filter(file=>file.available).every(file=>selectedKeys.has(file.key))?'取消全选':'全选'}</button>}
-      </div>
-      {scan.truncated&&<p className="bk-muted">已达到单次搜索上限。可继续选择更小的子文件夹。</p>}
-      {!scan.files.length&&<p className="bk-muted">{scan.device?'在可访问的共享存储中未找到电子书。也可尝试系统文件选择器。':'此目录没有支持的电子书。可以试试另一个目录。'}</p>}
-      {lowerScanQuery&&!visibleScanFiles.length&&<p className="bk-muted">没有匹配的文件。</p>}
-      <div className="bk-scan-list">{visibleScanFiles.slice(0,scanLimit).map(f=><label key={f.key}>
-        <input type="checkbox" checked={selectedKeys.has(f.key)} disabled={!f.available} onChange={e=>{
-          const next=new Set(selectedKeys);if(e.target.checked)next.add(f.key);else next.delete(f.key);setSelectedKeys(next)
-        }}/><span>{f.name}<small>{f.available?f.path||'所选文件夹':f.bytes?'文件过大或暂不可读':'空文件或大小未知'}</small></span>
-      </label>)}{visibleScanFiles.length>scanLimit&&<button className="bk-btn" onClick={()=>setScanLimit(limit=>limit+80)}>显示更多文件</button>}</div>
-      <button className="bk-btn bk-primary" disabled={!selectedKeys.size} onClick={scanImport}>导入所选图书</button>
-    </BookPanel>}
+    {scanSource&&<Suspense fallback={<div className="bk-reader-pending" role="status" aria-label="正在打开扫描">
+      <button className="bk-loading-back bk-icon" aria-label="返回书架" onClick={closeScan}><ArrowLeft size={21}/></button>
+      <FolioBookSignal scan/>
+    </div>}>
+      <BookScanScreen key={scanSource} source={scanSource} browserFiles={browserFolder} onChooseBrowserFolder={chooseBrowserFolder}
+        onClose={closeScan} onPickFolder={chooseFolder} onImport={receiveScanImport}/>
+    </Suspense>}
     {selection&&<BookPanel title={editingCover?'封面设计':selection.title} className={editingCover?'bk-cover-panel':''} onClose={()=>setSelection(null)}>
       {editingCover?<>
         <div className="bk-cover-options">{coverDesigns.map(design=><button key={design.id} type="button" aria-pressed={selection.coverDesign===design.id} onClick={()=>{
@@ -373,7 +284,10 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
           <button className="bk-list-row" onClick={()=>setRemoving(true)}>从书架移除</button>
         </div>}
     </BookPanel>}
-    {reading&&<Suspense fallback={<div className="bk-reader-pending" role="status">正在打开图书…</div>}>
+    {reading&&<Suspense fallback={<div className="bk-reader-pending">
+      <button className="bk-loading-back bk-icon" aria-label="返回书架" onClick={()=>setReading(null)}><ArrowLeft size={21}/></button>
+      <FolioReaderLoading title={reading.title} format={reading.format}/>
+    </div>}>
       <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} resolvedTheme={resolvedTheme} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
     </Suspense>}
   </section>

@@ -110,11 +110,6 @@
 .bk-library-dock button:hover:not([aria-current=page]){background:var(--bk-elev)}
 .bk-notebook,.bk-history{padding-block:.2rem .55rem}
 .bk-notes-tools{display:flex;gap:.35rem}
-.bk-scan-cancel{margin-inline-start:auto;white-space:nowrap;padding-inline:.55rem}
-.bk-scan-permission{display:flex;align-items:flex-start;gap:.75rem;margin:.45rem 0 .85rem;padding:.8rem;border:1px solid var(--bk-rule);border-radius:12px;background:var(--bk-elev)}
-.bk-scan-permission>svg{flex:none;margin-top:.1rem;color:var(--bk-accent)}
-.bk-scan-permission h3{margin:0 0 .25rem;font:650 1.03rem/1.2 var(--font-display,serif)}
-.bk-scan-permission p{margin:0;color:var(--bk-muted);font-size:.83rem;line-height:1.6}
 .bk-notes-export{border:1px solid var(--bk-rule);background:var(--bk-elev)}
 .bk-notes-filters{display:flex;justify-content:space-between;gap:.4rem;align-items:center;margin:.25rem 0 0}
 .bk-notes-filters>.bk-shelf-sort{max-width:38%;white-space:nowrap;overflow:hidden}
