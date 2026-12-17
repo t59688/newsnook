@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { BookFormat } from './model'
 
 /** One ink-and-paper mark shared by the opening book and on-device scan. */
@@ -12,6 +13,19 @@ export function FolioBookSignal({scan=false}:{scan?:boolean}){
       <path className="bk-signal-sweep" d="M14 40h84"/>
     </svg>
   </span>
+}
+
+/** A single quiet cue for slow, visible page work; a quick turn stays unmarked. */
+export function FolioPagePending({placement='flow'}:{placement?:'flow'|'turn'}){
+  const [visible,setVisible]=useState(false)
+  useEffect(()=>{
+    const timer=setTimeout(()=>setVisible(true),260)
+    return ()=>clearTimeout(timer)
+  },[])
+  if(!visible)return null
+  return <div className="bk-folio-page-pending" data-placement={placement} role="status" aria-label="正在准备页面">
+    <div className="bk-reader-loading-track" aria-hidden><span/></div>
+  </div>
 }
 
 export function FolioReaderLoading({title,format,className=''}:{title:string;format:BookFormat;className?:string}){

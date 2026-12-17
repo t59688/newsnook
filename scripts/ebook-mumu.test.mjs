@@ -195,7 +195,7 @@ try {
   await showControls()
   await click(/^目录$/,'Contents')
   await click(/MuMu third page outline/,'third-page PDF outline')
-  await until(/^第\s*3\s*页$/,'third page reached')
+  await until(/^3\s*\/\s*3$/,'third physical page reached, not its embedded label')
   await wait(700)
   ack('PDF outline jumps on Android')
   screenshot('mumu-pdf-third')

@@ -2,6 +2,7 @@ import './pdfPromiseCompat.mjs'
 import { AnnotationMode, GlobalWorkerOptions, OPS, PDFDataRangeTransport, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createAndroidPdfRaster, hasPdfInk } from './androidPdfRaster'
 import { createPdfRenderQueue, pdfTaskDeadline } from './pdfRenderQueue'
+import { bookPositionLabel } from '../model'
 import { createPdfSurfaceCache } from './pdfSurfaceCache'
 import { analyzePdfText, pdfTranslationBlocks, type PdfReadingPage } from './pdfReadingText'
 import workerUrl from 'virtual:newsnook-pdf-worker'
@@ -143,8 +144,8 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
       }
     }
     if(outline)await follow(outline,0)
-    const labels=await pdfTaskDeadline(pdf.getPageLabels(),1200).catch(()=>null)
-    const title=(index:number)=>'第 '+(labels?.[index] ?? index+1)+' 页'
+    // Navigation addresses physical pages. The document may restart or repeat its printed labels.
+    const title=(index:number)=>bookPositionLabel('pdf',index)
     const reflowCache=new Map<number,Promise<PdfReadingPage>>()
     const renderQueue=createPdfRenderQueue(2)
     const androidRaster=createAndroidPdfRaster(blob)

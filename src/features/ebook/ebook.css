@@ -119,6 +119,7 @@
 .bk-reader-head h1{letter-spacing:.008em}
 .bk-reader-head h1{font:650 1.06rem/1.24 var(--font-display,serif);margin:.16rem 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk-reader .bk-on,.bk-panel .bk-on{color:var(--bk-accent);border-color:var(--bk-accent)}
+.bk-reading-stage{position:relative;min-height:0;flex:1;display:flex;flex-direction:column}
 .bk-reading-viewport{position:relative;min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y pinch-zoom}
 .bk-reading-viewport.bk-fixed{touch-action:pan-y;overflow-anchor:none}
 .bk-reading-viewport.bk-fixed[data-pdf-pan=true],.bk-reading-viewport.bk-continuous[data-pdf-pan=true]{touch-action:pan-x pan-y}
@@ -128,10 +129,8 @@
 .bk-stream-page .bk-pdf{margin:0 auto}
 .bk-stream-page .bk-pdf[hidden]{display:none}
 .bk-stream-page .bk-pdf[data-background=true]{position:absolute;top:0;visibility:hidden;pointer-events:none}
-.bk-stream-placeholder{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:3rem;padding:.92rem .6rem;color:var(--bk-muted);font-size:.72rem}
+.bk-stream-page:not([data-book-section="0"])::before{content:"";position:absolute;top:-8px;left:50%;width:24px;transform:translateX(-50%);border-top:1px solid var(--bk-rule);pointer-events:none}
 .bk-stream-chapter .bk-reading-prose{padding-bottom:1rem}
-.bk-stream-folio{display:flex;align-items:center;justify-content:center;gap:9px;min-height:25px;width:min(calc(100% - 2.5rem),40rem);margin:auto;color:var(--bk-muted);font:550 .61rem/1.2 var(--font-mono,monospace)}
-.bk-stream-folio::before,.bk-stream-folio::after{content:'';width:18px;height:1px;background:var(--bk-rule)}
 .bk-stream-page-error{margin:1.2rem auto;display:grid;place-items:center;gap:.6rem;color:var(--bk-muted);font-size:.76rem}
 .bk-stream-page .bk-pdf-prose{padding-bottom:1.28rem}
 .bk-reading-viewport.bk-pages{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pinch-zoom;scroll-snap-type:none}
@@ -215,7 +214,6 @@
 .bk-reading-viewport.bk-fixed[data-pdf-pan=true]:not(.bk-continuous) .bk-pdf[data-geometry]{margin-block:min(calc(var(--bk-pdf-viewport-height) - min(56px,var(--bk-pdf-page-height) * .25)),calc(max(0px,var(--bk-pdf-viewport-height) - var(--bk-pdf-page-height)) + var(--bk-pdf-viewport-height) * var(--bk-pdf-edge-rate)))}
 .bk-pdf[data-ready=false]{visibility:hidden}
 .bk-pdf[hidden]{display:none}
-.bk-pdf-turn-note{position:sticky;bottom:.8rem;z-index:2;display:table;margin:.65rem auto;padding:.35rem .7rem;border:1px solid var(--bk-rule);border-radius:999px;background:var(--bk-elev);color:var(--bk-muted);font-size:.74rem;pointer-events:none}
 .bk-reading-error.bk-pdf-turn-error{position:sticky;bottom:.8rem;z-index:2;margin:.65rem auto;padding:.65rem 1rem;background:var(--bk-elev);border:1px solid var(--bk-rule);border-radius:.75rem}
 .bk-pdf canvas{display:block;background:#fff}
 .bk-pdf-prose{padding-top:1rem}

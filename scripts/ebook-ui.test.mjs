@@ -28,7 +28,7 @@ function tinyPdf(extra=0){
   const picture='q 260 0 0 200 35 400 cm BI /W 2 /H 2 /CS /RGB /BPC 8 /F /AHx ID EF7633EF7633EF7633EF7633> EI Q'
   const streamBody=body=>'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'
   const defs=[
-    '<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R >>',
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R /PageLabels << /Nums [0 << /S /A >> 2 << /S /R >> 3 << /S /D >>] >> >>',
     '<< /Type /Pages /Kids [3 0 R 6 0 R 10 0 R 12 0 R] /Count 4 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
     streamBody([
@@ -235,6 +235,8 @@ try {
   await bookLoader.waitFor({state:'detached'})
   const proseScroller=page.locator('.bk-reading-viewport[data-flow=continuous]')
   await proseScroller.locator('[data-book-section="1"]').getByRole('heading',{name:'潮汐尾声'}).waitFor()
+  // Finish the initial position restore before setting the chapter-boundary offset.
+  await page.waitForTimeout(100)
   await proseScroller.evaluate(e=>{
     const first=e.querySelector('[data-book-section="0"]')
     e.scrollTop=first.offsetTop+first.offsetHeight
@@ -322,6 +324,25 @@ try {
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   console.log('EPUB resources, TOC, paged flow, night contrast, selection, notes, search, restore, export: PASS')
 
+  // Hold the real PDF.js worker's first two page requests, not the whole book module.
+  // This distinguishes a ready session from the first painted page and an offscreen prefetch.
+  await page.evaluate(()=>{
+    const original=Worker.prototype.postMessage,pending=new Map(),hold=new Set([0,1])
+    Worker.prototype.postMessage=function(data,...args){
+      const index=data?.data?.pageIndex
+      if(data?.action==='GetPage'&&hold.has(index)){
+        const messages=pending.get(index)??[]
+        messages.push(()=>original.call(this,data,...args));pending.set(index,messages)
+        return
+      }
+      return original.call(this,data,...args)
+    }
+    window.pdfPageGate={
+      pending:index=>pending.has(index),
+      release(index){hold.delete(index);for(const send of pending.get(index)??[])send();pending.delete(index)},
+      restore(){for(const index of [...hold])this.release(index);Worker.prototype.postMessage=original;delete window.pdfPageGate},
+    }
+  })
   await page.getByRole('button',{name:'阅读 版式实验',exact:true}).click()
   const bookPage=page.locator('.bk-reading-viewport')
   const style=()=>page.getByRole('button',{name:'版式',exact:true})
@@ -329,7 +350,17 @@ try {
   const originalPdf=page.locator('.bk-pdf[data-ready=true]')
   const reflow=page.locator('.bk-pdf-prose')
   const stream=bookPage.locator('.bk-pdf-stream')
+  await page.waitForFunction(()=>window.pdfPageGate?.pending(0),undefined,{timeout:12000})
+  const pdfOpening=page.getByRole('status',{name:'正在打开 版式实验',exact:true})
+  assert.equal(await pdfOpening.count(),1,'initial animated opening must persist until the first real PDF page is ready')
+  assert.equal(await stream.getByRole('status').count(),0,'neighbouring pages must not announce their own loading states')
+  await page.evaluate(()=>window.pdfPageGate.release(0))
   await stream.getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
+  await pdfOpening.waitFor({state:'detached'})
+  assert.equal(await stream.locator('[data-pdf-section="0"]').getAttribute('aria-label'),'第 1 页')
+  assert.equal(await page.locator('.bk-reader-page').textContent(),'1 / 4')
+  assert.equal(await stream.locator('.bk-stream-folio').count(),0,'continuous paper has no app-added folio text or source page label')
+  assert.equal(await stream.getByRole('status').count(),0,'an offscreen page may still be loading without visible noise')
   assert.equal(await bookPage.getAttribute('data-flow'),'continuous')
   assert.ok(parseInt(await stream.getAttribute('data-mounted-pdf-pages'))<=8)
   const vertical=async(dx)=>{
@@ -342,7 +373,14 @@ try {
   await page.waitForFunction(()=>document.querySelector('.bk-reading-viewport')?.scrollTop>230)
   const pageTwo=stream.locator('[data-pdf-section="1"]')
   await page.waitForFunction(()=>{const v=document.querySelector('.bk-reading-viewport'),t=v?.querySelector('[data-pdf-section="1"]')?.getBoundingClientRect();return t&&t.top<v.getBoundingClientRect().bottom&&t.bottom>v.getBoundingClientRect().top})
+  const pendingPage=stream.getByRole('status',{name:'正在准备页面',exact:true})
+  await pendingPage.waitFor({timeout:4500})
+  assert.equal(await pendingPage.count(),1)
+  assert.equal(await pendingPage.textContent(),'','the only visible indicator is a quiet paper mark, not a page-number message')
+  await page.evaluate(()=>window.pdfPageGate.restore())
   await pageTwo.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await pendingPage.waitFor({state:'detached'})
+  console.log('PDF physical page numbering, first-paint progress and silent prefetch: PASS')
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-continuous.png')})
   await vertical(-440)
   await stream.locator('[data-pdf-section="2"] .bk-pdf[data-ready=true] canvas').waitFor()
@@ -443,7 +481,7 @@ try {
   assert.ok(pan.room>100,'zoomed original has room for horizontal panning')
   await swipe(pan.x<pan.room/2?-135:135)
   await page.waitForFunction(x=>Math.abs((document.querySelector('.bk-reading-viewport')?.scrollLeft??0)-x)>32,pan.x)
-  assert.equal(await page.locator('.bk-reader-page').textContent(),'第 3 页','a horizontal gesture pans, rather than turning a zoomed scan')
+  assert.equal(await page.locator('.bk-reader-page').textContent(),'3 / 4','a horizontal gesture pans, rather than turning a zoomed scan')
   await page.touchscreen.tap(195,390)
   await style().click()
   await page.getByRole('button',{name:'适应整页',exact:true}).click()
@@ -515,13 +553,13 @@ try {
   await page.getByRole('spinbutton',{name:'页码'}).fill('64')
   await page.getByRole('button',{name:'跳转',exact:true}).click()
   await bookPage.getByText('PDF archive folio 64',{exact:true}).waitFor()
-  await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='第 64 页'&&document.querySelector('.bk-reading-viewport')?.scrollTop>2000)
+  await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='64 / 80'&&document.querySelector('.bk-reading-viewport')?.scrollTop>2000)
   assert.ok(Number(await stream.getAttribute('data-mounted-pdf-pages'))<=8)
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-long-jump.png')})
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   await page.getByRole('button',{name:'阅读 长卷',exact:true}).click()
   await bookPage.getByText('PDF archive folio 64',{exact:true}).waitFor()
-  assert.equal(await page.locator('.bk-reader-page').textContent(),'第 64 页')
+  assert.equal(await page.locator('.bk-reader-page').textContent(),'64 / 80')
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   await page.getByRole('button',{name:'阅读 读书地图',exact:true}).click()
   await page.getByRole('heading',{name:'中文目录',exact:true}).waitFor()

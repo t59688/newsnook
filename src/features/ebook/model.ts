@@ -130,6 +130,10 @@ export function clampPlace(place: ReadingPlace, sectionCount: number): ReadingPl
   const section = Math.floor(adjust(place.section,0,Math.max(sectionCount - 1,0),0))
   return {section,fraction:adjust(place.fraction,0,1,0),...(typeof place.textOffset === 'number' && Number.isSafeInteger(place.textOffset) && place.textOffset >= 0 ? {textOffset:place.textOffset} : {})}
 }
+export function bookPositionLabel(format:BookFormat,index:number):string {
+  return '第 '+(index+1)+(format==='pdf'?' 页':' 节')
+}
+
 export function formatProgress(place: ReadingPlace, count: number): number {
   if (!count) return 0
   const pos=clampPlace(place,count)

@@ -6,6 +6,7 @@ import type { PdfReadingPage } from './formats/pdfReadingText'
 import type { Annotation, ReadingPlace, ReaderPreference } from './model'
 import { StreamProse } from './StreamProse'
 import { BookProse } from './BookProse'
+import { FolioPagePending } from './FolioLoading'
 import type { BookTranslationView } from './useBookTranslation'
 import type { PdfZoomAnchor } from './pdfZoomGeometry'
 import { alignPdfZoom } from './pdfViewportZoom'
@@ -18,8 +19,9 @@ type PageProps={
   mode:ReaderPreference['pdfMode'];session:BookSession;marks:Annotation[];hit:Match|null;
   measure:(index:number,height:number)=>void;onRendered:(index:number)=>void;
   allowRaster:boolean;focusRequest:PdfZoomAnchor|null;onRasterSettled:(index:number)=>void;
+  cue:boolean;onPresented?: (index:number)=>void;
 }
-const PdfStreamPage=memo(function PdfStreamPage({translation,index,top,estimate,width,height,zoom,fitPage,mode,session,marks,hit,measure,onRendered,allowRaster,focusRequest,onRasterSettled}:PageProps){
+const PdfStreamPage=memo(function PdfStreamPage({translation,index,top,estimate,width,height,zoom,fitPage,mode,session,marks,hit,measure,onRendered,allowRaster,focusRequest,onRasterSettled,cue,onPresented}:PageProps){
   const row=useRef<HTMLElement>(null),canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLDivElement>(null),words=useRef<HTMLDivElement>(null)
   const [analysis,setAnalysis]=useState<PdfReadingPage|null>(null),[ready,setReady]=useState(false)
   const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0),[textVersion,setTextVersion]=useState(0)
@@ -28,11 +30,17 @@ const PdfStreamPage=memo(function PdfStreamPage({translation,index,top,estimate,
   const showsText=analysis?.mode==='text'&&(wantsText||!ready)
   const loaded=showsText||ready||failure
   useEffect(()=>{
+    if(mode==='original'||!session.pdfReadingPage)return
     let current=true
-    // Classify actual blank pages even in explicit original mode.
-    void session.pdfReadingPage?.(index).then(result=>{if(current)setAnalysis(result)})
+    void session.pdfReadingPage(index).then(
+      result=>{if(current)setAnalysis(result)},
+      ()=>{if(current)setAnalysis({mode:'original',reason:'layout'})},
+    )
     return ()=>{current=false}
-  },[session,index])
+  },[session,index,mode])
+  useLayoutEffect(()=>{
+    if(loaded)onPresented?.(index)
+  },[index,loaded,onPresented])
   useEffect(()=>{
     if(!allowRaster||!wantsRaster||!session.renderPdf||!canvas.current||!layer.current||width<100)return
     const controller=new AbortController()
@@ -67,15 +75,14 @@ const PdfStreamPage=memo(function PdfStreamPage({translation,index,top,estimate,
       <canvas ref={canvas} role="img" aria-label={session.title(index)}/>
       <div className="textLayer" ref={layer} data-ebook-words={showsText?undefined:''}/>
     </div>}
-    {!loaded&&<div className="bk-stream-placeholder" role="status"><span className="bk-spinner" aria-hidden/>载入 {session.title(index)}</div>}
+    {!loaded&&cue&&<FolioPagePending/>}
     {failure&&<div className="bk-stream-page-error"><span>该页原版暂时无法显示</span><button className="bk-btn" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={15}/>重新载入</button></div>}
-    {loaded&&<div className="bk-stream-folio" aria-hidden="true"><span>{session.title(index)}{analysis?.mode==='original'&&analysis.reason==='blank'?' · 原稿空白':''}</span></div>}
   </article>
 })
 
-export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start,request,marks,hit,onPlace,zoomAnchor,translation}:{
+export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start,request,marks,hit,onPlace,zoomAnchor,translation,active,opening,onPresented}:{
   translation:BookTranslationView;session:BookSession;width:number;height:number;zoom:number;fitPage:boolean;mode:ReaderPreference['pdfMode'];
-  viewport:RefObject<HTMLDivElement|null>;start:ReadingPlace;request:PdfJump|null;
+  viewport:RefObject<HTMLDivElement|null>;start:ReadingPlace;request:PdfJump|null;active:number;opening:boolean;onPresented:(index:number)=>void;
   marks:Annotation[];hit:Match|null;onPlace:(place:ReadingPlace)=>void;zoomAnchor?:PdfZoomAnchor|null
 }){
   const pdf=Boolean(session.renderPdf)
@@ -93,8 +100,10 @@ export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start
     data-mounted-book-sections={stream.items.length}>
     {stream.items.map(item=>pdf?<PdfStreamPage key={item.index} translation={translation} index={item.index} top={item.start} estimate={estimate} width={width}
       height={fitPage?height:0} zoom={zoom} fitPage={fitPage} mode={mode} session={session} marks={marks} hit={hit} measure={stream.measure} onRendered={stream.renderPosition}
+      cue={!opening&&active===item.index} onPresented={opening&&active===item.index?onPresented:undefined}
       allowRaster={!sharpening||zoomAnchor?.section===item.index} focusRequest={zoomAnchor?.section===item.index?zoomAnchor:null} onRasterSettled={onRasterSettled}/>
       :<StreamProse key={item.index} translation={translation} index={item.index} top={item.start} estimate={estimate} session={session} marks={marks}
-        hit={hit} measure={stream.measure} onRendered={stream.renderPosition}/>)}
+        hit={hit} measure={stream.measure} onRendered={stream.renderPosition} cue={!opening&&active===item.index}
+        onPresented={opening&&active===item.index?onPresented:undefined}/>)}
   </div>
 }

@@ -1,15 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { BookProse } from './BookProse'
+import { FolioPagePending } from './FolioLoading'
 import type { BookTranslationView } from './useBookTranslation'
 import { drawBookHighlights } from './annotationDom'
 import type { BookChapter, BookSession } from './formats/contracts'
 import type { Annotation } from './model'
 
-export const StreamProse=memo(function StreamProse({translation,index,top,estimate,session,marks,hit,measure,onRendered}:{
+export const StreamProse=memo(function StreamProse({translation,index,top,estimate,session,marks,hit,measure,onRendered,cue,onPresented}:{
   translation:BookTranslationView;index:number;top:number;estimate:number;session:BookSession;marks:Annotation[];
   hit:{section:number;start:number;end:number}|null;measure:(section:number,height:number)=>void;
-  onRendered:(section:number)=>void;
+  onRendered:(section:number)=>void;cue:boolean;onPresented?:(section:number)=>void;
 }){
   const row=useRef<HTMLElement>(null),words=useRef<HTMLDivElement>(null)
   const [chapter,setChapter]=useState<BookChapter|null>(null),[failure,setFailure]=useState(false),[retry,setRetry]=useState(0)
@@ -22,6 +23,9 @@ export const StreamProse=memo(function StreamProse({translation,index,top,estima
     }).catch(()=>{if(live)setFailure(true)})
     return ()=>{live=false;loaded?.dispose?.()}
   },[session,index,retry])
+  useLayoutEffect(()=>{
+    if(chapter||failure)onPresented?.(index)
+  },[chapter,failure,index,onPresented])
   useLayoutEffect(()=>{
     const node=row.current
     if(!node||!(chapter||failure))return
@@ -39,7 +43,6 @@ export const StreamProse=memo(function StreamProse({translation,index,top,estima
   return <article ref={row} className="bk-stream-page bk-stream-chapter" data-book-section={index}
     style={{top,minHeight:chapter||failure?undefined:estimate}} aria-label={session.title(index)} aria-busy={!chapter&&!failure}>
     {chapter?<BookProse html={chapter.html} section={index} root={words} translation={translation} stream/>:failure?<div className="bk-stream-page-error"><span>此节暂时无法显示</span><button className="bk-btn" onClick={()=>setRetry(n=>n+1)}><RefreshCw size={15}/>重新载入</button></div>
-      :<div className="bk-stream-placeholder" role="status"><span className="bk-spinner" aria-hidden/>载入下一节</div>}
-    {chapter&&<div className="bk-stream-folio" aria-hidden="true"><span>{index+1} / {session.count}</span></div>}
+      :cue&&<FolioPagePending/>}
   </article>
 })

@@ -1,5 +1,5 @@
 
-import type { Annotation, Book } from './model'
+import { bookPositionLabel, type Annotation, type Book } from './model'
 
 export const coverDesigns = [
   { id:'clay', name:'赤陶' },
@@ -16,6 +16,11 @@ export function coverDesignFor(book:Pick<Book,'id'|'coverDesign'>):CoverDesign{
   for(const char of book.id)hash=Math.imul(hash^(char.codePointAt(0)??0),16777619)
   return coverDesigns[(hash>>>0)%coverDesigns.length].id
 }
+// Existing PDF bookmarks may still store the old automatic label. Title the
+// location from its anchor; only note text is user-authored.
+export function annotationDisplayText(mark:Annotation,book:Pick<Book,'format'>):string{
+  return book.format==='pdf'&&mark.kind!=='note'?bookPositionLabel(book.format,mark.place.section):mark.label
+}
 const canonical=(text:string)=>text.normalize('NFKC').trim().toLocaleLowerCase()
 export function findLibraryAnnotations(items:readonly Annotation[],books:readonly Book[],filters:{query:string;kind:Annotation['kind']|'all';bookId?:string}){
   const byId=new Map(books.map(book=>[book.id,book]))
@@ -23,7 +28,7 @@ export function findLibraryAnnotations(items:readonly Annotation[],books:readonl
   return items.filter(item=>{
     const book=byId.get(item.bookId)
     if(!book||filters.kind!=='all'&&item.kind!==filters.kind||filters.bookId&&item.bookId!==filters.bookId)return false
-    return !needle||canonical([book.title,book.author,item.label,item.quote].filter(Boolean).join(' ')).includes(needle)
+    return !needle||canonical([book.title,book.author,annotationDisplayText(item,book),item.quote].filter(Boolean).join(' ')).includes(needle)
   }).sort((a,b)=>(b.updatedAt??b.createdAt)-(a.updatedAt??a.createdAt)||a.id.localeCompare(b.id))
 }
 
@@ -35,7 +40,7 @@ export function noteMarkdown(items:readonly Annotation[],books:readonly Book[]){
     if(!book)return []
     const mark=annotationName[item.kind]
     const plain=(s:string)=>s.replace(/[\r\n]+/g,' ').replace(/([\[\]#*])/g,'\\$1')
-    const where=book.format==='pdf'?'第 '+(item.place.section+1)+' 页':'第 '+(item.place.section+1)+' 节'
+    const where=bookPositionLabel(book.format,item.place.section)
     const header='## '+plain(book.title)+' · '+mark
     return [header+'\n\n'+where+(item.quote?'\n\n'+item.quote.split(/\r?\n/).map(line=>'> '+line).join('\n'):'')+(item.kind==='note'?'\n\n'+item.label:'')]
   })

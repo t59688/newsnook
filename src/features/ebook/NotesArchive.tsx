@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Trash2 } from 'lucide-react'
 import { BookPanel } from './BookPanel'
 import { BookSearchField } from './BookSearchField'
-import { annotationName, findLibraryAnnotations, noteMarkdown } from './libraryDesign'
+import { annotationDisplayText, annotationName, findLibraryAnnotations, noteMarkdown } from './libraryDesign'
 import { booksRepository } from './repository'
-import type { Annotation, Book } from './model'
+import { bookPositionLabel, type Annotation, type Book } from './model'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
 
 const kinds=[['all','全部'],['note','笔记'],['highlight','划线'],['bookmark','书签']] as const
@@ -30,7 +30,9 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
   const close=()=>{if(!busy){setSelected(null);setAction(null)}}
   const openAction=(mark:Annotation,kind:'edit'|'remove')=>{setSelected(mark);setAction(kind);setText(mark.label);setNotice('')}
   const copy=async(mark:Annotation)=>{
-    try{await navigator.clipboard.writeText([mark.quote,mark.kind==='note'?mark.label:null].filter(Boolean).join('\n\n')||mark.label);setNotice('已复制。')}
+    const book=byId.get(mark.bookId)
+    if(!book)return
+    try{await navigator.clipboard.writeText([mark.quote,mark.kind==='note'?mark.label:null].filter(Boolean).join('\n\n')||annotationDisplayText(mark,book));setNotice('已复制。')}
     catch{setNotice('暂时无法访问剪贴板。')}
   }
   const save=async()=>{
@@ -72,11 +74,11 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
       <div className="bk-note-grid">{shown.map(mark=>{
         const book=byId.get(mark.bookId)!
         const Icon=symbols[mark.kind]
-        const where=book.format==='pdf'?'第 '+(mark.place.section+1)+' 页':'第 '+(mark.place.section+1)+' 节'
+        const where=bookPositionLabel(book.format,mark.place.section)
         return <article className="bk-note-card" data-kind={mark.kind} data-note-id={mark.id} key={mark.id}>
           <div className="bk-note-meta"><span><Icon size={14}/> {annotationName[mark.kind]}</span><time dateTime={new Date(mark.updatedAt??mark.createdAt).toISOString()}>{dateFormat.format(mark.updatedAt??mark.createdAt)}</time></div>
           {mark.quote&&<blockquote>{mark.quote}</blockquote>}
-          <p className="bk-note-text">{mark.kind==='note'?mark.label:mark.quote?'':mark.label}</p>
+          {(mark.kind==='note'||book.format!=='pdf'&&!mark.quote)&&<p className="bk-note-text">{mark.label}</p>}
           <div className="bk-note-footer">
             <button className="bk-note-source" title={'回到原文 · '+book.title} aria-label={'回到原文 · '+book.title+' · '+where} onClick={()=>onRead(book,mark)}>
               <div><strong>{book.title}</strong><small>{where}</small></div><ArrowUpRight size={16}/>

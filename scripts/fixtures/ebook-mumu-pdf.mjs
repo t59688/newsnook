@@ -12,7 +12,7 @@ export function mumuPdf(id) {
     ink('Readable text follows the reader theme.',354), ink('The next page keeps its original artwork.',313)
   ].join('\n')
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R /Outlines 10 0 R >>',
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 10 0 R /PageLabels << /Nums [0 << /S /A >> 1 << /S /R >> 2 << /S /D >>] >> >>',
     '<< /Type /Pages /Kids [3 0 R 6 0 R 8 0 R] /Count 3 >>',
     page(4), stream(first), '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     page(7), stream(picture), page(9), stream(ink('MuMu PDF third page')),
