@@ -44,7 +44,7 @@
   font-family: var(--font-body);
 }
 .history-archive-shell :is(button,input) { font-family: inherit; -webkit-tap-highlight-color:transparent; }
-.history-archive-shell :is(button,input):focus-visible { outline:2px solid var(--history-accent); outline-offset:2px; }
+.history-archive-shell :is(button,input):focus-visible:not([data-field-focus]) { outline:2px solid var(--history-accent); outline-offset:2px; }
 .history-archive-shell .paper-settings-shell-header {
   position:relative;
   z-index:15;

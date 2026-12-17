@@ -1,7 +1,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Search, Trash2, X } from 'lucide-react'
+import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Trash2 } from 'lucide-react'
 import { BookPanel } from './BookPanel'
+import { BookSearchField } from './BookSearchField'
 import { annotationName, findLibraryAnnotations, noteMarkdown } from './libraryDesign'
 import { booksRepository } from './repository'
 import type { Annotation, Book } from './model'
@@ -57,8 +58,7 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
   }
   return <section className="bk-notebook" aria-label="书房笔记">
     <div className="bk-notes-tools">
-      <label className="bk-search"><Search size={17}/><input type="search" aria-label="搜索笔记、摘录或书名" value={query}
-        onChange={event=>setQuery(event.target.value)} placeholder="搜索笔记、摘录或书名"/>{query&&<button type="button" className="bk-icon bk-inline-clear" aria-label="清除笔记搜索" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
+      <BookSearchField label="搜索笔记、摘录或书名" placeholder="搜索笔记、摘录或书名" value={query} onChange={setQuery}/>
       <button className="bk-icon bk-notes-export" aria-label="导出筛选结果" disabled={!shown.length} onClick={()=>void saveFile()}><Download size={18}/></button>
     </div>
     <div className="bk-notes-filters">
@@ -96,7 +96,7 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
     {selected&&action&&<BookPanel title={action==='edit'?'编辑笔记':'删除'+annotationName[selected.kind]} onClose={close}>
       {action==='edit'?<form className="bk-form" onSubmit={event=>{event.preventDefault();void save()}}>
         {selected.quote&&<blockquote>{selected.quote}</blockquote>}
-        <label>笔记<textarea autoFocus rows={6} maxLength={2500} value={text} onChange={event=>setText(event.target.value)}/></label>
+        <label>笔记<textarea className="bk-field" data-field-focus="border" autoFocus rows={6} maxLength={2500} value={text} onChange={event=>setText(event.target.value)}/></label>
         <button type="submit" className="bk-btn bk-primary" disabled={busy||!text.trim()}>保存笔记</button>
         {notice&&<p role="alert">{notice}</p>}
       </form>:<div className="bk-form"><p>将移除这条{annotationName[selected.kind]}，原文和其他标记保留。</p>

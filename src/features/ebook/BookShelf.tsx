@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEv
 import { ArrowLeft, BookOpen, BookmarkCheck, Check, Clock3, FolderOpen, Grid2X2, Image, List, Moon, MoreHorizontal, NotebookPen, PanelLeft, Plus, Search, Star, Sun, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
+import { BookSearchField } from './BookSearchField'
 import { BookCover } from './BookCover'
 import { NotesArchive } from './NotesArchive'
 import { coverDesigns } from './libraryDesign'
@@ -240,7 +241,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
           <div className="bk-shelf-filter" role="group" aria-label="书架筛选">
             {filters.map(([key,label,Icon])=><button key={key} aria-pressed={key===filter} onClick={()=>setFilter(key)}><Icon size={15}/>{label}</button>)}
           </div>
-          {searchOpen&&<div className="bk-search-row"><label className="bk-search"><Search size={18}/><input ref={searchInput} type="search" placeholder="搜索书名或作者" aria-label="搜索书架" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>}
+          {searchOpen&&<div className="bk-search-row"><BookSearchField inputRef={searchInput} label="搜索书架" placeholder="搜索书名或作者" value={query} onChange={setQuery}/></div>}
           <div className="bk-count"><span>{visible.length} 本</span><button className="bk-shelf-sort" aria-haspopup="dialog" aria-label={'书架排序：'+(sort==='recent'?'最近阅读':'按书名')} onClick={()=>setSortOpen(true)}>
             {sort==='recent'?'最近阅读':'按书名'}<svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </button><div className="bk-layout-picker" role="group" aria-label="书架布局"><button aria-pressed={layout==='grid'} onClick={()=>view('grid')} aria-label="切换为书墙"><Grid2X2 size={16}/></button><button aria-pressed={layout==='list'} onClick={()=>view('list')} aria-label="切换为列表"><List size={17}/></button></div></div>
@@ -296,7 +297,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         {selection.format==='pdf'&&selection.size<=48*1024*1024&&<button className="bk-list-row" disabled={loadingCover} onClick={()=>void choosePdfCover(selection)}><span>{loadingCover?'正在读取首页…':'使用 PDF 原版首页'}</span><Image size={17}/></button>}
         {notice&&<p role="status" className="bk-muted">{notice}</p>}
       </>:removing? <div className="bk-form"><p>移除这本书及其本机书签、笔记和进度？原文件保留。</p><div className="bk-form-actions"><button className="bk-btn" onClick={()=>setRemoving(false)}>取消</button><button className="bk-btn bk-primary" onClick={()=>void removeBook()}>确认移除</button></div></div>
-        :changing? <div className="bk-form"><label>书名<input value={bookTitle} maxLength={180} onChange={e=>setBookTitle(e.target.value)}/></label><label>作者<input value={bookAuthor} maxLength={160} onChange={e=>setBookAuthor(e.target.value)}/></label><button className="bk-btn bk-primary" disabled={!bookTitle.trim()} onClick={()=>void applyDetails()}>保存信息</button></div>
+        :changing? <div className="bk-form"><label>书名<input className="bk-field" data-field-focus="border" value={bookTitle} maxLength={180} onChange={e=>setBookTitle(e.target.value)}/></label><label>作者<input className="bk-field" data-field-focus="border" value={bookAuthor} maxLength={160} onChange={e=>setBookAuthor(e.target.value)}/></label><button className="bk-btn bk-primary" disabled={!bookTitle.trim()} onClick={()=>void applyDetails()}>保存信息</button></div>
         :<div className="bk-form">
           <button className="bk-list-row" onClick={()=>void toggleFavorite(selection)}>{selection.favorite?'取消收藏':'加入收藏'}<Star size={16}/></button>
           <button className="bk-list-row" onClick={()=>setChanging(true)}>编辑书名与作者</button>

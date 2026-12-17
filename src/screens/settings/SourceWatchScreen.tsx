@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Capacitor } from '@capacitor/core'
 import {
@@ -218,6 +218,7 @@ export function SourceWatchScreen({
   const [state, setState] = useState(loadWatchState)
   const [tab, setTab] = useState<WatchTab>('inbox')
   const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [group, setGroup] = useState<GroupFilter>('all')
   const [visibleLimit, setVisibleLimit] = useState(40)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -484,12 +485,12 @@ export function SourceWatchScreen({
                 </div>
                 {count > 0 && <span className="sw-active-indicator"><span />按需检测</span>}
               </div>
-              <label className="sw-search">
+              <div className="sw-search">
                 <Search size={19} strokeWidth={1.8} aria-hidden="true" />
-                <input type="search" aria-label="搜索关注信源" value={query} placeholder="搜索信源名称或地址" autoComplete="off"
+                <input ref={searchInput} type="search" data-field-focus="container" data-search-clear="custom" aria-label="搜索关注信源" value={query} placeholder="搜索信源名称或地址" autoComplete="off"
                   onChange={event => { setQuery(event.target.value); setVisibleLimit(40) }} />
-                {query && <button type="button" aria-label="清除搜索" onClick={() => { setQuery(''); setVisibleLimit(40) }}><X size={18} /></button>}
-              </label>
+                {query && <button type="button" aria-label="清除搜索" onClick={() => { setQuery(''); setVisibleLimit(40); searchInput.current?.focus() }}><X size={18} /></button>}
+              </div>
               <div className="sw-groups" role="group" aria-label="筛选信源分类">
                 {GROUPS.map(item => (
                   <button type="button" key={item.id} aria-pressed={group === item.id}

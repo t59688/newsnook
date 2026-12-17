@@ -14,6 +14,7 @@ import { alignPdfZoom, beginPdfPinch, pdfZoomFocus, type PdfPinch } from './pdfV
 import { PDF_ZOOM_EDGE_RATE, type PdfZoomAnchor } from './pdfZoomGeometry'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import { BookPanel } from './BookPanel'
+import { BookSearchField } from './BookSearchField'
 import { BookProse } from './BookProse'
 import { BookTranslationPanel } from './BookTranslationPanel'
 import { useBookTranslation } from './useBookTranslation'
@@ -570,7 +571,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     <BookReaderNotice message={status} onClear={setStatus}/>
     {password&&<BookPanel title={password.wrong?'密码不正确':'PDF 需要密码'} onClose={()=>dismissPassword()}>
       <form className="bk-form" onSubmit={e=>{e.preventDefault();dismissPassword(password.value)}}>
-        <label>文件密码<input type="password" autoFocus autoComplete="off" value={password.value} onChange={e=>setPassword({...password,value:e.target.value})}/></label>
+        <label>文件密码<input className="bk-field" data-field-focus="border" type="password" autoFocus autoComplete="off" value={password.value} onChange={e=>setPassword({...password,value:e.target.value})}/></label>
         <button className="bk-btn bk-primary" type="submit">打开 PDF</button>
       </form>
     </BookPanel>}
@@ -579,7 +580,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     {sheet&&sheet!=='translation'&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet} className={sheet==='style'?'bk-appearance-panel':''}>
       {sheet==='toc'&&<>
         <form className="bk-inline-form" onSubmit={e=>{e.preventDefault();if(Number(goto)>=1&&Number(goto)<=count)pickChapter(Number(goto)-1)}}>
-          <label>{isPdf?'页码':'章节'}<input type="number" value={goto} min="1" max={count||1} placeholder={'1–'+count} onChange={e=>setGoto(e.target.value)} /></label>
+          <label>{isPdf?'页码':'章节'}<input className="bk-field" data-field-focus="border" type="number" inputMode="numeric" value={goto} min="1" max={count||1} placeholder={'1–'+count} onChange={e=>setGoto(e.target.value)} /></label>
           <button className="bk-btn" type="submit">跳转</button>
         </form>
         {session?.toc.length===0&&<p className="bk-muted">此文件未提供目录，可直接输入页码。</p>}
@@ -588,7 +589,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
           onClick={()=>pickChapter(entry.section,entry.target)}><span>{entry.title}</span><small>{entry.section+1}</small></button>)}
       </>}
       {sheet==='search'&&<>
-        <label className="bk-search"><Search size={18}/><input type="search" autoFocus placeholder="输入文字或词组" value={query} onChange={e=>{setFinds([]);setQuery(e.target.value)}}/></label>
+        <BookSearchField label="查找正文" autoFocus placeholder="输入文字或词组" value={query} onChange={value=>{setFinds([]);setQuery(value)}}/>
         <p className="bk-muted" role="status">{searching?'在全书查找 · '+Math.round(searchProgress*100)+'%':query.trim()?finds.length+' 个匹配'+(finds.length>=120?'（显示前 120 个）':''):'检索全书文本层。'}</p>
         {finds.map((hit,i)=><button className="bk-list-row bk-result" key={i} onClick={()=>{setSelectedHit(hit);pickChapter(hit.section,undefined,hit.start)}}>
           <small>{session?.title(hit.section)}</small><span>{hit.snippet}</span>
@@ -608,7 +609,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
       </>}
       {sheet==='note'&&<div className="bk-form">
         {(editItem?.quote||selection?.quote)&&<blockquote>{editItem?.quote||selection?.quote}</blockquote>}
-        <label>笔记<textarea autoFocus rows={4} maxLength={2500} value={note} onChange={e=>setNote(e.target.value)} placeholder="记下此刻的想法…"/></label>
+        <label>笔记<textarea className="bk-field" data-field-focus="border" autoFocus rows={4} maxLength={2500} value={note} onChange={e=>setNote(e.target.value)} placeholder="记下此刻的想法…"/></label>
         <div className="bk-form-actions">{Object.entries(colorNames).map(([key,label])=><button key={key} aria-pressed={key===noteColor} data-mark-color={key}
           className={'bk-btn bk-color '+(key===noteColor?'bk-on':'')} onClick={()=>setNoteColor(key as MarkColor)}>{label}</button>)}
         </div>

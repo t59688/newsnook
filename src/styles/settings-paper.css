@@ -356,7 +356,7 @@ html[data-theme='dark'][data-scheme='ink'] .paper-settings-shell {
 }
 /* Composite fields use their surrounding focus-within border; standalone fields
    may use focus:border-* instead. Respect these explicit outline opt-outs. */
-.paper-settings-shell-scroll :is(input:not([type="checkbox"]), textarea, select):focus-visible:not([class*="outline-none"]) {
+.paper-settings-shell-scroll :is(input:not([type="checkbox"]), textarea, select):focus-visible:not([class*="outline-none"]):not([data-field-focus]) {
   outline: 2px solid var(--tone-cinnabar);
   outline-offset: 2px;
 }

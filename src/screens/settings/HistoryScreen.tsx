@@ -67,6 +67,7 @@ export function HistoryScreen({
 }: Props) {
   const [filter, setFilter] = useState<'all' | ReadingOrigin>('all')
   const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [sortMode, setSortMode] = useState<SortMode>('recent')
   const [isManaging, setIsManaging] = useState(false)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set())
@@ -302,10 +303,13 @@ export function HistoryScreen({
 
   const toolbar = history.length > 0 ? (
     <div className="history-archive-toolbar">
-      <label className="history-archive-search">
+      <div className="history-archive-search">
         <Search size={18} strokeWidth={1.7} aria-hidden />
         <input
+          ref={searchInput}
           type="search"
+          data-field-focus="container"
+          data-search-clear="custom"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="搜索阅读记录"
@@ -315,13 +319,13 @@ export function HistoryScreen({
           <button
             type="button"
             className="history-archive-search-clear"
-            onClick={() => setQuery('')}
+            onClick={() => { setQuery(''); searchInput.current?.focus() }}
             aria-label="清除搜索"
           >
             <X size={13} />
           </button>
         )}
-      </label>
+      </div>
 
       <div className="history-archive-filter-scroll" role="group" aria-label="按平台筛选">
         <div className="history-archive-filters">
