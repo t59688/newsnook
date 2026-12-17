@@ -5,6 +5,8 @@ import type { BookSession } from './formats/contracts'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import type { Annotation, ReadingPlace, ReaderPreference } from './model'
 import { StreamProse } from './StreamProse'
+import { BookProse } from './BookProse'
+import type { BookTranslationView } from './useBookTranslation'
 import type { PdfZoomAnchor } from './pdfZoomGeometry'
 import { alignPdfZoom } from './pdfViewportZoom'
 import { useStreamWindow, type StreamJump } from './useStreamWindow'
@@ -12,12 +14,12 @@ import { useStreamWindow, type StreamJump } from './useStreamWindow'
 export type PdfJump=StreamJump
 type Match={section:number;start:number;end:number}
 type PageProps={
-  index:number;top:number;estimate:number;width:number;height:number;zoom:number;fitPage:boolean;
+  translation:BookTranslationView;index:number;top:number;estimate:number;width:number;height:number;zoom:number;fitPage:boolean;
   mode:ReaderPreference['pdfMode'];session:BookSession;marks:Annotation[];hit:Match|null;
   measure:(index:number,height:number)=>void;onRendered:(index:number)=>void;
   allowRaster:boolean;focusRequest:PdfZoomAnchor|null;onRasterSettled:(index:number)=>void;
 }
-const PdfStreamPage=memo(function PdfStreamPage({index,top,estimate,width,height,zoom,fitPage,mode,session,marks,hit,measure,onRendered,allowRaster,focusRequest,onRasterSettled}:PageProps){
+const PdfStreamPage=memo(function PdfStreamPage({translation,index,top,estimate,width,height,zoom,fitPage,mode,session,marks,hit,measure,onRendered,allowRaster,focusRequest,onRasterSettled}:PageProps){
   const row=useRef<HTMLElement>(null),canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLDivElement>(null),words=useRef<HTMLDivElement>(null)
   const [analysis,setAnalysis]=useState<PdfReadingPage|null>(null),[ready,setReady]=useState(false)
   const [failure,setFailure]=useState(false),[retry,setRetry]=useState(0),[textVersion,setTextVersion]=useState(0)
@@ -60,7 +62,7 @@ const PdfStreamPage=memo(function PdfStreamPage({index,top,estimate,width,height
 
   return <article ref={row} className="bk-stream-page" data-book-section={index} data-pdf-section={index}
     style={{top,minHeight:loaded?undefined:estimate}} aria-label={session.title(index)} aria-busy={!loaded}>
-    {showsText&&analysis.mode==='text'&&<div className="bk-reading-prose bk-pdf-prose" ref={words} data-ebook-words="" dangerouslySetInnerHTML={{__html:analysis.html}}/>}
+    {showsText&&analysis.mode==='text'&&<BookProse html={analysis.html} section={index} root={words} translation={translation} stream pdf/>}
     {(wantsRaster||ready)&&<div className="bk-pdf" data-ready={ready} data-background={showsText||!ready}>
       <canvas ref={canvas} role="img" aria-label={session.title(index)}/>
       <div className="textLayer" ref={layer} data-ebook-words={showsText?undefined:''}/>
@@ -71,8 +73,8 @@ const PdfStreamPage=memo(function PdfStreamPage({index,top,estimate,width,height
   </article>
 })
 
-export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start,request,marks,hit,onPlace,zoomAnchor}:{
-  session:BookSession;width:number;height:number;zoom:number;fitPage:boolean;mode:ReaderPreference['pdfMode'];
+export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start,request,marks,hit,onPlace,zoomAnchor,translation}:{
+  translation:BookTranslationView;session:BookSession;width:number;height:number;zoom:number;fitPage:boolean;mode:ReaderPreference['pdfMode'];
   viewport:RefObject<HTMLDivElement|null>;start:ReadingPlace;request:PdfJump|null;
   marks:Annotation[];hit:Match|null;onPlace:(place:ReadingPlace)=>void;zoomAnchor?:PdfZoomAnchor|null
 }){
@@ -89,10 +91,10 @@ export function PdfStream({session,width,height,zoom,fitPage,mode,viewport,start
   useLayoutEffect(()=>{if(zoomAnchor&&viewport.current)alignPdfZoom(viewport.current,zoomAnchor)})
   return <div className="bk-pdf-stream" style={{height:stream.height}} data-mounted-pdf-pages={pdf?stream.items.length:undefined}
     data-mounted-book-sections={stream.items.length}>
-    {stream.items.map(item=>pdf?<PdfStreamPage key={item.index} index={item.index} top={item.start} estimate={estimate} width={width}
+    {stream.items.map(item=>pdf?<PdfStreamPage key={item.index} translation={translation} index={item.index} top={item.start} estimate={estimate} width={width}
       height={fitPage?height:0} zoom={zoom} fitPage={fitPage} mode={mode} session={session} marks={marks} hit={hit} measure={stream.measure} onRendered={stream.renderPosition}
       allowRaster={!sharpening||zoomAnchor?.section===item.index} focusRequest={zoomAnchor?.section===item.index?zoomAnchor:null} onRasterSettled={onRasterSettled}/>
-      :<StreamProse key={item.index} index={item.index} top={item.start} estimate={estimate} session={session} marks={marks}
+      :<StreamProse key={item.index} translation={translation} index={item.index} top={item.start} estimate={estimate} session={session} marks={marks}
         hit={hit} measure={stream.measure} onRendered={stream.renderPosition}/>)}
   </div>
 }

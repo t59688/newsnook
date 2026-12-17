@@ -6,6 +6,31 @@ type Line = { items: PdfFragment[]; top: number; left: number; right: number; si
 const escape = (value: string) => value.replace(/[&<>]/g, char => char === '&' ? '&amp;' : char === '<' ? '&lt;' : '&gt;')
 const isHan = (value: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value)
 
+/** Preserve line/column boundaries for a non-destructive translation of a fixed PDF page. */
+export function pdfTranslationBlocks(items:readonly PdfFragment[]):string[]{
+  const blocks:string[]=[]
+  let line='', previous:PdfFragment|undefined
+  const flush=()=>{
+    const value=line.replace(/\s+/g,' ').trim()
+    if (/\p{L}/u.test(value)&&!/[\uFFFD\uE000-\uF8FF]/.test(value))blocks.push(value)
+    line='';previous=undefined
+  }
+  for(const item of items){
+    if(previous){
+      const [, , , ,x,y]=item.transform
+      const [, , , ,px,py]=previous.transform
+      const gap=x-px-Math.abs(previous.width), size=Math.max(1,previous.height,item.height)
+      if(Math.abs(y-py)>size*.24||gap>size*1.65||item.dir==='ltr'&&x<px-size*.45)flush()
+      else if(gap>size*.23&&!/\s$/.test(line)&&!/^\s/.test(item.str)&&!isHan(line.slice(-1)+item.str.slice(0,1)))line+=' '
+    }
+    line+=item.str
+    if(item.hasEOL)flush()
+    else if(item.str.trim())previous=item
+  }
+  flush()
+  return blocks
+}
+
 /** Only turn simple, single-column display text into prose. Never drop graphics or reorder the PDF stream. */
 export function analyzePdfText(items: PdfFragment[], preserveLayout: boolean): PdfReadingPage {
   const original = { mode: 'original', reason: 'layout' } as const

@@ -8,6 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { pdfFixtureInk } from './fixtures/ebook-mumu-png.mjs'
 import { mumuPdf } from './fixtures/ebook-mumu-pdf.mjs'
 import { mumuEpub } from './fixtures/ebook-mumu-epub.mjs'
+import { withMuMuTranslationFixture } from './fixtures/ebook-mumu-translation.mjs'
 
 const packageName='com.aizeek.newsnook.debug'
 const apk=process.argv[2]
@@ -35,6 +36,8 @@ const artifact=process.env.EBOOK_MUMU_ARTIFACTS||mkdtempSync(join(tmpdir(),'news
 mkdirSync(artifact,{recursive:true})
 const runId=process.env.EBOOK_MUMU_FIXTURE_ID||String(Date.now())
 assert.match(runId,/^\d{8,20}$/)
+const translationOnly=process.env.EBOOK_MUMU_TRANSLATION_ONLY==='1'
+if(translationOnly)assert.ok(process.env.EBOOK_MUMU_FIXTURE_ID,'Set the previously verified synthetic fixture ID.')
 const title='NewsNook-QA-'+runId
 const file=title+'.pdf', local=join(artifact,file), remote='/sdcard/Download/'+file
 const epubTitle=title+'-EPUB', epubFile=epubTitle+'.epub', epubLocal=join(artifact,epubFile), epubRemote='/sdcard/Download/'+epubFile
@@ -149,6 +152,7 @@ try {
   device('shell','am','force-stop',packageName)
   device('shell','am','start','-W','-n',packageName+'/com.aizeek.newsnook.MainActivity')
   await wait(950)
+  if(!translationOnly){
   const entrance=await until(/^(场景(?:，.*)?|打开导航侧边栏)$/,'Scenes or navigation drawer')
   tap(entrance);await wait(480)
   await click(/^书架$/,'Bookshelf from Scenes or navigation drawer')
@@ -218,6 +222,88 @@ try {
   device('shell','input','keyevent','4')
   inQaBook=false
   await until(/^书架$/,'bookshelf after EPUB')
+  }
+  if(process.env.EBOOK_MUMU_TRANSLATION==='1'||translationOnly)await withMuMuTranslationFixture(device,packageName,async (page,touch)=>{
+    const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+    const tapApp=name=>touch(button(name))
+    const toggleTranslation=()=>tapApp('沉浸式翻译')
+    const readProof=()=>page.evaluate(()=>window.__readerTranslationProof)
+    await tapApp(/^(场景(?:，.*)?|打开导航侧边栏)$/)
+    await tapApp('书架')
+    await tapApp('阅读 '+epubTitle)
+    inQaBook=true
+    await page.locator('.bk-reading-prose').first().waitFor()
+    if(!await button('版式').isVisible())center()
+    await toggleTranslation()
+    await tapApp('双语对照')
+    await button('同意并翻译').waitFor()
+    assert.deepEqual((await readProof()).requests,[])
+    screenshot('mumu-ebook-translation-consent')
+    await tapApp('同意并翻译')
+    await page.locator('[data-bk-translation-line]').first().waitFor()
+    const epubText=await page.locator('[data-bk-translation-line]').allTextContents()
+    assert.ok(epubText.some(text=>/黎明抵达|山雾之上/.test(text)))
+    screenshot('mumu-ebook-translation-bilingual')
+    const sent=await readProof()
+    assert.equal(sent.route,'CapacitorHttp')
+    assert.ok(sent.requests.every(batch=>batch.every(text=>/Folio|observatory|observation/.test(text))))
+    await toggleTranslation()
+    await tapApp('仅译文')
+    await page.locator('[data-bk-translation-line="replace"]').first().waitFor()
+    assert.equal((await readProof()).requests.length,sent.requests.length)
+    await toggleTranslation()
+    await page.getByRole('dialog',{name:'沉浸式翻译'}).waitFor()
+    await device('shell','input','keyevent','4')
+    await page.locator('dialog.bk-translation-panel').waitFor({state:'detached'})
+    assert.equal(await page.locator('.bk-reader').count(),1)
+    await device('shell','input','keyevent','4')
+    inQaBook=false
+    await page.getByRole('heading',{name:'书架',exact:true}).waitFor()
+    ack('native EPUB translation, opt-in and content limits, bilingual and translated-only, back stack')
+
+    await tapApp('阅读 '+title)
+    inQaBook=true
+    await page.locator('.bk-reading-viewport').waitFor()
+    if(!await button('版式').isVisible())center()
+    await tapApp('版式')
+    await click(/^保留原版$/,'Preserve source PDF layout')
+    await page.locator('dialog button[aria-pressed=true]').getByText('保留原版',{exact:true}).waitFor({timeout:6500})
+    await click(/^关闭面板$/,'Close sheet before continuing PDF')
+    await page.locator('dialog.bk-appearance-panel').waitFor({state:'detached'})
+    await tapApp('目录')
+    await page.getByRole('spinbutton',{name:'页码'}).fill('3')
+    await tapApp('跳转')
+    await page.locator('canvas[data-presented-page="3"]').waitFor()
+    await click(/^沉浸式翻译$|^译读$/,'Fixed PDF translation toolbar')
+    await page.getByRole('dialog',{name:'本页译文'}).waitFor()
+    await click(/^翻译本页$/,'Translate only the current PDF page')
+    await click(/^同意并翻译$/,'Confirm on the local PDF fixture')
+    await page.locator('.bk-translation-sheet-text').getByText('从第三页读起',{exact:true}).waitFor()
+    assert.ok(await page.locator('canvas[data-presented-page="3"]').count())
+    screenshot('mumu-ebook-translation-fixed')
+    const beforeScan=(await readProof()).requests.length
+    await click(/^关闭面板$/,'Close native PDF translation panel')
+    await page.locator('dialog.bk-translation-panel').waitFor({state:'detached'})
+    await click(/^目录$/,'Open native PDF jump panel')
+    const pageInput=nodes().find(node=>node.class==='android.widget.EditText'&&value(node).some(s=>s?.includes('1–3')||s==='页码'))
+    assert.ok(pageInput,'Locate page 2 for the raster fixture')
+    tap(pageInput);device('shell','input','keyevent','123');device('shell','input','keyevent','67','67','67');device('shell','input','text','2')
+    await click(/^跳转$/,'Jump to image-only PDF page')
+    await until(/^第\s*2\s*页$/,'actual reading position equals PDF page 2')
+    await page.locator('canvas[data-presented-page="2"]').waitFor()
+    await click(/^沉浸式翻译$|^译读$/,'Open image-only PDF translation panel')
+    await page.getByRole('dialog',{name:'本页译文'}).waitFor()
+    await page.getByText(/本处没有可提取的文字/).waitFor()
+    trace.translation={provider:'local DeepLX protocol fixture',beforeConsentRequests:0,imageOnlyRequests:(await readProof()).requests.length-beforeScan}
+    assert.equal(trace.translation.imageOnlyRequests,0)
+    screenshot('mumu-ebook-translation-scan')
+    await device('shell','input','keyevent','4')
+    await page.locator('dialog.bk-translation-panel').waitFor({state:'detached'})
+    await device('shell','input','keyevent','4')
+    inQaBook=false
+    await page.getByRole('heading',{name:'书架',exact:true}).waitFor()
+    ack('native fixed-layout PDF translation and image-only page sends no text')
+  })
 } catch(error){
   screenshot('mumu-failure')
   trace.failure=error instanceof Error?error.message:String(error)

@@ -577,6 +577,8 @@ export default function App() {
     }
   }, [sharedEntry])
   /** 墨水屏中区进设置时暂存文章，从「我的」返回时恢复阅读 */
+  const [translationReturnBook, setTranslationReturnBook] = useState<string | null>(null)
+  const clearTranslationBookReturn = useCallback(() => setTranslationReturnBook(null), [])
   const [readerReturnArticle, setReaderReturnArticle] = useState<Article | null>(null)
   const [readerReturnSiteId, setReaderReturnSiteId] = useState<SiteId | null>(null)
   const readerOverlayCloserRef = useRef<(() => boolean) | null>(null)
@@ -2033,7 +2035,9 @@ export default function App() {
     }
 
     if (tab === 'books') {
-      return <BookShelf onOpenNavigation={sidebarChrome ? openNavDrawerFromChrome : undefined} onBack={!isWide && !sidebarChrome ? leaveBooks : undefined} />
+      return <BookShelf onOpenNavigation={sidebarChrome ? openNavDrawerFromChrome : undefined} onBack={!isWide && !sidebarChrome ? leaveBooks : undefined}
+        translationPrefs={prefs.translation} resumeTranslationBook={settingsRoute?null:translationReturnBook} onConsumeResume={clearTranslationBookReturn}
+        onTranslationSettings={(id) => { setTranslationReturnBook(id); setSettingsRoute({ name: 'translation' }) }} />
     }
 
     if (tab === 'me') {

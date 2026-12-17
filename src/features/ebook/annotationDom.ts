@@ -1,25 +1,27 @@
+import { isTranslationLine, sourceTextNodes } from './bookTranslationDom'
+
 export type TextAnchor={from:number;to:number;quote:string}
 export function capturedSelection(root:HTMLElement):TextAnchor|null {
   const selection=window.getSelection()
   if(!selection || selection.isCollapsed || selection.rangeCount!==1)return null
   const range=selection.getRangeAt(0)
   if(!root.contains(range.startContainer)||!root.contains(range.endContainer))return null
+  if(isTranslationLine(range.startContainer)||isTranslationLine(range.endContainer))return null
   const prefix=document.createRange()
   prefix.selectNodeContents(root);prefix.setEnd(range.startContainer,range.startOffset)
-  const quote=range.toString(), from=prefix.toString().length
+  const quote=sourceRangeText(range), from=sourceRangeText(prefix).length
   return quote.trim()&&quote.length<=650?{from,to:from+quote.length,quote}:null
 }
 
-function textNodes(root:HTMLElement):Text[] {
-  const nodes:Text[]=[]
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
-  for(let node=walker.nextNode();node;node=walker.nextNode())nodes.push(node as Text)
-  return nodes
+function sourceRangeText(range:Range){
+  const contents=range.cloneContents()
+  contents.querySelectorAll('[data-bk-translation-line]').forEach(line=>line.remove())
+  return contents.textContent??''
 }
 
 export function locateTextOffset(root:HTMLElement,offset:number):DOMRect|undefined {
   let place=Math.max(0,offset)
-  for(const child of textNodes(root)){
+  for(const child of sourceTextNodes(root)){
     if(place<child.length){
       const range=document.createRange()
       range.setStart(child,place);range.setEnd(child,place+1)
@@ -37,7 +39,7 @@ export function drawBookHighlights(root:HTMLElement, marks:{from?:number;to?:num
     typeof m.from==='number'&&typeof m.to==='number'&&m.from>=0&&m.to>m.from)
   if(!highlights.length)return
   let base=0
-  for(const text of textNodes(root)){
+  for(const text of sourceTextNodes(root)){
     const value=text.data, n=value.length
     const selected=highlights.filter(r=>r.to>base&&r.from<base+n)
     if(selected.length){

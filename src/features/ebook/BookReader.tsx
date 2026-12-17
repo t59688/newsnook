@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, ListTree, Maximize, Minimize, Minus, MoveHorizontal, MoveVertical, Plus, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, Maximize, Minimize, Minus, MoveHorizontal, MoveVertical, Plus, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
@@ -14,12 +14,16 @@ import { alignPdfZoom, beginPdfPinch, pdfZoomFocus, type PdfPinch } from './pdfV
 import { PDF_ZOOM_EDGE_RATE, type PdfZoomAnchor } from './pdfZoomGeometry'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import { BookPanel } from './BookPanel'
+import { BookProse } from './BookProse'
+import { BookTranslationPanel } from './BookTranslationPanel'
+import { useBookTranslation } from './useBookTranslation'
+import type { TranslationPrefs } from '../translation/types'
 import { openEbookSession } from './importBooks'
 import { clampPlace, formatProgress, textMatches, type Annotation, type Book, type MarkColor, type ReaderPreference, type ReadingPlace } from './model'
 import { booksRepository } from './repository'
 import type { BookChapter, BookSession } from './formats/contracts'
 
-type Sheet='toc'|'search'|'marks'|'style'|'note'|null
+type Sheet='toc'|'search'|'marks'|'style'|'note'|'translation'|null
 type SearchResult={section:number;start:number;end:number;snippet:string}
 type Jump={fraction:number;anchor?:string;offset?:number}
 type PdfPresentation={kind:'raster';index:number}|{kind:'text';index:number;html:string}
@@ -46,12 +50,13 @@ function getFraction(root:HTMLElement,paged:boolean){
   return max<=1?1:Math.min(1,Math.max(0,(paged?Math.abs(root.scrollLeft):root.scrollTop)/max))
 }
 
-export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
+export default function BookReader({book,onClose,translationPrefs,onTranslationSettings}:{book:Book;onClose:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:()=>void}){
   const [prefs,update]=useBookPreference(), [session,setSession]=useState<BookSession|null>(null)
   const [chapter,setChapter]=useState<BookChapter|null>(null), [index,setIndex]=useState(book.place.section)
   const [fraction,setFraction]=useState(book.place.fraction), [error,setError]=useState('')
   const [loading,setLoading]=useState(true), [retry,setRetry]=useState(0)
   const [sheet,setSheet]=useState<Sheet>(null), [annotations,setAnnotations]=useState<Annotation[]>([])
+  const translationPanelOpen=sheet==='translation'
   const [status,setStatus]=useState(''), [zoom,setZoom]=useState(1), [width,setWidth]=useState(0), [height,setHeight]=useState(0)
   const [selection,setSelection]=useState<TextAnchor|null>(null), [note,setNote]=useState(''), [noteColor,setNoteColor]=useState<MarkColor>('amber')
   const [editItem,setEditItem]=useState<Annotation|null>(null)
@@ -85,8 +90,10 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const chainedTouch=useRef(false)
   const pagedTouch=useRef<{x:number;y:number;scroll:number;max:number}|null>(null)
   const isPdf=book.format==='pdf'
+  const translation=useBookTranslation(translationPrefs,session,index,prefs.pdfMode)
   const pdfContent=pdfPage?.index===index?pdfPage.content:undefined
-  const pdfReflow=isPdf&&prefs.pdfMode==='auto'&&pdfContent?.mode==='text'
+  const pdfReflow=isPdf&&prefs.pdfMode==='auto'&&pdfContent?.mode==='text'&&prefs.pdfFlow!=='continuous'
+  const translationFixed=isPdf&&(prefs.pdfMode==='original'||pdfContent?.mode==='original'||translation.current?.placement==='sheet')
   const continuous=isPdf?prefs.pdfFlow==='continuous':prefs.flow==='scroll'
   const modeResolved=!isPdf||prefs.pdfMode==='original'||Boolean(pdfContent)||!continuous&&Boolean(pdfPresentation)
   const fixed=isPdf&&!pdfReflow, paged=!isPdf&&prefs.flow==='page'
@@ -212,13 +219,13 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   },[isPdf,continuous,index,session])
 
   useEffect(()=>{
-    if(!session?.pdfReadingPage||continuous||prefs.pdfMode==='original')return
+    if(!session?.pdfReadingPage||continuous&&!translationPanelOpen||prefs.pdfMode==='original')return
     let live=true
     void session.pdfReadingPage(index).then(content=>{
       if(live)setPdfPage({index,content})
     })
     return ()=>{live=false}
-  },[continuous,index,prefs.pdfMode,session])
+  },[continuous,index,prefs.pdfMode,session,translationPanelOpen])
 
   useEffect(()=>{
     if(continuous&&session){setLoading(false);setError('');hasPosition.current=true;return}
@@ -523,12 +530,12 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         if(intent==='previous'||intent==='next')step(intent==='next'?1:-1,isPdf&&!continuous)
       }} onPointerCancel={()=>{pointer.current=null}}>
       {continuous&&session?<PdfStream session={session} viewport={viewport} width={width} height={height} start={position.current}
-        request={pdfRequest} marks={annotations} hit={selectedHit} mode={prefs.pdfMode} zoom={zoom} fitPage={pdfFit==='page'} onPlace={onContinuousPlace} zoomAnchor={zoomAnchor}/>
+        request={pdfRequest} marks={annotations} hit={selectedHit} mode={prefs.pdfMode} zoom={zoom} fitPage={pdfFit==='page'} onPlace={onContinuousPlace} zoomAnchor={zoomAnchor} translation={translation.view}/>
       :isPdf?<>{fixed&&session&&<div className="bk-pdf" data-ready={pdfPresentation?.kind==='raster'} hidden={Boolean(displayedPdfText)}>
         <canvas ref={canvas} role="img" aria-label={presentedTitle}/><div className="textLayer" ref={textLayer}/>
       </div>}
-      {displayedPdfText&&<div key={displayedPdfText.index} className="bk-reading-prose bk-pdf-prose" ref={prose} dangerouslySetInnerHTML={{__html:displayedPdfText.html}}/>}</>
-        : chapter&&<div key={index} className="bk-reading-prose" ref={prose} dangerouslySetInnerHTML={{__html:chapter.html}}/>}
+      {displayedPdfText&&<BookProse key={displayedPdfText.index} html={displayedPdfText.html} root={prose} section={displayedPdfText.index} translation={translation.view} pdf/>}</>
+        : chapter&&<BookProse key={index} html={chapter.html} root={prose} section={index} translation={translation.view}/>}
       {loading&&!holdingPdf&&<p className="bk-loading" role="status">正在载入正文…</p>}
       {holdingPdf&&pdfTurnNotice&&<p className="bk-pdf-turn-note" role="status">{title} · 正在准备</p>}
       {error&&<div className={'bk-reading-error '+(isPdf&&pdfPresentation?'bk-pdf-turn-error':'')}><BookOpenText size={27}/><h2>暂时无法阅读</h2><p>{error}</p><button className="bk-btn" onClick={()=>{if(isPdf&&session&&!continuous)setPdfRasterRetry(r=>r+1);else setRetry(r=>r+1)}}>重试</button></div>}
@@ -552,6 +559,10 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         <button onClick={()=>setSheet('toc')}><ListTree size={19}/>目录</button>
         <button onClick={()=>setSheet('search')}><Search size={19}/>查找</button>
         <button onClick={()=>setSheet('marks')}><Bookmark size={19}/>标记{annotations.length>0&&<small>{annotations.length}</small>}</button>
+        <button className="bk-reader-translate" aria-label="沉浸式翻译" aria-pressed={translation.view.mode!=='original'}
+          data-state={translation.current?.status} disabled={!canStep} onClick={()=>setSheet('translation')}>
+          <Languages size={19}/>译读
+        </button>
         <button onClick={()=>{setAppearanceTab('layout');setSheet('style')}}><Settings2 size={18}/>版式</button>
       </nav>
     </footer>
@@ -563,7 +574,9 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         <button className="bk-btn bk-primary" type="submit">打开 PDF</button>
       </form>
     </BookPanel>}
-    {sheet&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet} className={sheet==='style'?'bk-appearance-panel':''}>
+    {sheet==='translation'&&!password&&<BookTranslationPanel control={translation} prefs={translationPrefs} fixed={translationFixed}
+      title={session?.title(index)??title} onClose={hideSheet} onSettings={()=>{savePosition();hideSheet();onTranslationSettings()}}/>}
+    {sheet&&sheet!=='translation'&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet} className={sheet==='style'?'bk-appearance-panel':''}>
       {sheet==='toc'&&<>
         <form className="bk-inline-form" onSubmit={e=>{e.preventDefault();if(Number(goto)>=1&&Number(goto)<=count)pickChapter(Number(goto)-1)}}>
           <label>{isPdf?'页码':'章节'}<input type="number" value={goto} min="1" max={count||1} placeholder={'1–'+count} onChange={e=>setGoto(e.target.value)} /></label>

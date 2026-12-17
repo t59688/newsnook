@@ -3,7 +3,7 @@ import { AnnotationMode, GlobalWorkerOptions, OPS, PasswordResponses, TextLayer,
 import { createAndroidPdfRaster, hasPdfInk } from './androidPdfRaster'
 import { createPdfRenderQueue, pdfTaskDeadline } from './pdfRenderQueue'
 import { createPdfSurfaceCache } from './pdfSurfaceCache'
-import { analyzePdfText, type PdfReadingPage } from './pdfReadingText'
+import { analyzePdfText, pdfTranslationBlocks, type PdfReadingPage } from './pdfReadingText'
 import workerUrl from 'virtual:newsnook-pdf-worker'
 import type { BookSession, ContentsEntry, PdfRenderViewport, RequestPdfPassword } from './contracts'
 
@@ -170,6 +170,10 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
 
     return {
       pdfReadingPage,count:pdf.numPages,toc,title,
+      async pdfTranslationText(index){
+        const content=await pdfTaskDeadline(pdf.getPage(index+1).then(page=>page.getTextContent()),7000)
+        return pdfTranslationBlocks(content.items.filter(item=>'str' in item))
+      },
       async chapter(){return {html:''}},
       async text(index){
         const page=await pdf.getPage(index+1)

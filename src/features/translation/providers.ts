@@ -233,17 +233,7 @@ async function postJson(
     return { status: response.status, data: coerceHttpJsonData(response.data) }
   }
 
-  if (readTimeoutMs == null) {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8', ...headers },
-      body: JSON.stringify(body),
-      signal,
-    })
-    const data = (await response.json().catch(() => null)) as unknown
-    return { status: response.status, data: coerceHttpJsonData(data) }
-  }
-
+  const deadline = readTimeoutMs ?? DEFAULT_READ_TIMEOUT_MS
   const controller = new AbortController()
   let timedOut = false
   const onAbort = () => controller.abort()
@@ -251,7 +241,7 @@ async function postJson(
   const timer = setTimeout(() => {
     timedOut = true
     controller.abort()
-  }, readTimeoutMs)
+  }, deadline)
 
   try {
     const response = await fetch(url, {
@@ -261,10 +251,11 @@ async function postJson(
       signal: controller.signal,
     })
     const data = (await response.json().catch(() => null)) as unknown
+    controller.signal.throwIfAborted()
     return { status: response.status, data: coerceHttpJsonData(data) }
   } catch (error) {
     if (signal?.aborted) throw abortError()
-    if (timedOut) throw timeoutError(readTimeoutMs)
+    if (timedOut) throw timeoutError(deadline)
     throw error
   } finally {
     clearTimeout(timer)

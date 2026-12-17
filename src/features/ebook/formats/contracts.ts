@@ -10,6 +10,7 @@ export interface BookSession {
   chapter: (index: number) => Promise<BookChapter>
   text: (index: number) => Promise<string>
   dispose: () => void
+  pdfTranslationText?: (index: number) => Promise<string[]>
   pdfReadingPage?: (index: number) => Promise<PdfReadingPage>
   warmPdf?: (args: PdfRenderViewport) => void
   renderPdf?: (args: PdfRenderViewport & {

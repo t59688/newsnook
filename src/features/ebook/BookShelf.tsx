@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEv
 import { ArrowLeft, BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
+import type { TranslationPrefs } from '../translation/types'
 import { booksRepository } from './repository'
 import { importEbook } from './importBooks'
 import { chooseBookFolder, hasNativeBookFolder, withScannedBook, type FolderBook } from './nativeFiles'
@@ -32,7 +33,10 @@ function BookCover({book}:{book:Book}){
   </div>
 }
 
-export function BookShelf({onOpenNavigation,onBack}:{onOpenNavigation?:()=>void;onBack?:()=>void}){
+export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslationSettings,resumeTranslationBook,onConsumeResume}:{
+  onOpenNavigation?:()=>void;onBack?:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:(id:string)=>void;
+  resumeTranslationBook:string|null;onConsumeResume:()=>void;
+}){
   const [books,setBooks]=useState<Book[]>([]),[loaded,setLoaded]=useState(false),[issue,setIssue]=useState('')
   const [filter,setFilter]=useState<Filter>('all'),[query,setQuery]=useState(''),[sort,setSort]=useState<'recent'|'title'>('recent')
   const [sortOpen,setSortOpen]=useState(false)
@@ -51,6 +55,14 @@ export function BookShelf({onOpenNavigation,onBack}:{onOpenNavigation?:()=>void;
     finally{setLoaded(true)}
   },[])
   useEffect(()=>{void refresh()},[refresh])
+  useEffect(()=>{
+    if(!resumeTranslationBook)return
+    let current=true
+    void booksRepository.get(resumeTranslationBook).then(book=>{
+      if(current&&book)setReading(book)
+    }).catch(()=>{if(current)setNotice('暂时无法恢复上次阅读。')}).finally(()=>{if(current)onConsumeResume()})
+    return ()=>{current=false}
+  },[onConsumeResume,resumeTranslationBook])
   useEffect(()=>{folderInput.current?.setAttribute('webkitdirectory','')},[])
 
   const all=[...books].sort((a,b)=>(b.openedAt??b.importedAt)-(a.openedAt??a.importedAt)||a.title.localeCompare(b.title,'zh-Hans-CN'))
@@ -264,7 +276,7 @@ export function BookShelf({onOpenNavigation,onBack}:{onOpenNavigation?:()=>void;
         </div>}
     </BookPanel>}
     {reading&&<Suspense fallback={<div className="bk-reader-pending" role="status">正在打开图书…</div>}>
-      <BookReader key={reading.id} book={reading} onClose={()=>{setReading(null);void refresh()}}/>
+      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
     </Suspense>}
   </section>
 }
