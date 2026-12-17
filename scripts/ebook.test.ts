@@ -111,3 +111,22 @@ test('PDF fallback recognizes a wholly white old-WebView frame without confusing
   white[8]=40
   assert.equal(hasPdfInk(white),true)
 })
+
+test('PDF surfaces keep only recent zoom-specific frames within the reading budget',async()=>{
+  const {createPdfSurfaceCache}=await import('../src/features/ebook/formats/pdfSurfaceCache')
+  const cache=createPdfSurfaceCache<string>(9,3)
+  cache.put('page1@1', 'first',3)
+  cache.put('page2@1', 'second',3)
+  cache.put('page3@1', 'third',3)
+  assert.equal(cache.get('page1@1'),'first') // return navigation promotes the page
+  cache.put('page1@2', 'zoomed',4)
+  assert.equal(cache.get('page2@1'),undefined)
+  assert.equal(cache.get('page3@1'),undefined)
+  assert.equal(cache.get('page1@1'),'first')
+  assert.equal(cache.get('page1@2'),'zoomed')
+  cache.put('oversized', 'larger than cap',10)
+  assert.equal(cache.get('oversized'),undefined)
+  assert.equal(cache.get('page1@2'),'zoomed')
+  cache.clear()
+  assert.equal(cache.get('page1@1'),undefined)
+})

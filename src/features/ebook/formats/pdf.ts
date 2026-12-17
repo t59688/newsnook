@@ -2,9 +2,10 @@ import './pdfPromiseCompat.mjs'
 import { AnnotationMode, GlobalWorkerOptions, OPS, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createAndroidPdfRaster, hasPdfInk } from './androidPdfRaster'
 import { createPdfRenderQueue, pdfTaskDeadline } from './pdfRenderQueue'
+import { createPdfSurfaceCache } from './pdfSurfaceCache'
 import { analyzePdfText, type PdfReadingPage } from './pdfReadingText'
 import workerUrl from 'virtual:newsnook-pdf-worker'
-import type { BookSession, ContentsEntry, RequestPdfPassword } from './contracts'
+import type { BookSession, ContentsEntry, PdfRenderViewport, RequestPdfPassword } from './contracts'
 
 const packageFiles=import.meta.glob<string>('/node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/*.{bcmap,pfb,ttf,wasm}',{
   eager:true,query:'?url&no-inline',import:'default',
@@ -43,7 +44,9 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
     // Older Android WebViews may block on CJK font registration or GPU canvas copies.
     disableFontFace:legacyAndroidCanvas, useWasm:!legacyAndroidCanvas,
   })
+  let passwordProtected=false
   if(askPassword)task.onPassword=(update:(password:string)=>void,reason:number)=>{
+    passwordProtected=true
     void askPassword(reason===PasswordResponses.INCORRECT_PASSWORD).then(password=>{
       if(password===undefined){void task.destroy().catch(()=>{});return}
       update(password)
@@ -96,6 +99,75 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
       reflowCache.set(index,decided)
       return decided
     }
+    type PdfPage=Awaited<ReturnType<typeof pdf.getPage>>
+    type Frame={
+      page:PdfPage;viewport:ReturnType<PdfPage['getViewport']>;renderer:'pdfjs'|'android-pdfium';
+      surface:{kind:'pixels';value:ImageData}|{kind:'canvas';value:HTMLCanvasElement};
+    }
+    const surfaceCache=createPdfSurfaceCache<Frame>(20*1024*1024,3)
+    const inflight=new Map<string,{signal:AbortSignal;promise:Promise<Frame>}>()
+    const lifetime=new AbortController()
+    let warming=false
+    const key=({index,width,height,zoom,pixelBudget}:PdfRenderViewport)=>[index,width,height??0,zoom,pixelBudget??6_000_000].join(':')
+    const useNative=androidRaster.enabled&&legacyAndroidCanvas&&!passwordProtected
+
+    function frameFor(args:PdfRenderViewport,signal:AbortSignal){
+      const id=key(args)
+      const cached=surfaceCache.get(id)
+      if(cached)return Promise.resolve(cached)
+      const current=inflight.get(id)
+      if(current&&!current.signal.aborted)return pdfTaskDeadline(current.promise,15_000,signal)
+      const promise=renderQueue(async():Promise<Frame>=>{
+        const page=await pdfTaskDeadline(pdf.getPage(args.index+1),6500,signal)
+        signal.throwIfAborted()
+        const base=page.getViewport({scale:1})
+        const fit=Math.min(Math.max(120,args.width)/base.width,args.height?Math.max(120,args.height)/base.height:Infinity)
+        const viewport=page.getViewport({scale:fit*args.zoom})
+        const ratio=Math.min(window.devicePixelRatio||1,2.1,Math.sqrt((args.pixelBudget??6_000_000)/(viewport.width*viewport.height)),4096/Math.max(viewport.width,viewport.height))
+        const staging=document.createElement('canvas')
+        staging.width=Math.max(1,Math.floor(viewport.width*ratio))
+        staging.height=Math.max(1,Math.floor(viewport.height*ratio))
+        let retainedCanvas=false
+        try{
+          let renderer:Frame['renderer']='pdfjs',nativeError:unknown
+          if(useNative){
+            // On affected WebViews the platform renderer is the primary path.
+            // Do not intentionally wait for a known-broken PDF.js raster on every page.
+            try{
+              await androidRaster.paint(args.index,staging.width,staging.height,staging,signal)
+              renderer='android-pdfium'
+            }catch(error){signal.throwIfAborted();nativeError=error}
+          }
+          if(renderer==='pdfjs'){
+            if(legacyAndroidCanvas)staging.getContext('2d',{willReadFrequently:true})
+            const task=page.render({canvas:staging,viewport,annotationMode:AnnotationMode.ENABLE,transform:[ratio,0,0,ratio,0,0]})
+            try{await pdfTaskDeadline(task.promise,10_000,signal)}
+            catch(error){task.cancel();throw error}
+          }
+          signal.throwIfAborted()
+          let surface:Frame['surface']
+          if(legacyAndroidCanvas){
+            const context=staging.getContext('2d',{willReadFrequently:true})
+            if(!context)throw new Error('无法创建本页的绘制缓冲。')
+            const pixels=context.getImageData(0,0,staging.width,staging.height)
+            if(nativeError&&!hasPdfInk(pixels.data)){
+              const facts=await pdfReadingPage(args.index)
+              if(facts.mode!=='original'||facts.reason!=='blank')throw nativeError
+            }
+            surface={kind:'pixels',value:pixels}
+          }else{surface={kind:'canvas',value:staging};retainedCanvas=true}
+          const frame={page,viewport,renderer,surface}
+          if(!lifetime.signal.aborted)surfaceCache.put(id,frame,staging.width*staging.height*4)
+          return frame
+        }finally{if(!retainedCanvas)staging.width=staging.height=0}
+      },signal)
+      const job={signal,promise}
+      inflight.set(id,job)
+      const forget=()=>{if(inflight.get(id)===job)inflight.delete(id)}
+      void promise.then(forget,forget)
+      return promise
+    }
+
     return {
       pdfReadingPage,count:pdf.numPages,toc,title,
       async chapter(){return {html:''}},
@@ -104,82 +176,59 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
         const content=await page.getTextContent()
         return content.items.map(item=>'str' in item?item.str:'').join('')
       },
-      async renderPdf({index,canvas,layer,width,height,zoom,pixelBudget,signal,onTextReady}){
-        await renderQueue(async()=>{
-          const page=await pdfTaskDeadline(pdf.getPage(index+1),6500,signal)
-          if(signal.aborted)return
-          const base=page.getViewport({scale:1})
-          const fit=Math.min(Math.max(120,width)/base.width,height?Math.max(120,height)/base.height:Infinity)
-          const viewport=page.getViewport({scale:fit*zoom})
-          const maxPixels=pixelBudget??6_000_000
-          const ratio=Math.min(window.devicePixelRatio||1,2.1,Math.sqrt(maxPixels/(viewport.width*viewport.height)),4096/Math.max(viewport.width,viewport.height))
-          // Stage off-DOM. An aborted or superseded render must never clear the last usable frame.
-          const staging=document.createElement('canvas')
-          staging.width=Math.max(1,Math.floor(viewport.width*ratio));staging.height=Math.max(1,Math.floor(viewport.height*ratio))
-          const software=legacyAndroidCanvas?staging.getContext('2d',{willReadFrequently:true}):null
-          const render=page.render({canvas:staging,viewport,annotationMode:AnnotationMode.ENABLE,transform:[ratio,0,0,ratio,0,0]})
-          let succeeded=false
-          let pdfJsError:unknown
-          try{
-            await pdfTaskDeadline(render.promise,androidRaster.enabled&&legacyAndroidCanvas?5200:12500,signal)
-            if(signal.aborted)return
-            succeeded=true
-          }catch(err){pdfJsError=err}
-          finally{if(!succeeded)render.cancel()}
-          try{
-            if(signal.aborted)return
-            const pixels=succeeded&&software?software.getImageData(0,0,staging.width,staging.height):undefined
-            const unexpectedlyWhite=Boolean(pixels&&!hasPdfInk(pixels.data))
-            let nativePainted=false
-            if(androidRaster.enabled&&legacyAndroidCanvas&&(!succeeded||unexpectedlyWhite)){
-              const facts=await pdfReadingPage(index)
-              if(signal.aborted)return
-              if(facts.mode!=='original'||facts.reason!=='blank'){
-                try{
-                  await androidRaster.paint(index,staging.width,staging.height,canvas,signal)
-                  nativePainted=true
-                }catch(err){
-                  if(!succeeded||unexpectedlyWhite)throw err
-                }
-              }
-            }
-            if(!nativePainted){
-              if(!succeeded)throw pdfJsError??new Error('本页无法绘制。')
-              const context=canvas.getContext('2d')
-              if(!context)throw new Error('无法创建本页的绘制缓冲。')
-              canvas.width=staging.width;canvas.height=staging.height
-              if(pixels)context.putImageData(pixels,0,0)
-              else context.drawImage(staging,0,0)
-            }
-            canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px'
-            canvas.dataset.renderer=nativePainted?'android-pdfium':'pdfjs'
-          }finally{
-            staging.width=staging.height=0
-          }
-          if(signal.aborted)return
-          // Searchable text is a best-effort overlay; it must not hold the raster hostage.
-          layerJobs.get(layer)?.abort()
-          const job=new AbortController()
-          layerJobs.set(layer,job)
+      warmPdf(args){
+        // At most one speculative raster can occupy the two-slot foreground queue.
+        if(warming||args.index<0||args.index>=pdf.numPages||lifetime.signal.aborted||
+          surfaceCache.get(key(args))||inflight.has(key(args)))return
+        warming=true
+        void frameFor(args,lifetime.signal).catch(()=>{}).finally(()=>{warming=false})
+      },
+      async renderPdf({canvas,layer,signal,onTextReady,...args}){
+        const {surface,renderer,page,viewport}=await frameFor(args,signal)
+        signal.throwIfAborted()
+        const context=canvas.getContext('2d',legacyAndroidCanvas?{willReadFrequently:true}:undefined)
+        if(!context)throw new Error('无法创建本页的绘制缓冲。')
+        canvas.width=surface.value.width;canvas.height=surface.value.height
+        if(surface.kind==='pixels')context.putImageData(surface.value,0,0)
+        else context.drawImage(surface.value,0,0)
+        canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px'
+        canvas.dataset.renderer=renderer
+        canvas.dataset.presentedPage=String(args.index+1)
+
+        // Publish the new bitmap before rebuilding selectable text. Warmed neighbours
+        // never allocate hidden text layers or advance the reader's page indicator.
+        layerJobs.get(layer)?.abort()
+        const job=new AbortController()
+        layerJobs.set(layer,job)
+        layer.replaceChildren();layer.dataset.pdfTextReady='pending'
+        const timer=setTimeout(()=>{
+          if(signal.aborted||job.signal.aborted)return
           const detached=document.createElement('div')
           layer.style.setProperty('--scale-factor',String(viewport.scale))
           layer.style.setProperty('--total-scale-factor',String(viewport.scale))
-          layer.replaceChildren()
           const text=new TextLayer({container:detached,textContentSource:page.streamTextContent(),viewport})
-          const abort=()=>{job.abort();text.cancel()}
-          signal.addEventListener('abort',abort,{once:true})
+          const cancel=()=>text.cancel()
+          job.signal.addEventListener('abort',cancel,{once:true})
           void pdfTaskDeadline(text.render(),7000,job.signal).then(()=>{
             if(signal.aborted||job.signal.aborted)return
             layer.replaceChildren(...detached.childNodes)
             const rotation=detached.getAttribute('data-main-rotation')
             if(rotation!==null)layer.setAttribute('data-main-rotation',rotation)
             else layer.removeAttribute('data-main-rotation')
-            for(const key of ['width','height'])layer.style.setProperty(key,detached.style.getPropertyValue(key))
-            onTextReady?.()
-          }).catch(()=>text.cancel()).finally(()=>signal.removeEventListener('abort',abort))
-        },signal)
+            for(const name of ['width','height'])layer.style.setProperty(name,detached.style.getPropertyValue(name))
+            layer.dataset.pdfTextReady='ready';onTextReady?.()
+          }).catch(()=>{
+            cancel()
+            if(!signal.aborted&&!job.signal.aborted){layer.dataset.pdfTextReady='unavailable';onTextReady?.()}
+          }).finally(()=>{
+            signal.removeEventListener('abort',abort)
+            job.signal.removeEventListener('abort',cancel)
+          })
+        },0)
+        const abort=()=>{clearTimeout(timer);job.abort()}
+        signal.addEventListener('abort',abort,{once:true})
       },
-      dispose:()=>{androidRaster.dispose();void task.destroy().catch(()=>{})},
+      dispose:()=>{lifetime.abort();surfaceCache.clear();inflight.clear();androidRaster.dispose();void task.destroy().catch(()=>{})},
     }
   } catch(err){void task.destroy().catch(()=>{});throw err}
 }

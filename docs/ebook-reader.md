@@ -41,4 +41,6 @@ npm run test:ebook-mumu -- android/app/build/outputs/apk/cloud/debug/app-cloud-d
 
 脚本从 MuMu 管理器确认实例和本机 ADB 端口，用隔离的 `com.aizeek.newsnook.debug` 原位更新测试包，校验模拟器内 APK 的 SHA-256。它只导入自制 PDF 和 EPUB，检查 PDF 正文像素、纵向滚动、目录跳页、一次 Android 返回，以及无须菜单的 EPUB 跨章滚动；输出 `mumu-check.json`、测试书页截图和 Android 帧时间。未读取其他书籍或账号数据。按本次改动范围额外实测相关格式、手势和界面。使用专门的 MuMu 验收实例；默认不清除既有应用数据，重复测试后可从测试书架移除带 `NewsNook-QA-` 前缀的样本。若未执行 MuMu，应明确标为待验收，不可只报桌面和编译绿灯。
 
-在旧 Android WebView 读到 PDF.js 超时或可疑白帧时，原版页面可在应用的无权限隔离进程中由 Android 系统 PdfRenderer 重画。只通过文件描述符传入应用私有缓存；无网络、无共享目录权限。文字层单独完成，慢速或损坏的选字资源不遮住已有图像；确认为原稿白页时保留原页和页码。
+在经过兼容验证的旧 Android WebView（Chromium 120 之前），原版画面优先由应用无权限隔离进程中的 Android 系统 PdfRenderer 渲染；系统渲染不支持的页面退回 PDF.js，密码保护的文档仍由 PDF.js 解锁和渲染。只通过文件描述符传入应用私有缓存；无网络、无共享目录权限。文字层单独完成，慢速或损坏的选字资源不遮住已有图像；确认为原稿白页时保留原页和页码。
+
+单页阅读保留上一幅实际画面直至目标页像素到位。仅读取空闲时预热当前阅读方向的紧邻页；缓存按文档、页号、视口及缩放区分，上限 3 页/20 MiB，关闭书籍释放，不把用户 PDF 写入持久缓存。设计参照 [Mozilla 视区优先渲染队列](https://github.com/mozilla/pdf.js/blob/master/web/pdf_rendering_queue.js) 和 [Android 位图内存缓存](https://developer.android.com/topic/performance/graphics/cache-bitmap)。

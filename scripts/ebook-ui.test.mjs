@@ -309,6 +309,35 @@ try {
   await page.getByRole('button',{name:'保留原版',exact:true}).click()
   await closePanel()
   await originalPdf.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await page.evaluate(()=>{
+    const reader=document.querySelector('.bk-reader')
+    const turn={whiteFrames:0,spinners:0,id:0}
+    window.nnPdfTurn=turn
+    const check=()=>{
+      if(!reader.querySelector('.bk-pdf[data-ready=true] canvas'))turn.whiteFrames++
+      if(reader.querySelector('.bk-loading'))turn.spinners++
+      turn.id=requestAnimationFrame(check)
+    }
+    turn.id=requestAnimationFrame(check)
+  })
+  await page.getByRole('button',{name:'向后翻页',exact:true}).click()
+  await originalPdf.locator('canvas[data-presented-page="3"]').waitFor()
+  await page.getByRole('button',{name:'向前翻页',exact:true}).click()
+  await originalPdf.locator('canvas[data-presented-page="2"]').waitFor()
+  const rapid=async(name)=>{
+    await page.evaluate(label=>{
+      const button=document.querySelector('.bk-reader button[aria-label="'+label+'"]')
+      button.click();button.click()
+    },name)
+  }
+  await rapid('向后翻页')
+  await originalPdf.locator('canvas[data-presented-page="4"]').waitFor({timeout:4000})
+  await rapid('向前翻页')
+  await originalPdf.locator('canvas[data-presented-page="2"]').waitFor({timeout:4000})
+  assert.deepEqual(await page.evaluate(()=>{
+    const turn=window.nnPdfTurn;cancelAnimationFrame(turn.id)
+    return [turn.whiteFrames,turn.spinners]
+  }),[0,0],'adjacent PDF page turns retain an actual bitmap without interrupting the reader')
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-pdf.png')})
   await page.touchscreen.tap(195,390)
   await page.locator('.bk-reader[data-chrome=false]').waitFor()

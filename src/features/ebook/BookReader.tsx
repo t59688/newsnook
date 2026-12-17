@@ -20,6 +20,7 @@ import type { BookChapter, BookSession } from './formats/contracts'
 type Sheet='toc'|'search'|'marks'|'style'|'note'|null
 type SearchResult={section:number;start:number;end:number;snippet:string}
 type Jump={fraction:number;anchor?:string;offset?:number}
+type PdfPresentation={kind:'raster';index:number}|{kind:'text';index:number;html:string}
 
 function BookReaderNotice({message,onClear}:{message:string;onClear:(s:string)=>void}){
   useEffect(()=>{
@@ -60,6 +61,10 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const [immersive,setImmersive]=useState(prefs.immersed)
   const [textVersion,setTextVersion]=useState(0)
   const [pdfPage,setPdfPage]=useState<{index:number;content:PdfReadingPage}|null>(null)
+  const [pdfPresentation,setPdfPresentation]=useState<PdfPresentation|null>(null)
+  const [pdfTurnNotice,setPdfTurnNotice]=useState(false),[pdfRasterRetry,setPdfRasterRetry]=useState(0)
+  const lastWarmFrom=useRef(book.place.section),turnDirection=useRef(1)
+  const pdfTurnAbort=useRef<AbortController|null>(null)
   const [pdfFit,setPdfFit]=useState<'width'|'page'>('width')
   useReadingWindow(immersive,prefs.keepAwake)
   const [password,setPassword]=useState<{wrong:boolean;value:string}|null>(null)
@@ -79,10 +84,16 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const pdfContent=pdfPage?.index===index?pdfPage.content:undefined
   const pdfReflow=isPdf&&prefs.pdfMode==='auto'&&pdfContent?.mode==='text'
   const continuous=isPdf?prefs.pdfFlow==='continuous':prefs.flow==='scroll'
-  const modeResolved=!isPdf||prefs.pdfMode==='original'||Boolean(pdfContent)
+  const modeResolved=!isPdf||prefs.pdfMode==='original'||Boolean(pdfContent)||!continuous&&Boolean(pdfPresentation)
   const fixed=isPdf&&!pdfReflow, paged=!isPdf&&prefs.flow==='page'
   const readPercent=(place:ReadingPlace,n:number)=>formatProgress(isPdf&&!continuous?{...place,fraction:1}:place,n)
   const title=session?.title(index)||book.title
+  const holdingPdf=isPdf&&!continuous&&!error&&Boolean(pdfPresentation&&(loading||pdfPresentation.index!==index))
+  const displayedPdfText=pdfReflow&&pdfContent?.mode==='text'?{index,html:pdfContent.html}:
+    holdingPdf&&pdfPresentation?.kind==='text'?pdfPresentation:null
+  const presentedTitle=holdingPdf&&pdfPresentation?session?.title(pdfPresentation.index)||title:title
+  const pdfWidth=width-18,pdfHeight=pdfFit==='page'?height-20:undefined
+  const pdfPixelBudget=zoom>1?4_000_000:2_200_000
   const count=session?.count??0
   const progress= !session ? book.progress : readPercent({section:index,fraction},session.count)
   const bookmark=annotations.find(a=>a.kind==='bookmark'&&a.place.section===index&&
@@ -90,7 +101,8 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const updateMarks=useCallback(async()=>setAnnotations(await booksRepository.annotations(book.id)),[book.id])
 
   useEffect(()=>{
-    setLoading(true);setError('');setSession(null);setChapter(null);setPdfPage(null)
+    setLoading(true);setError('');setSession(null);setChapter(null);setPdfPage(null);setPdfPresentation(null)
+    lastWarmFrom.current=book.place.section;turnDirection.current=1
     let active=true, opened:BookSession|undefined
     const ask=(wrong:boolean)=>new Promise<string|undefined>(resolve=>{
       if(!active){resolve(undefined);return}
@@ -156,10 +168,14 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       return
     }
     jump.current=next
-    if(safe!==index){
+    const requested=position.current.section
+    if(safe!==index||safe!==requested){
+      if(isPdf&&safe!==requested)pdfTurnAbort.current?.abort()
       hasPosition.current=false
       position.current={section:safe,fraction:next.fraction,textOffset:next.offset}
-      setIndex(safe);setFraction(next.fraction);setLoading(true)
+      setIndex(safe);setFraction(next.fraction)
+      if(!isPdf)setLoading(true)
+      else if(safe===index)restorePosition()
     }else restorePosition()
     function restorePosition(){
       const root=viewport.current, words=fixed?textLayer.current:prose.current
@@ -177,7 +193,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       setFraction(actual)
       savePosition()
     }
-  },[index,fixed,paged,session,savePosition,continuous,onContinuousPlace])
+  },[index,fixed,paged,isPdf,session,savePosition,continuous,onContinuousPlace])
 
   useEffect(()=>{
     if(!session||isPdf||continuous)return
@@ -191,30 +207,58 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   },[isPdf,continuous,index,session])
 
   useEffect(()=>{
-    if(!session?.pdfReadingPage)return
+    if(!session?.pdfReadingPage||continuous||prefs.pdfMode==='original')return
     let live=true
     void session.pdfReadingPage(index).then(content=>{
       if(live)setPdfPage({index,content})
     })
     return ()=>{live=false}
-  },[index,session])
+  },[continuous,index,prefs.pdfMode,session])
 
   useEffect(()=>{
-    if(continuous&&session||pdfReflow){setLoading(false);setError('')}
-    if(continuous&&session){hasPosition.current=true}
-  },[pdfReflow,continuous,index,session])
+    if(continuous&&session){setLoading(false);setError('');hasPosition.current=true;return}
+    if(pdfReflow&&pdfContent?.mode==='text'){
+      setLoading(false);setError('');setPdfPresentation({kind:'text',index,html:pdfContent.html})
+    }
+  },[pdfReflow,pdfContent,continuous,index,session])
 
   useEffect(()=>{
-    if(continuous||!fixed||!modeResolved||!session?.renderPdf||!canvas.current||!textLayer.current||width<100)return
+    setPdfTurnNotice(false)
+    if(!holdingPdf)return
+    const timer=setTimeout(()=>setPdfTurnNotice(true),180)
+    return ()=>clearTimeout(timer)
+  },[holdingPdf,index])
+  useEffect(()=>{
+    if(continuous||!fixed||!modeResolved||!session?.renderPdf||!canvas.current||!textLayer.current||pdfWidth<82)return
     const controller=new AbortController()
+    pdfTurnAbort.current=controller
     setLoading(true);setError('');setSelection(null)
-    const args={index,canvas:canvas.current,layer:textLayer.current,width:width-18,height:pdfFit==='page'?height-20:undefined,zoom,signal:controller.signal,onTextReady:()=>{if(!controller.signal.aborted)setTextVersion(v=>v+1)}}
+    const args={index,canvas:canvas.current,layer:textLayer.current,width:pdfWidth,height:pdfHeight,zoom,
+      pixelBudget:pdfPixelBudget,signal:controller.signal,onTextReady:()=>{if(!controller.signal.aborted)setTextVersion(v=>v+1)}}
     void session.renderPdf(args).then(()=>{
       if(controller.signal.aborted)return
-      setLoading(false)
+      setPdfPresentation({kind:'raster',index});setLoading(false)
     }).catch((err:unknown)=>{if(!controller.signal.aborted){setError(progressMessage(err));setLoading(false)}})
-    return ()=>controller.abort()
-  },[continuous,fixed,modeResolved,index,session,width,height,pdfFit,zoom])
+    return ()=>{controller.abort();if(pdfTurnAbort.current===controller)pdfTurnAbort.current=null}
+  },[continuous,fixed,modeResolved,index,session,pdfWidth,pdfHeight,pdfPixelBudget,pdfRasterRetry,zoom])
+  useEffect(()=>{
+    if(continuous||loading||error||pdfPresentation?.index!==index||!session?.warmPdf||zoom>1||pdfWidth<82)return
+    if(index!==lastWarmFrom.current){
+      turnDirection.current=index===lastWarmFrom.current-1?-1:1
+      lastWarmFrom.current=index
+    }
+    const next=index+turnDirection.current
+    if(next<0||next>=session.count)return
+    const timer=setTimeout(()=>{
+      const args={index:next,width:pdfWidth,height:pdfHeight,zoom,pixelBudget:pdfPixelBudget}
+      if(prefs.pdfMode==='original')session.warmPdf?.(args)
+      else void session.pdfReadingPage?.(next).then(page=>{
+        if(!aborted&&page.mode==='original')session.warmPdf?.(args)
+      }).catch(()=>{})
+    },34)
+    let aborted=false
+    return ()=>{aborted=true;clearTimeout(timer)}
+  },[continuous,error,index,loading,pdfPresentation,pdfWidth,pdfHeight,pdfPixelBudget,prefs.pdfMode,session,zoom])
 
   useLayoutEffect(()=>{
     if(continuous||loading||error||!session)return
@@ -222,21 +266,23 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     if(!root)return
     const active=annotations.filter(a=>a.place.section===index && a.kind!=='bookmark')
     drawBookHighlights(root,[...(selectedHit&&selectedHit.section===index?[{from:selectedHit.start,to:selectedHit.end,color:'search'}]:[]),...active])
+    if(fixed&&jump.current?.offset!==undefined&&root.dataset.pdfTextReady==='pending')return
     if(jump.current)move(index,jump.current,true)
     else if(!hasPosition.current)move(index,{fraction:position.current.fraction,offset:position.current.textOffset},true)
-  },[annotations,chapter,continuous,error,fixed,index,loading,move,pdfContent,prefs.size,prefs.lineHeight,prefs.margin,prefs.font,selectedHit,session,textVersion])
+  },[annotations,chapter,continuous,error,fixed,height,immersive,index,loading,move,pdfContent,prefs.size,prefs.lineHeight,prefs.margin,prefs.font,selectedHit,session,textVersion,width])
 
   const scrollChanged=()=>{
     const root=viewport.current
     if(continuous||!root||loading||!hasPosition.current)return
-    const f=getFraction(root,paged)
+    const f=isPdf&&!fixed&&readingSize(root,false)<=1?0:getFraction(root,paged)
     position.current={section:index,fraction:f}
     setFraction(f);clearTimeout(pendingSave.current)
     pendingSave.current=setTimeout(savePosition,260)
   }
 
   function step(direction:1|-1,turnPdfPage=false){
-    if(!session||loading||!viewport.current)return
+    const pdfTurn=isPdf&&!continuous&&(turnPdfPage||fixed)
+    if(!session||!viewport.current||loading&&!pdfTurn)return
     const root=viewport.current
     const motion=prefs.motion==='smooth'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'
     if(continuous&&!turnPdfPage){root.scrollBy({top:root.clientHeight*.86*direction,behavior:motion});return}
@@ -247,9 +293,11 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       const y=root.scrollTop
       if(direction>0? y < root.scrollHeight-root.clientHeight-4:y>4){root.scrollBy({top:root.clientHeight*.87*direction,behavior:motion});return}
     }
-    if(direction>0&&index<session.count-1)move(index+1)
-    else if(direction<0&&index>0)move(index-1,{fraction:isPdf?0:1})
-    else if(direction>0){position.current={section:index,fraction:1};setFraction(1);savePosition();setStatus('已读到全书末尾。')}
+    // Rapid PDF taps advance the requested target, not a stale React render or last raster.
+    const cursor=pdfTurn?position.current.section:index
+    if(direction>0&&cursor<session.count-1)move(cursor+1)
+    else if(direction<0&&cursor>0)move(cursor-1,{fraction:isPdf?0:1})
+    else if(direction>0){position.current={section:cursor,fraction:1};setFraction(1);savePosition();setStatus('已读到全书末尾。')}
   }
 
   useEffect(()=>{
@@ -290,8 +338,15 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     return ()=>{canceled=true;clearTimeout(timer)}
   },[query,session,sheet])
 
+  const layoutAnchor=():Jump=>{
+    const current=position.current,root=viewport.current
+    // A page that fit in one screen had no scrolled extent. Expanding its font or
+    // opening full screen from there must not reinterpret completion as the bottom.
+    const fraction=isPdf&&!continuous&&root?(readingSize(root,false)>1?getFraction(root,false):0):current.fraction
+    return {fraction,offset:current.textOffset}
+  }
   const setFocusMode=(active:boolean)=>{
-    jump.current={fraction:position.current.fraction,offset:position.current.textOffset}
+    jump.current=layoutAnchor()
     setImmersive(active);setReaderChrome(!active);update({immersed:active})
   }
   const toggleControls=()=>{
@@ -345,7 +400,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       update(patch)
       return
     }
-    jump.current={fraction:position.current.fraction,offset:position.current.textOffset}
+    jump.current=layoutAnchor()
     if(patch.pdfMode||patch.pdfFlow){
       setSelection(null);notePosition.current=null
       window.getSelection()?.removeAllRanges()
@@ -457,10 +512,14 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       }} onPointerCancel={()=>{pointer.current=null}}>
       {continuous&&session?<PdfStream session={session} viewport={viewport} width={width} height={height} start={position.current}
         request={pdfRequest} marks={annotations} hit={selectedHit} mode={prefs.pdfMode} zoom={zoom} fitPage={pdfFit==='page'} onPlace={onContinuousPlace}/>
-      :fixed ? session&&!error&&<div className="bk-pdf" data-ready={!loading}><canvas ref={canvas} role="img" aria-label={title}/><div className="textLayer" ref={textLayer}/></div>
-        : (pdfReflow||chapter)&&<div key={index} className={'bk-reading-prose '+(pdfReflow?'bk-pdf-prose':'')} ref={prose} dangerouslySetInnerHTML={{__html:pdfContent?.mode==='text'?pdfContent.html:chapter?.html??''}}/>}
-      {loading&&<p className="bk-loading" role="status">正在载入正文…</p>}
-      {error&&<div className="bk-reading-error"><BookOpenText size={27}/><h2>暂时无法阅读</h2><p>{error}</p><button className="bk-btn" onClick={()=>setRetry(r=>r+1)}>重新打开</button></div>}
+      :isPdf?<>{fixed&&session&&<div className="bk-pdf" data-ready={pdfPresentation?.kind==='raster'} hidden={Boolean(displayedPdfText)}>
+        <canvas ref={canvas} role="img" aria-label={presentedTitle}/><div className="textLayer" ref={textLayer}/>
+      </div>}
+      {displayedPdfText&&<div key={displayedPdfText.index} className="bk-reading-prose bk-pdf-prose" ref={prose} dangerouslySetInnerHTML={{__html:displayedPdfText.html}}/>}</>
+        : chapter&&<div key={index} className="bk-reading-prose" ref={prose} dangerouslySetInnerHTML={{__html:chapter.html}}/>}
+      {loading&&!holdingPdf&&<p className="bk-loading" role="status">正在载入正文…</p>}
+      {holdingPdf&&pdfTurnNotice&&<p className="bk-pdf-turn-note" role="status">{title} · 正在准备</p>}
+      {error&&<div className={'bk-reading-error '+(isPdf&&pdfPresentation?'bk-pdf-turn-error':'')}><BookOpenText size={27}/><h2>暂时无法阅读</h2><p>{error}</p><button className="bk-btn" onClick={()=>{if(isPdf&&session&&!continuous)setPdfRasterRetry(r=>r+1);else setRetry(r=>r+1)}}>重试</button></div>}
     </div>
     {selection&&!sheet&&<div className="bk-selection" role="toolbar" aria-label="选中文本">
       <button onPointerDown={e=>e.preventDefault()} onClick={saveHighlight}><Highlighter size={16}/>划线</button>
@@ -470,7 +529,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     <footer className="bk-reader-foot" hidden={!readerChrome}>
       <div className="bk-page-controls">
         <button className="bk-icon" aria-label="向前翻页" disabled={!canStep} onClick={()=>step(-1,isPdf)}><ChevronLeft size={22}/></button>
-        <label><span className="bk-reader-page" title={title}>{isPdf?title:index+1+' / '+(count||'—')}</span>
+        <label><span className="bk-reader-page" title={presentedTitle}>{isPdf?presentedTitle:index+1+' / '+(count||'—')}</span>
           <input type="range" aria-label="跳转阅读进度" min="0" max={Math.max(count*100-1,1)} value={Math.min(Math.max(count*100-1,1),index*100+Math.floor(fraction*99))} disabled={!canStep}
             onChange={e=>{
               const next=Number(e.target.value);move(Math.floor(next/100),{fraction:isPdf&&!continuous?0:(next%100)/99})

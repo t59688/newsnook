@@ -194,6 +194,9 @@
 .bk-reading-error h2{font-weight:700;color:var(--bk-text)}
 .bk-pdf{position:relative;margin:9px auto;line-height:0;width:max-content;isolation:isolate;transform:scale(var(--bk-pinch-preview,1));transform-origin:top center}
 .bk-pdf[data-ready=false]{visibility:hidden}
+.bk-pdf[hidden]{display:none}
+.bk-pdf-turn-note{position:sticky;bottom:.8rem;z-index:2;display:table;margin:.65rem auto;padding:.35rem .7rem;border:1px solid var(--bk-rule);border-radius:999px;background:var(--bk-elev);color:var(--bk-muted);font-size:.74rem;pointer-events:none}
+.bk-reading-error.bk-pdf-turn-error{position:sticky;bottom:.8rem;z-index:2;margin:.65rem auto;padding:.65rem 1rem;background:var(--bk-elev);border:1px solid var(--bk-rule);border-radius:.75rem}
 .bk-pdf canvas{display:block;background:#fff}
 .bk-pdf-prose{padding-top:1rem}
 .bk-pages .bk-pdf-prose{padding-top:18px}
