@@ -23,7 +23,7 @@ const fixture=async()=>{
   await zip.add('OPS/picture.png',new Uint8ArrayReader(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=','base64')))
   return Buffer.from(await zip.close())
 }
-function tinyPdf(){
+function tinyPdf(extra=0){
   const stream=(text)=>{const body='BT /F1 26 Tf 42 730 Td ('+text+') Tj ET';return '<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'}
   const picture='q 260 0 0 200 35 400 cm BI /W 2 /H 2 /CS /RGB /BPC 8 /F /AHx ID EF7633EF7633EF7633EF7633> EI Q'
   const streamBody=body=>'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'
@@ -49,6 +49,15 @@ function tinyPdf(){
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 13 0 R >>',
     streamBody('BT /F1 26 Tf 42 730 Td (Photo and electronic text) Tj ET\n'+picture),
   ]
+  if(extra){
+    const pages=['3 0 R','6 0 R','10 0 R','12 0 R']
+    for(let n=0;n<extra;n++){
+      const id=defs.length+1
+      pages.push(id+' 0 R')
+      defs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents '+(id+1)+' 0 R >>',stream('PDF archive folio '+(n+5)))
+    }
+    defs[1]='<< /Type /Pages /Kids ['+pages.join(' ')+'] /Count '+pages.length+' >>'
+  }
   let doc='%PDF-1.7\n', offset=[0]
   defs.forEach((object,i)=>{offset.push(Buffer.byteLength(doc));doc+=(i+1)+' 0 obj\n'+object+'\nendobj\n'})
   const table=Buffer.byteLength(doc)
@@ -185,13 +194,36 @@ try {
   const closePanel=()=>page.getByRole('button',{name:'关闭面板',exact:true}).click()
   const originalPdf=page.locator('.bk-pdf[data-ready=true]')
   const reflow=page.locator('.bk-pdf-prose')
+  const stream=bookPage.locator('.bk-pdf-stream')
+  await stream.getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
+  assert.equal(await bookPage.getAttribute('data-flow'),'continuous')
+  assert.ok(parseInt(await stream.getAttribute('data-mounted-pdf-pages'))<=8)
+  const vertical=async(dx)=>{
+    const from=dx<0?650:260
+    await touch('touchStart',[[190,from]])
+    for(let i=1;i<=10;i++){await touch('touchMove',[[190,from+dx*i/10]]);await page.waitForTimeout(24)}
+    await touch('touchEnd',[])
+  }
+  await vertical(-440)
+  await page.waitForFunction(()=>document.querySelector('.bk-reading-viewport')?.scrollTop>230)
+  const pageTwo=stream.locator('[data-pdf-section="1"]')
+  await page.waitForFunction(()=>{const v=document.querySelector('.bk-reading-viewport'),t=v?.querySelector('[data-pdf-section="1"]')?.getBoundingClientRect();return t&&t.top<v.getBoundingClientRect().bottom&&t.bottom>v.getBoundingClientRect().top})
+  await pageTwo.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-continuous.png')})
+  await vertical(-440)
+  await stream.locator('[data-pdf-section="2"] .bk-pdf[data-ready=true] canvas').waitFor()
+  await style().click()
+  await page.getByRole('button',{name:'左右翻页',exact:true}).click()
+  await closePanel()
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('spinbutton',{name:'页码'}).fill('1')
+  await page.getByRole('button',{name:'跳转',exact:true}).click()
   await reflow.getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
   assert.equal(await page.locator('.bk-page-controls output').textContent(),'25%')
   await style().click()
   const sizeBefore=await reflow.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))
   const size=page.getByRole('slider',{name:/字号/})
   await size.fill('27')
-  await page.getByRole('button',{name:'纵向滚动',exact:true}).click()
   await closePanel()
   assert.equal(await reflow.evaluate(e=>getComputedStyle(e).fontSize),'27px')
   assert.notEqual(sizeBefore,27)
@@ -199,12 +231,20 @@ try {
   await page.touchscreen.tap(195,390)
   await page.locator('.bk-reader[data-chrome=false][data-immersive=true] .bk-reading-status time').waitFor()
   const fullscreenHeight=(await bookPage.boundingBox()).height
+  await page.locator('.bk-reader').evaluate(e=>e.style.setProperty('--sat','42px'))
+  const pageStart=await reflow.getByText('First PDF test page',{exact:true}).boundingBox()
+  assert.ok(pageStart.y<=74,'immersive first text starts below the actual safe inset, without stacking a second gap')
+  await page.locator('.bk-reader').evaluate(e=>e.style.removeProperty('--sat'))
   assert.equal(await page.getByRole('button',{name:'版式',exact:true}).count(),0)
   await page.touchscreen.tap(195,390)
   await style().waitFor()
   assert.equal((await bookPage.boundingBox()).height,fullscreenHeight,'menu overlays content without resizing it')
   await page.touchscreen.tap(195,390)
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-focus.png')})
+  await page.touchscreen.tap(355,390)
+  await reflow.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await page.touchscreen.tap(26,390)
+  await reflow.getByText('First PDF test page',{exact:true}).waitFor()
   await swipe(-165)
   await reflow.getByText('Second PDF electronic page',{exact:true}).waitFor()
   await swipe(-165)
@@ -236,7 +276,37 @@ try {
   await closePanel()
   await originalPdf.getByText('Second PDF electronic page',{exact:true}).waitFor()
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-pdf.png')})
+  await page.touchscreen.tap(195,390)
+  await page.locator('.bk-reader[data-chrome=false]').waitFor()
+  await bookPage.focus()
+  await page.keyboard.press('Escape')
+  await page.locator('.bk-reader').waitFor({state:'detached'})
+  await page.getByRole('button',{name:'阅读 版式实验',exact:true}).waitFor()
+  await page.getByRole('button',{name:'阅读 版式实验',exact:true}).click()
+  await originalPdf.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await page.touchscreen.tap(195,390)
+  await style().click()
+  await page.keyboard.press('Escape')
+  await page.locator('.bk-appearance-panel').waitFor({state:'detached'})
   await page.getByRole('button',{name:'退出全屏',exact:true}).click()
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  await picker.setInputFiles({name:'长卷.pdf',mimeType:'application/pdf',buffer:tinyPdf(76)})
+  await page.getByRole('button',{name:'阅读 长卷',exact:true}).click()
+  await style().click()
+  await page.getByRole('button',{name:'连续滚动',exact:true}).click()
+  await page.getByRole('button',{name:'自适应',exact:true}).click()
+  await closePanel()
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('spinbutton',{name:'页码'}).fill('64')
+  await page.getByRole('button',{name:'跳转',exact:true}).click()
+  await bookPage.getByText('PDF archive folio 64',{exact:true}).waitFor()
+  await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='第 64 页'&&document.querySelector('.bk-reading-viewport')?.scrollTop>2000)
+  assert.ok(Number(await stream.getAttribute('data-mounted-pdf-pages'))<=8)
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-long-jump.png')})
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  await page.getByRole('button',{name:'阅读 长卷',exact:true}).click()
+  await bookPage.getByText('PDF archive folio 64',{exact:true}).waitFor()
+  assert.equal(await page.locator('.bk-reader-page').textContent(),'第 64 页')
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   await page.getByRole('button',{name:'阅读 读书地图',exact:true}).click()
   await page.getByRole('heading',{name:'中文目录',exact:true}).waitFor()
@@ -244,7 +314,7 @@ try {
   await page.getByRole('button',{name:'阅读 山间来信',exact:true}).click()
   await page.getByText(/树、流水和有风的夜晚/).waitFor()
   assert.deepEqual(bugs,[])
-  console.log('immersive controls, true touch swipe, original scan colors, pinch zoom, text reflow, PDF outline and mode switch, Markdown, TXT: PASS')
+  console.log('one-step immersive back, safe-area geometry, tap zones, vertical and horizontal PDF, 80-page jump and resume, scan pixels, pinch and reflow, Markdown, TXT: PASS')
 } catch(err) {
   if(page&&process.env.EBOOK_SCREENSHOTS){
     await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-ui-failure.png')}).catch(()=>{})

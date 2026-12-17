@@ -92,13 +92,13 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
         const content=await page.getTextContent()
         return content.items.map(item=>'str' in item?item.str:'').join('')
       },
-      async renderPdf({index,canvas,layer,width,height,zoom,signal}){
+      async renderPdf({index,canvas,layer,width,height,zoom,pixelBudget,signal}){
         const page=await pdf.getPage(index+1)
         if(signal.aborted)return
         const base=page.getViewport({scale:1})
         const fit=Math.min(Math.max(120,width)/base.width,height?Math.max(120,height)/base.height:Infinity)
         const viewport=page.getViewport({scale:fit*zoom})
-        const maxPixels=12_000_000
+        const maxPixels=pixelBudget??12_000_000
         const ratio=Math.min(window.devicePixelRatio||1,2.4,Math.sqrt(maxPixels/(viewport.width*viewport.height)),4096/Math.max(viewport.width,viewport.height))
         canvas.width=Math.max(1,Math.floor(viewport.width*ratio));canvas.height=Math.max(1,Math.floor(viewport.height*ratio))
         canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px'

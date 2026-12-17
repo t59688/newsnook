@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, ListTree, Maximize, Minimize, Minus, Plus, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, ListTree, Maximize, Minimize, Minus, MoveHorizontal, MoveVertical, Plus, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
 import { markTheme, useBookPreference } from './preference'
 import { capturedSelection, drawBookHighlights, locateTextOffset, type TextAnchor } from './annotationDom'
-import { Capacitor } from '@capacitor/core'
+import { PdfStream, type PdfJump } from './PdfStream'
 import { ReadingStatus } from './ReadingWindow'
 import { useReadingWindow } from './useReadingWindow'
 import { boundPdfZoom, readingGesture } from './readerInteraction'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import { BookPanel } from './BookPanel'
 import { openEbookSession } from './importBooks'
-import { clampPlace, formatProgress, textMatches, type Annotation, type Book, type MarkColor, type ReaderPreference } from './model'
+import { clampPlace, formatProgress, textMatches, type Annotation, type Book, type MarkColor, type ReaderPreference, type ReadingPlace } from './model'
 import { booksRepository } from './repository'
 import type { BookChapter, BookSession } from './formats/contracts'
 
@@ -50,17 +50,19 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const [query,setQuery]=useState(''), [finds,setFinds]=useState<SearchResult[]>([]), [searching,setSearching]=useState(false)
   const [searchProgress,setSearchProgress]=useState(0), [selectedHit,setSelectedHit]=useState<SearchResult|null>(null)
   const [goto,setGoto]=useState('')
+  const [appearanceTab,setAppearanceTab]=useState<'layout'|'comfort'>('layout')
   const [readerChrome,setReaderChrome]=useState(!prefs.immersed)
   const [immersive,setImmersive]=useState(prefs.immersed)
   const [pdfPage,setPdfPage]=useState<{index:number;content:PdfReadingPage}|null>(null)
   const [pdfFit,setPdfFit]=useState<'width'|'page'>('width')
-  const reader=useRef<HTMLElement>(null)
   useReadingWindow(immersive,prefs.keepAwake)
   const [password,setPassword]=useState<{wrong:boolean;value:string}|null>(null)
   const passwordReply=useRef<((p:string|undefined)=>void)|null>(null)
   const viewport=useRef<HTMLDivElement>(null), prose=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null), textLayer=useRef<HTMLDivElement>(null)
   const position=useRef(book.place), jump=useRef<Jump|null>({fraction:book.place.fraction,offset:book.place.textOffset})
+  const [pdfRequest,setPdfRequest]=useState<PdfJump|null>(null)
+  const pdfSequence=useRef(0), notePosition=useRef<ReadingPlace|null>(null)
   const hasPosition=useRef(false)
   const pendingSave=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const pointer=useRef<{x:number;y:number;at:number;id:number}|null>(null)
@@ -70,11 +72,13 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const isPdf=book.format==='pdf'
   const pdfContent=pdfPage?.index===index?pdfPage.content:undefined
   const pdfReflow=isPdf&&prefs.pdfMode==='auto'&&pdfContent?.mode==='text'
+  const continuous=isPdf&&prefs.pdfFlow==='continuous'
   const modeResolved=!isPdf||prefs.pdfMode==='original'||Boolean(pdfContent)
-  const fixed=isPdf&&!pdfReflow, paged=!fixed&&prefs.flow==='page'
+  const fixed=isPdf&&!pdfReflow, paged=!isPdf&&prefs.flow==='page'
+  const readPercent=(place:ReadingPlace,n:number)=>formatProgress(isPdf&&!continuous?{...place,fraction:1}:place,n)
   const title=session?.title(index)||book.title
   const count=session?.count??0
-  const progress= !session ? book.progress : formatProgress({section:index,fraction:isPdf?1:fraction},session.count)
+  const progress= !session ? book.progress : readPercent({section:index,fraction},session.count)
   const bookmark=annotations.find(a=>a.kind==='bookmark'&&a.place.section===index&&
     (isPdf||Math.abs(a.place.fraction-fraction)<0.075))
   const updateMarks=useCallback(async()=>setAnnotations(await booksRepository.annotations(book.id)),[book.id])
@@ -109,9 +113,9 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   const savePosition=useCallback(()=>{
     if(!hasPosition.current || !session)return
     const place={...position.current}
-    void booksRepository.update(book.id,{place,progress:formatProgress(isPdf?{...place,fraction:1}:place,session.count),openedAt:Date.now()})
+    void booksRepository.update(book.id,{place,progress:formatProgress(isPdf&&!continuous?{...place,fraction:1}:place,session.count),openedAt:Date.now()})
       .catch(()=>setStatus('阅读位置未保存，请检查设备存储。'))
-  },[book.id,isPdf,session])
+  },[book.id,isPdf,continuous,session])
 
   useEffect(()=>{
     const onHidden=()=>{if(document.visibilityState==='hidden')savePosition()}
@@ -124,14 +128,28 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     }
   },[savePosition])
 
+  const onContinuousPlace=useCallback((place:ReadingPlace)=>{
+    hasPosition.current=true
+    position.current=place
+    setIndex(place.section);setFraction(place.fraction)
+    clearTimeout(pendingSave.current)
+    pendingSave.current=setTimeout(savePosition,260)
+  },[savePosition])
+
   const move=useCallback((to:number,next:Jump={fraction:0},layoutOnly=false)=>{
     if(!session)return
     const safe=Math.min(session.count-1,Math.max(0,to|0))
-    jump.current=next
     if(!layoutOnly){
-      setSelection(null)
+      setSelection(null);notePosition.current=null
       window.getSelection()?.removeAllRanges()
     }
+    if(continuous){
+      const place={section:safe,fraction:next.fraction,textOffset:next.offset}
+      setPdfRequest({seq:++pdfSequence.current,section:safe,fraction:next.fraction,offset:next.offset})
+      onContinuousPlace(place)
+      return
+    }
+    jump.current=next
     if(safe!==index){
       hasPosition.current=false
       position.current={section:safe,fraction:next.fraction,textOffset:next.offset}
@@ -153,7 +171,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       setFraction(actual)
       savePosition()
     }
-  },[index,fixed,paged,session,savePosition])
+  },[index,fixed,paged,session,savePosition,continuous,onContinuousPlace])
 
   useEffect(()=>{
     if(!session||isPdf)return
@@ -176,11 +194,12 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   },[index,session])
 
   useEffect(()=>{
-    if(pdfReflow){setLoading(false);setError('')}
-  },[pdfReflow,index])
+    if(continuous&&session||pdfReflow){setLoading(false);setError('')}
+    if(continuous&&session){hasPosition.current=true}
+  },[pdfReflow,continuous,index,session])
 
   useEffect(()=>{
-    if(!fixed||!modeResolved||!session?.renderPdf||!canvas.current||!textLayer.current||width<100)return
+    if(continuous||!fixed||!modeResolved||!session?.renderPdf||!canvas.current||!textLayer.current||width<100)return
     const controller=new AbortController()
     setLoading(true);setError('');setSelection(null)
     const args={index,canvas:canvas.current,layer:textLayer.current,width:width-18,height:pdfFit==='page'?height-20:undefined,zoom,signal:controller.signal}
@@ -189,21 +208,21 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       setLoading(false)
     }).catch((err:unknown)=>{if(!controller.signal.aborted){setError(progressMessage(err));setLoading(false)}})
     return ()=>controller.abort()
-  },[fixed,modeResolved,index,session,width,height,pdfFit,zoom])
+  },[continuous,fixed,modeResolved,index,session,width,height,pdfFit,zoom])
 
   useLayoutEffect(()=>{
-    if(loading||error||!session)return
+    if(continuous||loading||error||!session)return
     const root=fixed?textLayer.current:prose.current
     if(!root)return
     const active=annotations.filter(a=>a.place.section===index && a.kind!=='bookmark')
     drawBookHighlights(root,[...(selectedHit&&selectedHit.section===index?[{from:selectedHit.start,to:selectedHit.end,color:'search'}]:[]),...active])
     if(jump.current)move(index,jump.current,true)
     else if(!hasPosition.current)move(index,{fraction:position.current.fraction,offset:position.current.textOffset},true)
-  },[annotations,chapter,error,fixed,index,loading,move,pdfContent,prefs.size,prefs.lineHeight,prefs.margin,prefs.font,selectedHit,session])
+  },[annotations,chapter,continuous,error,fixed,index,loading,move,pdfContent,prefs.size,prefs.lineHeight,prefs.margin,prefs.font,selectedHit,session])
 
   const scrollChanged=()=>{
     const root=viewport.current
-    if(!root||loading||!hasPosition.current)return
+    if(continuous||!root||loading||!hasPosition.current)return
     const f=getFraction(root,paged)
     position.current={section:index,fraction:f}
     setFraction(f);clearTimeout(pendingSave.current)
@@ -214,6 +233,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     if(!session||loading||!viewport.current)return
     const root=viewport.current
     const motion=prefs.motion==='smooth'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'
+    if(continuous&&!turnPdfPage){root.scrollBy({top:root.clientHeight*.86*direction,behavior:motion});return}
     if(!turnPdfPage&&paged){
       const x=root.scrollLeft, jumpX=root.clientWidth*direction
       if(direction>0?x < root.scrollWidth-root.clientWidth-4:x>4){root.scrollBy({left:jumpX,behavior:motion});return}
@@ -228,13 +248,20 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
 
   useEffect(()=>{
     const readSelection=()=>{
-      const node=fixed?textLayer.current:prose.current
+      const selected=window.getSelection()
+      const origin=selected?.anchorNode instanceof Element?selected.anchorNode:selected?.anchorNode?.parentElement
+      const rendered=origin?.closest<HTMLElement>('[data-pdf-section] [data-ebook-words]')
+      const node=continuous?rendered:fixed?textLayer.current:prose.current
       const next=node&&capturedSelection(node)
-      if(next)setSelection(next)
+      if(next){
+        const section=Number(rendered?.closest<HTMLElement>('[data-pdf-section]')?.dataset.pdfSection)
+        notePosition.current=continuous&&Number.isInteger(section)?{section,fraction:section===position.current.section?position.current.fraction:0,textOffset:next.from}:null
+        setSelection(next)
+      }
     }
     document.addEventListener('selectionchange',readSelection)
     return ()=>document.removeEventListener('selectionchange',readSelection)
-  },[fixed])
+  },[continuous,fixed])
 
   useEffect(()=>{
     if(!session||!query.trim()||sheet!=='search'){setSearching(false);return}
@@ -258,35 +285,21 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   },[query,session,sheet])
 
   const setFocusMode=(active:boolean)=>{
+    jump.current={fraction:position.current.fraction,offset:position.current.textOffset}
     setImmersive(active);setReaderChrome(!active);update({immersed:active})
-    if(!active&&document.fullscreenElement===reader.current)void document.exitFullscreen().catch(()=>{})
   }
   const toggleControls=()=>{
     if(!immersive){setFocusMode(true);return}
     setReaderChrome(visible=>!visible)
     viewport.current?.focus({preventScroll:true})
   }
-  const fullscreenAction=()=>{
-    if(immersive){setFocusMode(false);return}
-    setFocusMode(true)
-    if(!Capacitor.isNativePlatform()&&!document.fullscreenElement)
-      void reader.current?.requestFullscreen?.().catch(()=>{})
-  }
-  const close=()=>{
-    savePosition()
-    if(document.fullscreenElement===reader.current)void document.exitFullscreen().catch(()=>{})
-    onClose()
-  }
+  const fullscreenAction=()=>setFocusMode(!immersive)
+  const close=()=>{savePosition();onClose()}
   const hideSheet=()=>{setSheet(null);setEditItem(null)}
-  const returnOneLevel=()=>{
-    if(immersive&&!readerChrome)setReaderChrome(true)
-    else if(immersive)setFocusMode(false)
-    else close()
-  }
   useHardwareBackLayer(true,()=>{
     if(password){passwordReply.current?.(undefined);passwordReply.current=null;setPassword(null);return true}
     if(sheet){hideSheet();return true}
-    returnOneLevel();return true
+    close();return true
   })
   const put=async(item:Annotation)=>{
     try{await booksRepository.putAnnotation(item);await updateMarks();setStatus(item.kind==='bookmark'?'书签已保存。':item.kind==='note'?'笔记已保存。':'划线已保存。')}
@@ -297,8 +310,8 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     catch(err){setStatus(progressMessage(err))}
   }
   const makeAnnotation=(kind:Annotation['kind'], explicit?:TextAnchor):Annotation=>({
-    id:crypto.randomUUID(),bookId:book.id,kind,createdAt:Date.now(),label:title,
-    place:{...position.current},...explicit,color:noteColor,
+    id:crypto.randomUUID(),bookId:book.id,kind,createdAt:Date.now(),label:session?.title((explicit?notePosition.current:null)?.section??position.current.section)||title,
+    place:{...((explicit?notePosition.current:null)??position.current)},...explicit,color:noteColor,
   })
   const saveHighlight=()=>{
     if(selection)void put(makeAnnotation('highlight',selection))
@@ -327,7 +340,11 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       return
     }
     jump.current={fraction:position.current.fraction,offset:position.current.textOffset}
-    if(patch.pdfMode){setSelection(null);window.getSelection()?.removeAllRanges()}
+    if(patch.pdfMode||patch.pdfFlow){
+      setSelection(null);notePosition.current=null
+      window.getSelection()?.removeAllRanges()
+    }
+    if(patch.pdfFlow==='continuous')setPdfRequest(null)
     update(patch)
   }
   const linkClick=(event:MouseEvent)=>{
@@ -364,13 +381,13 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     const [a,b]=Array.from(event.touches)
     const next=boundPdfZoom(zoom*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.current.distance)
     pinch.current.next=next
-    canvas.current?.parentElement?.style.setProperty('--bk-pinch-preview',String(next/zoom))
+    pinchSurface()?.style.setProperty('--bk-pinch-preview',String(next/zoom))
   }
   const endPinch=(commit:boolean)=>{
     if(!pinch.current)return
     const {next}=pinch.current
     pinch.current=null
-    canvas.current?.parentElement?.style.removeProperty('--bk-pinch-preview')
+    pinchSurface()?.style.removeProperty('--bk-pinch-preview')
     if(commit)setPdfScale(next)
   }
   const finishPagedGesture=(event:TouchEvent<HTMLDivElement>)=>{
@@ -385,6 +402,7 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
     const target=Math.min(from.max,Math.max(0,(Math.round(from.scroll/root.clientWidth)+(dx<0?1:-1))*root.clientWidth))
     root.scrollTo({left:target,behavior:motion})
   }
+  const pinchSurface=()=>continuous?viewport.current?.querySelector<HTMLElement>('[data-pdf-section="'+position.current.section+'"] .bk-pdf'):canvas.current?.parentElement
   const dismissPassword=(value?:string)=>{passwordReply.current?.(value);passwordReply.current=null;setPassword(null)}
   const variables={
     '--bk-size':prefs.size+'px','--bk-line':prefs.lineHeight,'--bk-inset':prefs.margin+'px','--bk-dim':1-prefs.brightness/100,
@@ -392,11 +410,11 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
   } as CSSProperties
   const sheetTitle=sheet==='toc'?'目录与导航':sheet==='search'?'查找正文':sheet==='marks'?'书签和笔记':sheet==='style'?'阅读设置':editItem?'编辑笔记':'写笔记'
   const canStep=Boolean(session&&!error)
-  return createPortal(<section ref={reader} className={'bk-reader '+markTheme(prefs)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
+  return createPortal(<section className={'bk-reader '+markTheme(prefs)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
     data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
       if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement||sheet||password)return
       if(['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(event.key)){event.preventDefault();step(event.key==='ArrowRight'||event.key==='PageDown'?1:-1,isPdf&&event.key.startsWith('Arrow'))}
-      if(event.key==='Escape')returnOneLevel()
+      if(event.key==='Escape'){event.preventDefault();close()}
       if(event.key.toLowerCase()==='f')fullscreenAction()
       if(event.key.toLowerCase()==='m')toggleControls()
     }}>
@@ -410,11 +428,11 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
       <button className="bk-icon" onClick={fullscreenAction} aria-label={immersive?'退出全屏':'全屏阅读'}>{immersive?<Minimize size={19}/>:<Maximize size={19}/>}</button></div>
     </header>
 
-    <div ref={viewport} className={'bk-reading-viewport '+(paged?'bk-pages ':'')+(fixed?'bk-fixed':'')} data-flow={paged?'pages':'scroll'} data-pdf-pan={fixed&&zoom>1}
+    <div ref={viewport} className={'bk-reading-viewport '+(paged?'bk-pages ':'')+(fixed?'bk-fixed ':'')+(continuous?'bk-continuous':'')} data-flow={continuous?'continuous':paged?'pages':'scroll'} data-pdf-pan={isPdf&&zoom>1}
       onScroll={scrollChanged} tabIndex={0} aria-label="正文阅读区域"
       onTouchStart={startPinch} onTouchMove={movePinch} onTouchEnd={e=>{if(e.touches.length<2)endPinch(true);finishPagedGesture(e)}} onTouchCancel={()=>{endPinch(false);pagedTouch.current=null}}
       onPointerDown={e=>{
-        if(selection)setSelection(null)
+        if(selection){setSelection(null);notePosition.current=null}
         if(e.isPrimary && e.button===0)pointer.current={x:e.clientX,y:e.clientY,at:performance.now(),id:e.pointerId}
       }}
       onPointerUp={e=>{
@@ -423,14 +441,16 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         pointer.current=null
         const rect=e.currentTarget.getBoundingClientRect()
         const intent=readingGesture(from,{x:e.clientX,y:e.clientY},(e.clientX-rect.left)/rect.width,{
-          canSwipe:e.pointerType==='touch'&&isPdf&&!paged&&(!fixed||zoom===1),
-          tapTurn:prefs.tapTurn,held:performance.now()-from.at>420,
+          canSwipe:e.pointerType==='touch'&&isPdf&&!continuous&&(!fixed||zoom===1),
+          tapTurn:(paged||isPdf&&!continuous&&(!fixed||zoom===1))||prefs.tapTurn,held:performance.now()-from.at>420,
           blocked:Boolean(selection||window.getSelection()?.toString()||((e.target as Element).closest('a,button'))||(e.pointerType==='touch'&&chainedTouch.current)),
         })
         if(intent==='controls')toggleControls()
-        if(intent==='previous'||intent==='next')step(intent==='next'?1:-1,isPdf&&Math.abs(e.clientX-from.x)>30)
+        if(intent==='previous'||intent==='next')step(intent==='next'?1:-1,isPdf&&!continuous)
       }} onPointerCancel={()=>{pointer.current=null}}>
-      {fixed ? <div className="bk-pdf" data-ready={!loading}><canvas ref={canvas} role="img" aria-label={title}/><div className="textLayer" ref={textLayer}/></div>
+      {continuous&&session?<PdfStream session={session} viewport={viewport} width={width} height={height} start={position.current}
+        request={pdfRequest} marks={annotations} hit={selectedHit} mode={prefs.pdfMode} zoom={zoom} fitPage={pdfFit==='page'} onPlace={onContinuousPlace}/>
+      :fixed ? <div className="bk-pdf" data-ready={!loading}><canvas ref={canvas} role="img" aria-label={title}/><div className="textLayer" ref={textLayer}/></div>
         : (pdfReflow||chapter)&&<div key={index} className={'bk-reading-prose '+(pdfReflow?'bk-pdf-prose':'')} ref={prose} onClick={linkClick} dangerouslySetInnerHTML={{__html:pdfContent?.mode==='text'?pdfContent.html:chapter?.html??''}}/>}
       {loading&&<p className="bk-loading" role="status">正在载入正文…</p>}
       {error&&<div className="bk-reading-error"><BookOpenText size={27}/><h2>暂时无法阅读</h2><p>{error}</p><button className="bk-btn" onClick={()=>setRetry(r=>r+1)}>重新打开</button></div>}
@@ -446,16 +466,16 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         <label><span className="bk-reader-page" title={title}>{isPdf?title:index+1+' / '+(count||'—')}</span>
           <input type="range" aria-label="跳转阅读进度" min="0" max={Math.max(count*100-1,1)} value={Math.min(Math.max(count*100-1,1),index*100+Math.floor(fraction*99))} disabled={!canStep}
             onChange={e=>{
-              const next=Number(e.target.value);move(Math.floor(next/100),{fraction:isPdf?0:(next%100)/99})
+              const next=Number(e.target.value);move(Math.floor(next/100),{fraction:isPdf&&!continuous?0:(next%100)/99})
             }}/><output>{progress}%</output></label>
         <button className="bk-icon" aria-label="向后翻页" disabled={!canStep} onClick={()=>step(1,isPdf)}><ChevronRight size={22}/></button>
       </div>
-      <div className="bk-reader-tools">
+      <nav className="bk-reader-tools" aria-label="阅读工具">
         <button onClick={()=>setSheet('toc')}><ListTree size={19}/>目录</button>
         <button onClick={()=>setSheet('search')}><Search size={19}/>查找</button>
         <button onClick={()=>setSheet('marks')}><Bookmark size={19}/>标记{annotations.length>0&&<small>{annotations.length}</small>}</button>
-        <button onClick={()=>setSheet('style')}><Settings2 size={19}/>版式</button>
-      </div>
+        <button onClick={()=>{setAppearanceTab('layout');setSheet('style')}}><Settings2 size={18}/>版式</button>
+      </nav>
     </footer>
     <div className="bk-reader-dim" aria-hidden />
     <BookReaderNotice message={status} onClear={setStatus}/>
@@ -504,7 +524,16 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
         <button className="bk-btn bk-primary" disabled={!note.trim()} onClick={saveNote}>保存笔记</button>
       </div>}
       {sheet==='style'&&<div className="bk-style">
-        {isPdf&&<fieldset><legend>PDF 阅读模式</legend><div className="bk-segments">
+        <div className="bk-settings-nav" aria-label="设置分组">
+          <button aria-pressed={appearanceTab==='layout'} onClick={()=>setAppearanceTab('layout')}>版式与纸张</button>
+          <button aria-pressed={appearanceTab==='comfort'} onClick={()=>setAppearanceTab('comfort')}>亮度与手势</button>
+        </div>
+        {appearanceTab==='layout'?<>
+        {isPdf&&<fieldset><legend>页面浏览</legend><div className="bk-segments bk-view-modes">
+          <button aria-pressed={continuous} onClick={()=>changePrefs({pdfFlow:'continuous'})}><MoveVertical size={16}/>连续滚动</button>
+          <button aria-pressed={!continuous} onClick={()=>changePrefs({pdfFlow:'single'})}><MoveHorizontal size={16}/>左右翻页</button>
+        </div></fieldset>}
+        {isPdf&&<fieldset><legend>PDF 文字</legend><div className="bk-segments">
           <button aria-pressed={prefs.pdfMode==='auto'} onClick={()=>changePrefs({pdfMode:'auto'})}>自适应</button>
           <button aria-pressed={prefs.pdfMode==='original'} onClick={()=>changePrefs({pdfMode:'original'})}>保留原版</button>
         </div><p className="bk-style-hint">{pdfReflow?'本页支持文字重排，字号、行距和纸张即时生效。':
@@ -519,8 +548,8 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
           <label className="bk-range">字号<input type="range" min="13" max="34" value={prefs.size} onChange={e=>changePrefs({size:+e.target.value})}/><output>{prefs.size}</output></label>
           <label className="bk-range">行距<input type="range" min="1.25" max="2.45" step=".05" value={prefs.lineHeight} onChange={e=>changePrefs({lineHeight:+e.target.value})}/><output>{prefs.lineHeight.toFixed(2)}</output></label>
           <label className="bk-range">页边<input type="range" min="12" max="58" value={prefs.margin} onChange={e=>changePrefs({margin:+e.target.value})}/><output>{prefs.margin}</output></label>
-          <fieldset><legend>阅读方式</legend><div className="bk-segments">{([['scroll','纵向滚动'],['page','左右翻页']] as const).map(([flow,label])=>
-            <button key={flow} aria-pressed={prefs.flow===flow} onClick={()=>changePrefs({flow})}>{label}</button>)}</div></fieldset>
+          {!isPdf&&<fieldset><legend>页面浏览</legend><div className="bk-segments bk-view-modes">{([['scroll','纵向滚动'],['page','左右翻页']] as const).map(([flow,label])=>
+            <button key={flow} aria-pressed={prefs.flow===flow} onClick={()=>changePrefs({flow})}>{label}</button>)}</div></fieldset>}
         </>}
         {fixed&&<fieldset><legend>页面缩放</legend>
           <div className="bk-segments"><button aria-pressed={pdfFit==='width'} onClick={()=>{jump.current={fraction:position.current.fraction};setPdfFit('width');setZoom(1)}}>适应宽度</button>
@@ -529,11 +558,13 @@ export default function BookReader({book,onClose}:{book:Book;onClose:()=>void}){
             <output aria-label="PDF 缩放比例">{Math.round(zoom*100)}%</output>
             <button className="bk-icon" aria-label="放大 PDF" disabled={zoom>=4} onClick={()=>setPdfScale(zoom+.25)}><Plus size={18}/></button></div>
         </fieldset>}
+        </>:<>
         <label className="bk-range">阅读亮度<input type="range" min="32" max="100" value={prefs.brightness} onChange={e=>update({brightness:+e.target.value})}/><output>{prefs.brightness}%</output></label>
         <fieldset><legend>切换动画</legend><div className="bk-segments">{([['smooth','轻滑'],['off','无动画']] as const).map(([motion,label])=>
           <button key={motion} aria-pressed={prefs.motion===motion} onClick={()=>update({motion})}>{label}</button>)}</div></fieldset>
-        <label className="bk-switch"><span>轻点屏幕两侧翻页</span><input type="checkbox" role="switch" checked={prefs.tapTurn} onChange={e=>update({tapTurn:e.target.checked})}/></label>
+        {(continuous||!isPdf&&!paged)&&<label className="bk-switch"><span>轻点两侧跳过一屏</span><input type="checkbox" role="switch" checked={prefs.tapTurn} onChange={e=>update({tapTurn:e.target.checked})}/></label>}
         <label className="bk-switch"><span>阅读时保持亮屏</span><input type="checkbox" role="switch" checked={prefs.keepAwake} onChange={e=>update({keepAwake:e.target.checked})}/></label>
+        </>}
       </div>}
     </BookPanel>}
   </section>,document.body)

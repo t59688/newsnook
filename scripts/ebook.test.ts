@@ -1,4 +1,5 @@
 import { analyzePdfText } from '../src/features/ebook/formats/pdfReadingText'
+import { pdfAt, pdfOffsets, pdfPlace, pdfTop, pdfWindow } from '../src/features/ebook/pdfStreamLayout'
 import { boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -65,4 +66,18 @@ test('reader gestures separate center taps, PDF swipes, scroll and text selectio
   assert.equal(readingGesture(from,from,.5,{...options,held:true}),null)
   assert.equal(boundPdfZoom(5),4)
   assert.equal(boundPdfZoom(.6),1)
+})
+
+test('continuous PDF jumps support thousands of pages with a bounded active canvas window',()=>{
+  const estimated=pdfOffsets(2060,470,new Map())
+  const measured=pdfOffsets(2060,470,new Map([[4,900],[8,70],[1055,754]]))
+  const place={section:1055,fraction:.15}
+  const y=pdfTop(measured,place)
+  assert.equal(pdfAt(measured,y),1055)
+  assert.equal(pdfPlace(measured,y,820).section,1055)
+  assert.ok(Math.abs(pdfPlace(measured,y,820).fraction-.15)<.001)
+  assert.equal(pdfAt(measured,measured.at(-1)!),2059)
+  assert.ok(pdfWindow(measured,y,820).includes(1055))
+  assert.ok(pdfWindow(measured,y,5000).length<=8)
+  assert.ok(pdfTop(estimated,place)!==y)
 })
