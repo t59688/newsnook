@@ -1,6 +1,7 @@
+import './pdfPromiseCompat.mjs'
 import { AnnotationMode, GlobalWorkerOptions, OPS, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { analyzePdfText, type PdfReadingPage } from './pdfReadingText'
-import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url'
+import workerUrl from 'virtual:newsnook-pdf-worker'
 import type { BookSession, ContentsEntry, RequestPdfPassword } from './contracts'
 
 const packageFiles=import.meta.glob<string>('/node_modules/pdfjs-dist/{cmaps,standard_fonts,wasm}/*.{bcmap,pfb,ttf,wasm}',{

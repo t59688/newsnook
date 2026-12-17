@@ -91,11 +91,21 @@ try {
     await touch('touchEnd',[])
   }
   await page.route('https://ebook-canary.invalid/**',route=>{canaries.push(route.request().url());return route.abort()})
+  if(process.env.EBOOK_TEST_PDF_WORKER_FAILURE==='1')await page.addInitScript(()=>{
+    const WorkerNative=window.Worker
+    window.Worker=class extends WorkerNative {
+      constructor(url,options){
+        if(String(url).includes('pdfCompatWorker'))throw new DOMException('PDF Worker disabled by test','NotSupportedError')
+        super(url,options)
+      }
+    }
+  })
   await page.route('**/api/**',route=>route.fulfill({status:200,contentType:'application/rss+xml',body:'<rss version="2.0"><channel><title>Book test</title></channel></rss>'}))
   await page.addInitScript(()=>{
     for(const key of ['splash-seen','tour-seen','scheme-onboarding-seen','sync-onboarding-seen'])
       localStorage.setItem('newsnook:'+key,'true')
   })
+  if(process.env.EBOOK_LEGACY_PROMISE==='1')await page.addInitScript(()=>{delete Promise.withResolvers})
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
   const books=()=>page.locator('[data-surface="tabbar"]').getByRole('button',{name:'书架',exact:true})
   await books().click()

@@ -119,6 +119,8 @@ newsnook/
 
 ### 5.1 改动原则
 
+- Android 用户可见功能、交互、原生桥接或 WebView 兼容改动，交付前必须安装实际构建的调试 APK，在 **MuMu** 中验证变更路径，记录 Android/WebView 版本、APK SHA-256、结果和截图。桌面 Chromium 触屏仿真、Gradle 编译与验签不能替代此步骤。电子书须执行 `npm run test:ebook-mumu -- <APK>`；操作见 [`docs/ebook-reader.md`](./docs/ebook-reader.md)。
+
 - **最小必要改动**：只改完成当前任务所需的文件；不顺手重构、不批量格式化无关代码。
 - **保护调试数据**：有用户数据的设备/模拟器只用 `adb install -r` 覆盖安装；禁止对该目标运行 `connectedAndroidTest`（UTP 可能卸载目标包）、`adb uninstall` 或 `pm clear`。设备测试使用独立空白 AVD 或隔离包名；更新前先做私有数据备份。
 - **融入现有结构**：复用已有模块、命名、错误处理与测试风格；优先扩展（新 Provider / 新 kind）而非改核心路径。

@@ -30,7 +30,12 @@ function BookReaderNotice({message,onClear}:{message:string;onClear:(s:string)=>
   return <p className={message?'bk-reader-notice':'bk-sr'} role="status">{message}</p>
 }
 const colorNames:Record<MarkColor,string>={amber:'琥珀',jade:'青玉',peach:'浅桃'}
-const progressMessage=(err:unknown)=>err instanceof Error?err.message:'暂时无法读取此书。'
+function progressMessage(err:unknown){
+  const message=err instanceof Error?err.message:'暂时无法读取此书。'
+  if(/\.withResolvers is not a function|failed to fetch dynamically imported module/i.test(message))
+    return '此设备的阅读组件暂不可用。请更新 Android System WebView 或浏览器后重试。'
+  return message
+}
 
 function readingSize(root:HTMLElement,paged:boolean){return paged ? root.scrollWidth-root.clientWidth : root.scrollHeight-root.clientHeight}
 function getFraction(root:HTMLElement,paged:boolean){

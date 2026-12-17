@@ -1,3 +1,4 @@
+import { installPdfPromiseCompat } from '../src/features/ebook/formats/pdfPromiseCompat.mjs'
 import { analyzePdfText } from '../src/features/ebook/formats/pdfReadingText'
 import { pdfAt, pdfOffsets, pdfPlace, pdfTop, pdfWindow } from '../src/features/ebook/pdfStreamLayout'
 import { boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
@@ -80,4 +81,22 @@ test('continuous PDF jumps support thousands of pages with a bounded active canv
   assert.ok(pdfWindow(measured,y,820).includes(1055))
   assert.ok(pdfWindow(measured,y,5000).length<=8)
   assert.ok(pdfTop(estimated,place)!==y)
+})
+
+test('PDF compatibility fills missing Promise.withResolvers without replacing native semantics',async()=>{
+  class OldPromise<T> extends Promise<T> {}
+  Object.defineProperty(OldPromise,'withResolvers',{value:undefined,configurable:true})
+  installPdfPromiseCompat(OldPromise)
+  const old=OldPromise as typeof OldPromise & {withResolvers:()=>{promise:Promise<string>;resolve:(s:string)=>void;reject:(reason:unknown)=>void}}
+  const pending=old.withResolvers()
+  assert.ok(pending.promise instanceof OldPromise)
+  assert.equal(Object.getOwnPropertyDescriptor(old,'withResolvers')?.enumerable,false)
+  pending.resolve('PDF ready')
+  assert.equal(await pending.promise,'PDF ready')
+  const rejected=old.withResolvers()
+  rejected.reject(new Error('PDF failed'))
+  await assert.rejects(rejected.promise,/PDF failed/)
+  const original=old.withResolvers
+  installPdfPromiseCompat(old)
+  assert.equal(old.withResolvers,original)
 })

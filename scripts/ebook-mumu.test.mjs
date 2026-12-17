@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { pdfFixtureInk } from './fixtures/ebook-mumu-png.mjs'
+import { mumuPdf } from './fixtures/ebook-mumu-pdf.mjs'
+
+const packageName='com.aizeek.newsnook.debug'
+const apk=process.argv[2]
+assert.ok(apk&&existsSync(apk),'Usage: npm run test:ebook-mumu -- <CloudDebug.apk>')
+const sdk=process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT
+const adb=process.env.EBOOK_MUMU_ADB||(sdk?join(sdk,'platform-tools','adb.exe'):'adb')
+const aapt=process.env.EBOOK_MUMU_AAPT
+assert.ok(aapt&&existsSync(aapt),'Set EBOOK_MUMU_AAPT to Android SDK build-tools aapt.exe to verify this is the debug package.')
+const manager=process.env.EBOOK_MUMU_MANAGER
+assert.ok(manager&&existsSync(manager),'Set EBOOK_MUMU_MANAGER to the installed MuMuManager.exe.')
+const index=process.env.EBOOK_MUMU_INDEX||'0'
+const command=(file,args,encoding='utf8')=>execFileSync(file,args,{encoding,timeout:60_000,maxBuffer:32*1024*1024,windowsHide:true,stdio:['ignore','pipe','pipe']})
+const appId=/^package: name='([^']+)'/m.exec(command(aapt,['dump','badging',apk]))?.[1]
+assert.equal(appId,packageName,'Refusing to install any package other than the isolated NewsNook debug app.')
+const deviceInfo=JSON.parse(command(manager,['info','-v','all']).trim())[index]
+assert.ok(deviceInfo?.is_android_started,'Start the selected MuMu instance before running this mandatory device check.')
+assert.ok(['127.0.0.1','localhost'].includes(deviceInfo.adb_host_ip)&&Number.isInteger(deviceInfo.adb_port),'No local MuMu ADB endpoint.')
+const serial='127.0.0.1:'+deviceInfo.adb_port
+command(adb,['connect',serial])
+const device=(...args)=>command(adb,['-s',serial,...args])
+assert.equal(device('get-state').trim(),'device')
+const provider=device('shell','dumpsys','webviewupdate').match(/Current WebView package \(name, version\): \(([^)]+)\)/)?.[1]??'unavailable'
+const android=device('shell','getprop','ro.build.version.release').trim()
+const artifact=process.env.EBOOK_MUMU_ARTIFACTS||mkdtempSync(join(tmpdir(),'newsnook-mumu-'))
+mkdirSync(artifact,{recursive:true})
+const runId=process.env.EBOOK_MUMU_FIXTURE_ID||String(Date.now())
+assert.match(runId,/^\d{8,20}$/)
+const title='NewsNook-QA-'+runId
+const file=title+'.pdf', local=join(artifact,file), remote='/sdcard/Download/'+file
+const trace={serial,android,provider,fixture:file,apk:basename(apk),checks:[]}
+const ack=label=>{trace.checks.push(label);console.log(label+': PASS')}
+const appVersion=command(aapt,['dump','badging',apk]).match(/versionName='([^']+)'/)?.[1]
+const localSha=createHash('sha256').update(readFileSync(apk)).digest('hex')
+let inQaBook=false
+const xmlPath='/data/local/tmp/newsnook-ebook-qa-'+runId+'.xml'
+function unescapeAttribute(s){return s.replace(/&(?:amp|lt|gt|quot|apos|#x[a-f0-9]+|#\d+);/gi,e=>{
+  const map={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"}
+  if(map[e])return map[e]
+  if(e.startsWith('&#'))return String.fromCodePoint(e[2]==='x'?parseInt(e.slice(3,-1),16):parseInt(e.slice(2,-1),10))
+  return e
+})}
+function nodes(){
+  try{device('shell','uiautomator','dump',xmlPath)}catch(error){
+    // The emulator can exit 139 after successfully flushing an accessibility dump.
+    // Accept only the explicit success marker for this fresh output path.
+    if(!String(error.stdout).includes('dumped to: '+xmlPath)){
+      if(/null root node|could not get idle state/i.test(String(error.stderr)))return []
+      throw error
+    }
+  }
+  return [...device('shell','cat',xmlPath).matchAll(/<node\s+([^>]+)>/g)].map(([,attrs])=>Object.fromEntries(
+    [...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map(([,key,value])=>[key,unescapeAttribute(value)])
+  )).filter(node=>node.bounds&&node.bounds!=='[0,0][0,0]')
+}
+const value=n=>[n.text,n['content-desc']]
+const find=(list,r)=>list.find(node=>value(node).some(s=>s&&r.test(s)))
+async function until(pattern,name,timeout=28_000){
+  const deadline=Date.now()+timeout
+  let list=[]
+  do{
+    list=nodes()
+    const failure=find(list,/withResolvers is not a function|此设备的阅读组件暂不可用/)
+    if(inQaBook&&failure)throw new Error('PDF runtime compatibility: '+value(failure).filter(Boolean).join(' '))
+    const target=find(list,pattern)
+    if(target)return target
+    await wait(350)
+  }while(Date.now()<deadline)
+  throw new Error('MuMu did not show '+name)
+}
+const bounds=str=>[...str.matchAll(/\d+/g)].map(m=>Number(m[0]))
+function tap(node){
+  const [a,b,c,d]=bounds(node.bounds)
+  assert.ok(c>a&&d>b,'UI target has no visible tap bounds')
+  device('shell','input','tap',String(Math.round((a+c)/2)),String(Math.round((b+d)/2)))
+}
+const click=async(re,label)=>{tap(await until(re,label));await wait(420)}
+const [width,height]=device('shell','wm','size').trim().split(/\r?\n/).at(-1).match(/(\d+)x(\d+)/).slice(1).map(Number)
+const point=(x,y)=>[String(Math.round(x*width)),String(Math.round(y*height))]
+const swipe=(x,y,z)=>device('shell','input','swipe',...point(x,y),...point(x,z),'340')
+const center=()=>device('shell','input','tap',...point(.50,.47))
+const escapePattern=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+const bookLabel=new RegExp('^阅读 '+escapePattern(title)+'$')
+const fileLabel=new RegExp('^'+escapePattern(file)+'$')
+function screenshot(name){
+  if(!inQaBook)return
+  const bytes=command(adb,['-s',serial,'exec-out','screencap','-p'],null)
+  writeFileSync(join(artifact,name+'.png'),bytes)
+  return bytes
+}
+async function renderInk(){
+  const untilTime=Date.now()+26_000
+  while(Date.now()<untilTime){
+    const error=find(nodes(),/暂时无法阅读|withResolvers is not a function|重新载入/)
+    if(error)throw new Error('MuMu PDF render error: '+value(error).filter(Boolean).join(' '))
+    const bytes=screenshot('mumu-pdf-text')
+    const ink=pdfFixtureInk(bytes)
+    if(ink.count>2400)return ink
+    await wait(450)
+  }
+  throw new Error('PDF fixture bitmap did not render in MuMu.')
+}
+async function showControls(){
+  if(!find(nodes(),/^版式$/)){center();await until(/^版式$/,'reader toolbar')}
+}
+try {
+  writeFileSync(local,mumuPdf(runId))
+  device('push',local,remote)
+  console.log(device('install','-r',apk).trim())
+  const installed=device('shell','pm','path',packageName).split(/\r?\n/).find(x=>x.startsWith('package:'))?.slice(8)
+  assert.ok(installed,'Debug APK was not installed.')
+  assert.equal(device('shell','sha256sum',installed).split(/\s+/)[0],localSha)
+  trace.sha256=localSha;trace.appVersion=appVersion
+  console.log('MuMu '+serial+' · Android '+android+' · '+provider)
+  device('shell','am','force-stop',packageName)
+  device('shell','am','start','-W','-n',packageName+'/com.aizeek.newsnook.MainActivity')
+  await wait(950)
+  const entrance=await until(/^(书架|打开导航侧边栏)$/,'Bookshelf tab or navigation drawer')
+  if(value(entrance).includes('打开导航侧边栏')){tap(entrance);await wait(480);await click(/^书架$/,'Bookshelf in navigation drawer')}
+  else {tap(entrance);await wait(430)}
+  await wait(600)
+  swipe(.5,.18,.82);await wait(500)
+  if(!find(nodes(),bookLabel)){
+    const importButton=find(nodes(),/^导入$/)
+    if(importButton){tap(importButton);await click(/^选取文件/,'Choose files')}
+    else await click(/^选取文件/,'Choose files')
+    const roots=find(nodes(),/显示根目录|Show roots/i)
+    if(!find(nodes(),fileLabel)&&roots){tap(roots);await click(/^(下载|Downloads)$/i,'Downloads')}
+    if(!find(nodes(),fileLabel)){
+      await click(/^(搜索|Search)$/i,'file search')
+      device('shell','input','text',title)
+      device('shell','input','keyevent','66')
+    }
+    await click(fileLabel,'new PDF fixture')
+    const confirm=find(nodes(),/^(选择|打开|Select|Open)$/i)
+    if(confirm){tap(confirm);await wait(450)}
+    swipe(.5,.18,.82);await wait(500)
+  }
+  if(!find(nodes(),bookLabel)){
+    const search=find(nodes(),/搜索书架|搜索书名或作者/)
+    if(search){tap(search);device('shell','input','text',title);device('shell','input','keyevent','4')}
+  }
+  await click(bookLabel,'imported QA book')
+  inQaBook=true
+  await showControls()
+  await click(/^版式$/,'Style')
+  if(find(nodes(),/^连续滚动$/))await click(/^连续滚动$/,'Continuous scroll')
+  if(find(nodes(),/^自适应$/))await click(/^自适应$/,'Adaptive reading')
+  await click(/^关闭面板$/,'Close settings')
+  // The default creates a fresh file. A pinned ID is useful when comparing the
+  // same sample across APKs and may already have a saved reading position.
+  if(process.env.EBOOK_MUMU_FIXTURE_ID){
+    await click(/^目录$/,'Contents before initial render')
+    const pageInput=nodes().find(node=>node.class==='android.widget.EditText'&&value(node).some(s=>s?.includes('1–3')||s==='页码'))
+    assert.ok(pageInput,'Could not locate PDF page-number input.')
+    tap(pageInput)
+    device('shell','input','keyevent','123')
+    device('shell','input','keyevent','67','67','67')
+    device('shell','input','text','1')
+    await click(/^跳转$/,'Jump to page 1')
+  }
+  if(find(nodes(),/^版式$/))center()
+  const firstInk=await renderInk()
+  ack('PDF compatibility and raster content')
+  swipe(.50,.70,.36);await wait(550)
+  const nextInk=pdfFixtureInk(screenshot('mumu-pdf-scroll'))
+  assert.ok(nextInk.count>2400&&nextInk.centerY+75<firstInk.centerY,'the raster page must visibly move during native vertical scrolling')
+  trace.scrollPixels=Math.round(firstInk.centerY-nextInk.centerY)
+  ack('native vertical PDF gesture')
+  await showControls()
+  await click(/^目录$/,'Contents')
+  await click(/MuMu third page outline/,'third-page PDF outline')
+  await until(/^第\s*3\s*页$/,'third page reached')
+  await wait(700)
+  ack('PDF outline jumps on Android')
+  screenshot('mumu-pdf-third')
+  if(find(nodes(),/^版式$/))center()
+  device('shell','input','keyevent','4')
+  inQaBook=false
+  await until(/^书架$/,'single back returns to Bookshelf')
+  assert.ok(!find(nodes(),/^版式$|^返回书架$/),'reader was still visible after Android Back')
+  ack('single Android Back returns to Bookshelf')
+} catch(error){
+  screenshot('mumu-failure')
+  trace.failure=error instanceof Error?error.message:String(error)
+  throw error
+} finally {
+  writeFileSync(join(artifact,'mumu-check.json'),JSON.stringify(trace,null,2)+'\n')
+  // Only remove the exact synthetic download created above. Never clear the app or touch unrelated files.
+  try{device('shell','rm','-f',remote,xmlPath)}catch{}
+  console.log('MuMu evidence: '+artifact)
+}

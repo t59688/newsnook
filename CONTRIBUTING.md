@@ -53,6 +53,8 @@ npm run dev
 
 ## 拉取请求
 
+Android 用户可见改动应提供所交付 APK 在 MuMu 的实测结果（实例/Android/WebView 版本、包指纹和相关场景）；电子书请按[阅读器验证说明](./docs/ebook-reader.md)运行 `test:ebook-mumu`。只有桌面浏览器或构建结果不算 Android 验收。
+
 1. 从最新的默认分支创建开分支
 2. 改动尽量小而完整：一次 PR 解决一个问题
 3. 不顺手重构无关文件，不批量格式化未改动的代码

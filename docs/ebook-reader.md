@@ -25,4 +25,18 @@
 
 - npm run test:ebook：格式、编码、目录、路径限制、检索和阅读偏好。
 - npm run build 后设置 EBOOK_TEST_PRODUCTION=1，运行 npm run test:ebook-ui：使用自建真实格式样本，检查导入、目录扫描筛选、收藏、分页、沉浸安全区、一次返回书架、实际触屏左右点按/横滑/纵滑和双指缩放、80 页 PDF 远距跳转及阅读位置恢复、PDF 文字重排与扫描原色、搜索、笔记导出及恢复。设置 BROWSER_AGENT_CHROMIUM 可指定系统浏览器。
-- npm run android:sync 后，可在 android 目录运行 Gradle 的 :app:compileCloudDebugJavaWithJavac 验证桥接。原生权限选择、沉浸模式和各主流系统文件提供器仍建议在 Android 真机覆盖。PDF.js legacy 官方支持范围从 Chromium 125 起；基础应用启动兼容性不能视作旧 Android WebView 的 PDF 阅读兼容性。
+- npm run android:sync 后，可在 android 目录运行 Gradle 的 :app:compileCloudDebugJavaWithJavac 验证桥接。原生权限选择、沉浸模式和各主流系统文件提供器仍建议在 Android 真机覆盖。PDF.js legacy 官方支持范围从 Chromium 125 起。NewsNook 在按需加载的 PDF 主线程和 PDF Worker 补齐 `Promise.withResolvers`，以支持 MuMu Android 15 实测的 WebView 110 阅读路径；此结果不代表 WebView 69 或所有旧版 PDF 功能可用。
+
+### MuMu Android 验收（电子书改动的交付前门槛）
+
+启动本机 MuMu 的测试实例。先用 `npm run android:sync` 和 `android\gradlew.bat :app:assembleCloudDebug` 生成独立包名的调试 APK。然后配置 PowerShell 环境（路径替换成实际安装目录）：
+
+```powershell
+$env:EBOOK_MUMU_MANAGER = 'D:\Program Files\NetEase\MuMu\nx_main\MuMuManager.exe'
+$env:ANDROID_HOME = 'C:\Android\Sdk'
+$env:EBOOK_MUMU_AAPT = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\aapt.exe'
+$env:EBOOK_MUMU_INDEX = '0'
+npm run test:ebook-mumu -- android/app/build/outputs/apk/cloud/debug/app-cloud-debug.apk
+```
+
+脚本从 MuMu 管理器确认实例和本机 ADB 端口，用隔离的 `com.aizeek.newsnook.debug` 原位更新测试包，校验模拟器内 APK 的 SHA-256。它只导入自制 PDF，检查正文与 Worker、纵向跨页、目录跳页和一次 Android 返回；输出 `mumu-check.json` 与测试书页截图，不采集其他书籍和账号数据。按本次改动范围额外实测相关格式、手势和界面。使用专门的 MuMu 验收实例；默认不清除既有应用数据，重复测试后可从测试书架移除带 `NewsNook-QA-` 前缀的样本。若未执行 MuMu，应明确标为待验收，不可只报桌面和编译绿灯。
