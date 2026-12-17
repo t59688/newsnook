@@ -1,4 +1,5 @@
-import { AnnotationMode, GlobalWorkerOptions, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { AnnotationMode, GlobalWorkerOptions, OPS, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { analyzePdfText, type PdfReadingPage } from './pdfReadingText'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url'
 import type { BookSession, ContentsEntry, RequestPdfPassword } from './contracts'
 
@@ -17,6 +18,16 @@ class LocalPdfBinaryData {
   }
 }
 GlobalWorkerOptions.workerSrc=workerUrl
+
+const simpleOperators = new Set<number>([
+  OPS.dependency, OPS.save, OPS.restore, OPS.transform,
+  OPS.beginText, OPS.endText, OPS.setCharSpacing, OPS.setWordSpacing, OPS.setHScale,
+  OPS.setLeading, OPS.setFont, OPS.setTextRenderingMode, OPS.setTextRise,
+  OPS.moveText, OPS.setLeadingMoveText, OPS.setTextMatrix, OPS.nextLine, OPS.showText,
+  OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText,
+  OPS.setFillGray, OPS.setFillRGBColor, OPS.setFillCMYKColor, OPS.markPoint,
+  OPS.markPointProps, OPS.beginMarkedContent, OPS.beginMarkedContentProps, OPS.endMarkedContent,
+])
 
 export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promise<BookSession>{
   const task=getDocument({
@@ -53,18 +64,39 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
     if(outline)await follow(outline,0)
     const labels=await pdf.getPageLabels().catch(()=>null)
     const title=(index:number)=>'第 '+(labels?.[index] ?? index+1)+' 页'
+    const reflowCache=new Map<number,Promise<PdfReadingPage>>()
+    function pdfReadingPage(index:number){
+      const cached=reflowCache.get(index)
+      if(cached)return cached
+      const pending=(async():Promise<PdfReadingPage>=>{
+        const page=await pdf.getPage(index+1)
+        const content=await page.getTextContent()
+        const items=content.items.filter(item=>'str' in item)
+        if(!items.some(item=>item.str.trim()))return {mode:'original',reason:'scan'}
+        const [list,annotations]=await Promise.all([
+          page.getOperatorList({annotationMode:AnnotationMode.DISABLE}),page.getAnnotations({intent:'display'}),
+        ])
+        const keepOriginal=page.rotate%360!==0 || annotations.length>0 || list.fnArray.some((op,i)=>
+          !simpleOperators.has(op) || (op===OPS.setTextRenderingMode && list.argsArray[i]?.[0]!==0))
+        return analyzePdfText(items,keepOriginal)
+      })().catch(():PdfReadingPage=>({mode:'original',reason:'layout'}))
+      if(reflowCache.size>=24)reflowCache.delete(reflowCache.keys().next().value!)
+      reflowCache.set(index,pending)
+      return pending
+    }
     return {
-      count:pdf.numPages,toc,title,
+      pdfReadingPage,count:pdf.numPages,toc,title,
       async chapter(){return {html:''}},
       async text(index){
         const page=await pdf.getPage(index+1)
         const content=await page.getTextContent()
         return content.items.map(item=>'str' in item?item.str:'').join('')
       },
-      async renderPdf({index,canvas,layer,width,zoom,signal}){
+      async renderPdf({index,canvas,layer,width,height,zoom,signal}){
         const page=await pdf.getPage(index+1)
         if(signal.aborted)return
-        const fit=Math.max(120,width)/page.getViewport({scale:1}).width
+        const base=page.getViewport({scale:1})
+        const fit=Math.min(Math.max(120,width)/base.width,height?Math.max(120,height)/base.height:Infinity)
         const viewport=page.getViewport({scale:fit*zoom})
         const maxPixels=12_000_000
         const ratio=Math.min(window.devicePixelRatio||1,2.4,Math.sqrt(maxPixels/(viewport.width*viewport.height)),4096/Math.max(viewport.width,viewport.height))

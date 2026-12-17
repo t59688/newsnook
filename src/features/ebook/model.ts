@@ -15,12 +15,14 @@ export type ReaderPreference = {
   theme: 'paper' | 'sepia' | 'night' | 'ink'; font: 'serif' | 'sans' | 'mono'
   size: number; lineHeight: number; brightness: number; margin: number
   flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean
+  immersed: boolean; keepAwake: boolean; pdfMode: 'auto' | 'original'
 }
 
 export const defaultReadingPlace: ReadingPlace = { section: 0, fraction: 0 }
 export const defaultPreference: ReaderPreference = {
   theme: 'paper', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
   flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false,
+  immersed: false, keepAwake: false, pdfMode: 'auto',
 }
 
 const fileLimits: Record<BookFormat, number> = { epub: 128, pdf: 256, txt: 24, md: 16 }
@@ -116,6 +118,9 @@ export function makePreference(value: unknown): ReaderPreference {
     flow: pick(['scroll','page'],r.flow,defaultPreference.flow),
     motion: pick(['smooth','off'],r.motion,defaultPreference.motion),
     tapTurn: typeof r.tapTurn === 'boolean' ? r.tapTurn : defaultPreference.tapTurn,
+    immersed: r.immersed===true,
+    keepAwake: r.keepAwake===true,
+    pdfMode: pick(['auto','original'],r.pdfMode,defaultPreference.pdfMode),
   }
 }
 export function clampPlace(place: ReadingPlace, sectionCount: number): ReadingPlace {

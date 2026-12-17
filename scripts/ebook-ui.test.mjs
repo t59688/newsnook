@@ -25,16 +25,29 @@ const fixture=async()=>{
 }
 function tinyPdf(){
   const stream=(text)=>{const body='BT /F1 26 Tf 42 730 Td ('+text+') Tj ET';return '<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'}
+  const picture='q 260 0 0 200 35 400 cm BI /W 2 /H 2 /CS /RGB /BPC 8 /F /AHx ID EF7633EF7633EF7633EF7633> EI Q'
+  const streamBody=body=>'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'
   const defs=[
     '<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Pages /Kids [3 0 R 6 0 R 10 0 R 12 0 R] /Count 4 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    stream('First PDF test page'),
+    streamBody([
+      'BT /F1 26 Tf 42 730 Td (First PDF test page) Tj ET',
+      'BT /F1 14 Tf 42 673 Td (The night train left exactly as the harbor lights went out.) Tj ET',
+      'BT /F1 14 Tf 42 650 Td (From the window, the river looked like a margin of unprinted paper.) Tj ET',
+      'BT /F1 14 Tf 42 606 Td (I folded the map and wrote down the names of the stations.) Tj ET',
+      'BT /F1 14 Tf 42 583 Td (By morning, the first ferry would bring us back to the city.) Tj ET',
+      'BT /F1 14 Tf 42 539 Td (There is a kind of quiet that only belongs to the last page.) Tj ET',
+    ].join('\n')),
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
     stream('Second PDF electronic page'),
     '<< /Type /Outlines /First 9 0 R /Last 9 0 R /Count 1 >>',
     '<< /Title (PDF outline target) /Parent 8 0 R /Dest [6 0 R /Fit] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << >> /Contents 11 0 R >>',
+    streamBody(picture),
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 13 0 R >>',
+    streamBody('BT /F1 26 Tf 42 730 Td (Photo and electronic text) Tj ET\n'+picture),
   ]
   let doc='%PDF-1.7\n', offset=[0]
   defs.forEach((object,i)=>{offset.push(Buffer.byteLength(doc));doc+=(i+1)+' 0 obj\n'+object+'\nendobj\n'})
@@ -59,6 +72,15 @@ try {
   page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
   const bugs=[], canaries=[]
   page.on('pageerror',err=>bugs.push(err.message))
+  page.on('dialog',dialog=>{bugs.push('Default browser dialog: '+dialog.type());void dialog.dismiss()})
+  const cdp=await page.context().newCDPSession(page)
+  const touch=async(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
+  const swipe=async (dx)=>{
+    const from=dx<0?305:75
+    await touch('touchStart',[[from,360]])
+    for(let i=1;i<=5;i++){await touch('touchMove',[[from+dx*i/5,360]]);await page.waitForTimeout(20)}
+    await touch('touchEnd',[])
+  }
   await page.route('https://ebook-canary.invalid/**',route=>{canaries.push(route.request().url());return route.abort()})
   await page.route('**/api/**',route=>route.fulfill({status:200,contentType:'application/rss+xml',body:'<rss version="2.0"><channel><title>Book test</title></channel></rss>'}))
   await page.addInitScript(()=>{
@@ -97,6 +119,9 @@ try {
   await page.getByRole('button',{name:'收藏',exact:true}).click()
   assert.equal(await page.locator('.bk-book-grid .bk-book').count(),1)
   await page.getByRole('button',{name:'全部',exact:true}).click()
+  await page.getByRole('button',{name:/书架排序/}).click()
+  await page.getByRole('button',{name:/按书名排列/}).click()
+  await page.getByRole('button',{name:'书架排序：按书名'}).waitFor()
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-shelf.png')})
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
   console.log('mobile entry, bulk import, folder scope, dedupe, favorites: PASS')
@@ -155,14 +180,63 @@ try {
   console.log('EPUB resources, TOC, paged flow, night contrast, selection, notes, search, restore, export: PASS')
 
   await page.getByRole('button',{name:'阅读 版式实验',exact:true}).click()
-  await page.locator('.bk-pdf .textLayer').getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
-  assert.ok(await page.locator('.bk-pdf canvas').evaluate(c=>c.width>200))
-  assert.equal(await page.locator('.bk-page-controls output').textContent(),'50%')
+  const bookPage=page.locator('.bk-reading-viewport')
+  const style=()=>page.getByRole('button',{name:'版式',exact:true})
+  const closePanel=()=>page.getByRole('button',{name:'关闭面板',exact:true}).click()
+  const originalPdf=page.locator('.bk-pdf[data-ready=true]')
+  const reflow=page.locator('.bk-pdf-prose')
+  await reflow.getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
+  assert.equal(await page.locator('.bk-page-controls output').textContent(),'25%')
+  await style().click()
+  const sizeBefore=await reflow.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))
+  const size=page.getByRole('slider',{name:/字号/})
+  await size.fill('27')
+  await page.getByRole('button',{name:'纵向滚动',exact:true}).click()
+  await closePanel()
+  assert.equal(await reflow.evaluate(e=>getComputedStyle(e).fontSize),'27px')
+  assert.notEqual(sizeBefore,27)
+  assert.ok(await reflow.evaluate(e=>getComputedStyle(e.closest('.bk-reader')).backgroundColor==='rgb(30, 32, 33)' && getComputedStyle(e).color==='rgb(230, 222, 209)'))
+  await page.touchscreen.tap(195,390)
+  await page.locator('.bk-reader[data-chrome=false][data-immersive=true] .bk-reading-status time').waitFor()
+  const fullscreenHeight=(await bookPage.boundingBox()).height
+  assert.equal(await page.getByRole('button',{name:'版式',exact:true}).count(),0)
+  await page.touchscreen.tap(195,390)
+  await style().waitFor()
+  assert.equal((await bookPage.boundingBox()).height,fullscreenHeight,'menu overlays content without resizing it')
+  await page.touchscreen.tap(195,390)
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-focus.png')})
+  await swipe(-165)
+  await reflow.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await swipe(-165)
+  await originalPdf.locator('canvas').waitFor()
+  const bitmap=originalPdf.locator('canvas')
+  const initialWidth=await bitmap.evaluate(c=>c.getBoundingClientRect().width)
+  assert.equal(await bitmap.evaluate(c=>getComputedStyle(c).filter),'none')
+  const pixel=await bitmap.evaluate(c=>Array.from(c.getContext('2d').getImageData(c.width*.25,c.height*.37,1,1).data))
+  assert.deepEqual(pixel,[239,118,51,255],'original scan ink remains unchanged by night theme')
+  await touch('touchStart',[[160,350],[230,350]])
+  await touch('touchMove',[[120,350],[270,350]])
+  await touch('touchEnd',[])
+  await page.waitForFunction(w=>(document.querySelector('.bk-pdf[data-ready=true] canvas')?.getBoundingClientRect().width??0)>w*1.5,initialWidth)
+  await page.touchscreen.tap(195,390)
+  await style().click()
+  await page.getByRole('button',{name:'适应整页',exact:true}).click()
+  await page.locator('.bk-appearance-panel .bk-panel-content').evaluate(e=>{e.scrollTop=0})
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-settings.png')})
+  await closePanel()
+  await originalPdf.waitFor()
+  await swipe(-165)
+  await originalPdf.getByText('Photo and electronic text',{exact:true}).waitFor()
+  assert.equal(await page.locator('.bk-page-controls output').textContent(),'100%')
   await page.getByRole('button',{name:'目录',exact:true}).click()
   await page.getByRole('button',{name:/PDF outline target/}).click()
-  await page.locator('.bk-pdf .textLayer').getByText('Second PDF electronic page',{exact:true}).waitFor()
-  assert.equal(await page.locator('.bk-page-controls output').textContent(),'100%')
+  await reflow.getByText('Second PDF electronic page',{exact:true}).waitFor()
+  await style().click()
+  await page.getByRole('button',{name:'保留原版',exact:true}).click()
+  await closePanel()
+  await originalPdf.getByText('Second PDF electronic page',{exact:true}).waitFor()
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-pdf.png')})
+  await page.getByRole('button',{name:'退出全屏',exact:true}).click()
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   await page.getByRole('button',{name:'阅读 读书地图',exact:true}).click()
   await page.getByRole('heading',{name:'中文目录',exact:true}).waitFor()
@@ -170,7 +244,7 @@ try {
   await page.getByRole('button',{name:'阅读 山间来信',exact:true}).click()
   await page.getByText(/树、流水和有风的夜晚/).waitFor()
   assert.deepEqual(bugs,[])
-  console.log('PDF canvas, text layer, PDF outline, Markdown, TXT: PASS')
+  console.log('immersive controls, true touch swipe, original scan colors, pinch zoom, text reflow, PDF outline and mode switch, Markdown, TXT: PASS')
 } catch(err) {
   if(page&&process.env.EBOOK_SCREENSHOTS){
     await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-ui-failure.png')}).catch(()=>{})

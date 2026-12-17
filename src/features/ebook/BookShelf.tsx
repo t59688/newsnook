@@ -34,7 +34,8 @@ function BookCover({book}:{book:Book}){
 
 export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
   const [books,setBooks]=useState<Book[]>([]),[loaded,setLoaded]=useState(false),[issue,setIssue]=useState('')
-  const [filter,setFilter]=useState<Filter>('all'),[query,setQuery]=useState(''),[sort,setSort]=useState('recent')
+  const [filter,setFilter]=useState<Filter>('all'),[query,setQuery]=useState(''),[sort,setSort]=useState<'recent'|'title'>('recent')
+  const [sortOpen,setSortOpen]=useState(false)
   const [layout,setLayout]=useState<'grid'|'list'>(()=>{try{return localStorage.getItem('newsnook:ebook:view')==='list'?'list':'grid'}catch{return 'grid'}})
   const [reading,setReading]=useState<Book|null>(null),[selection,setSelection]=useState<Book|null>(null)
   const [importOpen,setImportOpen]=useState(false),[scan,setScan]=useState<Scan|null>(null),[selectedKeys,setSelectedKeys]=useState<Set<string>>(new Set())
@@ -207,7 +208,9 @@ export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
           <div className="bk-search-row"><label className="bk-search"><Search size={18}/><input type="search" placeholder="搜索书名或作者" aria-label="搜索书架" value={query} onChange={e=>setQuery(e.target.value)}/></label>
             <button className="bk-icon bk-layout-button" aria-label={layout==='grid'?'切换为列表':'切换为书墙'} onClick={()=>view(layout==='grid'?'list':'grid')}>{layout==='grid'?<List size={19}/>:<Grid2X2 size={19}/>}</button>
           </div>
-          <div className="bk-count"><span>{visible.length} 本</span><select value={sort} onChange={e=>setSort(e.target.value)} aria-label="书架排序"><option value="recent">最近浏览</option><option value="title">按书名</option></select></div>
+          <div className="bk-count"><span>{visible.length} 本</span><button className="bk-shelf-sort" aria-haspopup="dialog" aria-label={'书架排序：'+(sort==='recent'?'最近阅读':'按书名')} onClick={()=>setSortOpen(true)}>
+            {sort==='recent'?'最近阅读':'按书名'}<svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button></div>
         </div>
         {!visible.length&&<div className="bk-shelf-message"><p>{query?'没有匹配的图书':filter==='favorites'?'还没有收藏的图书':'还没有阅读记录'}</p>{query&&<button className="bk-btn" onClick={()=>setQuery('')}>清除搜索</button>}</div>}
         <div className={'bk-book-grid '+(layout==='list'?'bk-book-list':'')}>
@@ -226,6 +229,12 @@ export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
     </div>
     <input className="bk-sr" tabIndex={-1} ref={fileInput} type="file" multiple accept=".epub,.pdf,.txt,.md,.markdown,application/epub+zip,application/pdf,text/plain,text/markdown" onChange={importSelection}/>
     <input className="bk-sr" tabIndex={-1} ref={folderInput} type="file" multiple onChange={scanWeb}/>
+    {sortOpen&&<BookPanel title="书架排序" onClose={()=>setSortOpen(false)}>
+      {([['recent','最近阅读','未打开的书按导入时间排序'],['title','按书名','按书名排列']] as const).map(([key,label,hint])=>
+        <button key={key} className={'bk-list-row bk-sort-option '+(sort===key?'bk-on':'')} aria-pressed={sort===key} onClick={()=>{setSort(key);setSortOpen(false)}}>
+          <span>{label}<small>{hint}</small></span><span className="bk-sort-dot" aria-hidden />
+        </button>)}
+    </BookPanel>}
     {importOpen&&<BookPanel title="把书放进书架" onClose={()=>setImportOpen(false)}>
       <button className="bk-list-row bk-picker" onClick={()=>{setImportOpen(false);fileInput.current?.click()}}><Upload size={20}/><span>选取文件<small>可一次导入多本</small></span></button>
       <button className="bk-list-row bk-picker" onClick={()=>void chooseFolder()}><FolderOpen size={20}/><span>扫描文件夹<small>查找授权文件夹及子目录</small></span></button>

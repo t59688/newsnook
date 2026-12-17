@@ -1,3 +1,5 @@
+import type { PdfReadingPage } from './pdfReadingText'
+
 export type ContentsEntry = { title: string; section: number; level?: number; target?: string }
 export type BookChapter = { html: string; dispose?: () => void }
 export interface BookSession {
@@ -7,8 +9,9 @@ export interface BookSession {
   chapter: (index: number) => Promise<BookChapter>
   text: (index: number) => Promise<string>
   dispose: () => void
+  pdfReadingPage?: (index: number) => Promise<PdfReadingPage>
   renderPdf?: (args: {
-    index: number; canvas: HTMLCanvasElement; layer: HTMLDivElement; width: number; zoom: number; signal: AbortSignal
+    index: number; canvas: HTMLCanvasElement; layer: HTMLDivElement; width: number; height?: number; zoom: number; signal: AbortSignal
   }) => Promise<void>
 }
 export type RequestPdfPassword = (incorrect: boolean) => Promise<string | undefined>

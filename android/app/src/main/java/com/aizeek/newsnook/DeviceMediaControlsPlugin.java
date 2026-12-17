@@ -191,6 +191,21 @@ public class DeviceMediaControlsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setReaderWindow(PluginCall call) {
+        Boolean immersive = call.getBoolean("immersive");
+        Boolean keepAwake = call.getBoolean("keepAwake");
+        Activity activity = getActivity();
+        if (immersive == null || keepAwake == null || !(activity instanceof MainActivity host)) {
+            call.reject("Reading window unavailable");
+            return;
+        }
+        host.runOnUiThread(() -> {
+            host.setReaderWindow(immersive, keepAwake);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void lockOrientation(PluginCall call) {
         String orientation = call.getString("orientation");
         final int requestedOrientation;

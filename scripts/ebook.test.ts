@@ -1,3 +1,5 @@
+import { analyzePdfText } from '../src/features/ebook/formats/pdfReadingText'
+import { boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { classifyBook, decodeBookText, inferTitle, importFileLimit, resolveArchivePointer, formatProgress, makePreference, textMatches, splitTextBook } from '../src/features/ebook/model'
@@ -42,4 +44,25 @@ test('settings and search normalize persistently but do not accept invalid input
   assert.equal(formatProgress({section: 2,fraction:.5}, 10), 25)
   assert.equal(formatProgress({section: 50,fraction:30}, 10),100)
   assert.deepEqual(textMatches('The the then','the',2).map(h=>h.start),[0,4])
+})
+
+test('PDF text reflow keeps exact source text and escapes markup; graphics and multi-column pages retain original',()=>{
+  const item=(str:string,x:number,y:number,hasEOL=true)=>({str,dir:'ltr',transform:[14,0,0,14,x,y],height:14,width:100,hasEOL})
+  const single=analyzePdfText([item('Hello & <world>',20,500),item('follow the river',20,483)],false)
+  assert.equal(single.mode,'text')
+  if(single.mode==='text')assert.equal(single.html,'<p dir="auto">Hello &amp; &lt;world&gt;<span class="bk-pdf-gap" aria-hidden="true"></span>follow the river</p>')
+  assert.deepEqual(analyzePdfText([],false),{mode:'original',reason:'scan'})
+  assert.deepEqual(analyzePdfText([item('Text over ink',20,500)],true),{mode:'original',reason:'layout'})
+  assert.deepEqual(analyzePdfText([item('Column one',20,500,false),item('Column two',300,500)],false),{mode:'original',reason:'layout'})
+})
+test('reader gestures separate center taps, PDF swipes, scroll and text selection',()=>{
+  const from={x:160,y:280}
+  const options={canSwipe:true,held:false,blocked:false,tapTurn:false}
+  assert.equal(readingGesture(from,{x:163,y:282},.5,options),'controls')
+  assert.equal(readingGesture(from,{x:90,y:282},.27,options),'next')
+  assert.equal(readingGesture(from,{x:165,y:362},.5,options),null)
+  assert.equal(readingGesture(from,from,.5,{...options,blocked:true}),null)
+  assert.equal(readingGesture(from,from,.5,{...options,held:true}),null)
+  assert.equal(boundPdfZoom(5),4)
+  assert.equal(boundPdfZoom(.6),1)
 })
