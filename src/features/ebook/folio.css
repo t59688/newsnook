@@ -1,19 +1,28 @@
 
 /* Folio: the book is the visual subject. The application frame follows NewsNook's theme. */
-.bk-shelf[data-paper-theme]{
-  --bk-bg:#f6f0e6;
-  --bk-elev:#fffdf8;--bk-text:#231d18;--bk-muted:#655a4d;--bk-rule:#e0d6c7;
-  --bk-accent:#ab402a;--bk-pulp:#e9ded0;--bk-selection:#f3e1d6;
-  --bk-ledge:#e5d9c7;--bk-ledge-front:#d2c0ab;--bk-dock:#fcf8f0;
-  --bk-shadow:0 8px 18px -16px #432a1f68,0 1px 2px #3c26160d;
+:is(.bk-shelf[data-paper-theme],.bk-reader[data-folio-theme]){
+  --bk-folio-bg:#f6f0e6;--bk-folio-elev:#fffdf8;--bk-folio-text:#231d18;
+  --bk-folio-muted:#655a4d;--bk-folio-rule:#e0d6c7;--bk-folio-accent:#ab402a;--bk-folio-selection:#f3e1d6;
   --bk-display:"Noto Serif SC","Songti SC","STSong","SimSun",var(--font-display,Georgia),serif;
+}
+:is(.bk-shelf[data-paper-theme=dark],.bk-reader[data-folio-theme=dark]){
+  --bk-folio-bg:#191715;--bk-folio-elev:#24211e;--bk-folio-text:#f0e7d9;
+  --bk-folio-muted:#c4b6a6;--bk-folio-rule:#42372e;--bk-folio-accent:#f0a472;--bk-folio-selection:#382b22;
+}
+.bk-shelf[data-paper-theme],.bk-reader[data-folio-theme] :is(.bk-panel,.bk-reader-head,.bk-reader-foot,.bk-reader-loading,.bk-selection){
+  --bk-bg:var(--bk-folio-bg);--bk-elev:var(--bk-folio-elev);--bk-text:var(--bk-folio-text);
+  --bk-muted:var(--bk-folio-muted);--bk-rule:var(--bk-folio-rule);--bk-accent:var(--bk-folio-accent);--bk-selection:var(--bk-folio-selection);
+  color:var(--bk-text)
+}
+.bk-reader[data-folio-theme] .bk-reader-head{background:var(--bk-bg)}
+.bk-shelf[data-paper-theme]{
+  --bk-pulp:#e9ded0;--bk-ledge:#e5d9c7;--bk-ledge-front:#d2c0ab;--bk-dock:#fcf8f0;
+  --bk-shadow:0 8px 18px -16px #432a1f68,0 1px 2px #3c26160d;
   background:radial-gradient(circle at 1px 1px,var(--bk-pulp) .58px,transparent .7px) 0 0/16px 16px,var(--bk-bg);
   scrollbar-color:var(--bk-rule) transparent
 }
 .bk-shelf[data-paper-theme=dark]{
-  --bk-bg:#191715;--bk-elev:#24211e;--bk-text:#f0e7d9;
-  --bk-muted:#c4b6a6;--bk-rule:#42372e;--bk-accent:#f0a472;--bk-pulp:#25201a;--bk-selection:#382b22;
-  --bk-ledge:#352b23;--bk-ledge-front:#261f1a;--bk-dock:#24201c;--bk-shadow:0 5px 16px #0003
+  --bk-pulp:#25201a;--bk-ledge:#352b23;--bk-ledge-front:#261f1a;--bk-dock:#24201c;--bk-shadow:0 5px 16px #0003
 }
 .bk-shelf-inner{max-width:76rem;min-height:100%;padding:0 clamp(.78rem,4vw,2.8rem) calc(6.5rem + var(--sab,env(safe-area-inset-bottom,0px)))}
 .bk-shelf-head{position:sticky;top:0;z-index:2;min-height:56px;margin:0 0 .8rem;padding:0 .05rem;border-bottom:1px solid var(--bk-rule);background:var(--bk-bg);gap:.36rem}

@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { ArrowDownUp, ArrowLeft, Check, ChevronRight, Columns2, FileText, Globe2, Languages, LockKeyhole, Settings2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns2, FileText, Globe2, Languages, LockKeyhole, Settings2 } from 'lucide-react'
 import { TRANSLATION_LANGUAGES, translationLanguageLabel, translationProviderLabel } from '../translation/config'
 import type { TranslationPrefs } from '../translation/types'
 import { BookPanel } from './BookPanel'
@@ -32,7 +32,8 @@ export function BookTranslationPanel({control,prefs,fixed,title,onClose,onSettin
     if(!fixed)onClose()
   }
 
-  return <BookPanel title={shown} className="bk-translation-panel" onClose={onClose}>
+  return <BookPanel title={shown} className="bk-reader-tools-panel bk-translation-panel" onClose={onClose}
+    leading={<Languages size={20}/>} detail={fixed&&!chooseLanguage?title:undefined}>
     {chooseLanguage?<div className="bk-translation-picker">
       <button className="bk-translation-back" onClick={()=>setChooseLanguage(false)}><ArrowLeft size={16}/>返回译读</button>
       <div role="group" aria-label="目标语言">
@@ -44,7 +45,7 @@ export function BookTranslationPanel({control,prefs,fixed,title,onClose,onSettin
     </div>:<>
       <div className="bk-translation-language">
         <span><small>原文语言</small><strong>{translationLanguageLabel(prefs.sourceLanguage)}</strong></span>
-        <ArrowDownUp size={17} aria-hidden/>
+        <ArrowRight size={17} aria-hidden/>
         <button className="bk-translation-target" onClick={()=>setChooseLanguage(true)}>
           <span><small>译成</small><strong>{lang}</strong></span><ChevronRight size={17}/>
         </button>
@@ -57,14 +58,14 @@ export function BookTranslationPanel({control,prefs,fixed,title,onClose,onSettin
         {modes.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={(pending??view.mode)===id}
           disabled={id!=='original'&&(unavailable||same)} onClick={()=>select(id)}><Icon size={17}/>{label}</button>)}
       </div>}
-      {fixed&&<p className="bk-translation-description">{title} · 原版排版保留</p>}
+      {fixed&&!isActive&&!pending&&<p className="bk-tool-help bk-translation-context">译文独立呈现，保留原稿排版。</p>}
       {same&&<p className="bk-translation-message">请选择与原文不同的目标语言。</p>}
       {unavailable&&<p className="bk-translation-message">当前安装包不含本地翻译。可在翻译设置中选择已配置的服务。</p>}
-      {!unavailable&&!same&&fixed&&!isActive&&!pending&&<button className="bk-translation-primary" onClick={()=>select('compare')}><Languages size={17}/>翻译本页</button>}
+      {!unavailable&&!same&&fixed&&!isActive&&!pending&&<button className="bk-tool-primary bk-translate-page" onClick={()=>select('compare')}>翻译本页<ArrowRight size={18} aria-hidden/></button>}
       {pending&&<div className="bk-translation-consent">
         <Globe2 size={18} aria-hidden/>
         <div><strong>使用联网翻译</strong><p>本次阅读中，读到的{fixed?'页面':'页面或章节'}文字将发送给 {translationProviderLabel(prefs.provider)}。原文件、图片和标记保留在设备上。</p>
-          <button className="bk-translation-primary" onClick={()=>{control.setMode(pending);setPending(null);if(!fixed)onClose()}}>同意并翻译</button></div>
+          <button className="bk-tool-primary" onClick={()=>{control.setMode(pending);setPending(null);if(!fixed)onClose()}}>同意并翻译<ArrowRight size={17} aria-hidden/></button></div>
       </div>}
       {isActive&&!pending&&<div className="bk-translation-result">
         <div className="bk-translation-status" role="status">

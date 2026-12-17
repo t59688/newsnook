@@ -19,6 +19,7 @@ import type { Annotation, Book } from './model'
 import './ebook.css'
 import './folio.css'
 import './folio-import.css'
+import './folio-tools.css'
 
 const BookReader=lazy(()=>import('./BookReader'))
 const BookScanScreen=lazy(()=>import('./BookScanScreen').then(module=>({default:module.BookScanScreen})))

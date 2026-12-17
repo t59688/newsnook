@@ -2,7 +2,7 @@ import { hasPdfInk } from '../src/features/ebook/formats/androidPdfRaster'
 import { createPdfRenderQueue, pdfTaskDeadline } from '../src/features/ebook/formats/pdfRenderQueue'
 import { installPdfPromiseCompat } from '../src/features/ebook/formats/pdfPromiseCompat.mjs'
 import { analyzePdfText } from '../src/features/ebook/formats/pdfReadingText'
-import { boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
+import { activeContentsEntry, boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { classifyBook, decodeBookText, inferTitle, importFileLimit, resolveArchivePointer, formatProgress, makePreference, textMatches, splitTextBook } from '../src/features/ebook/model'
@@ -58,6 +58,13 @@ test('PDF text reflow keeps exact source text and escapes markup; graphics and m
   assert.deepEqual(analyzePdfText([],false),{mode:'original',reason:'scan'})
   assert.deepEqual(analyzePdfText([item('Text over ink',20,500)],true),{mode:'original',reason:'layout'})
   assert.deepEqual(analyzePdfText([item('Column one',20,500,false),item('Column two',300,500)],false),{mode:'original',reason:'layout'})
+})
+test('contents has one active anchor on a physical page, prioritizing the parent at a shared address',()=>{
+  const entries=[{section:2,title:'开始',level:0},{section:2,title:'节标题',level:1},{section:4,title:'更多',level:1},{section:7,title:'下一章',level:0}]
+  assert.equal(activeContentsEntry(entries,0),-1)
+  assert.equal(activeContentsEntry(entries,2),0)
+  assert.equal(activeContentsEntry(entries,6),2)
+  assert.equal(activeContentsEntry(entries,7),3)
 })
 test('reader gestures separate center taps, PDF swipes, scroll and text selection',()=>{
   const from={x:160,y:280}

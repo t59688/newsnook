@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, Maximize, Minimize, Minus, MoveHorizontal, MoveVertical, Plus, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, Maximize, Minimize, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
@@ -14,6 +14,8 @@ import { alignPdfZoom, beginPdfPinch, pdfZoomFocus, type PdfPinch } from './pdfV
 import { PDF_ZOOM_EDGE_RATE, type PdfZoomAnchor } from './pdfZoomGeometry'
 import type { PdfReadingPage } from './formats/pdfReadingText'
 import { BookPanel } from './BookPanel'
+import { ReaderContents } from './ReaderContents'
+import { ReaderAppearance } from './ReaderAppearance'
 import { FolioPagePending, FolioReaderLoading } from './FolioLoading'
 import { BookSearchField } from './BookSearchField'
 import { BookProse } from './BookProse'
@@ -64,8 +66,6 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const [editItem,setEditItem]=useState<Annotation|null>(null)
   const [query,setQuery]=useState(''), [finds,setFinds]=useState<SearchResult[]>([]), [searching,setSearching]=useState(false)
   const [searchProgress,setSearchProgress]=useState(0), [selectedHit,setSelectedHit]=useState<SearchResult|null>(null)
-  const [goto,setGoto]=useState('')
-  const [appearanceTab,setAppearanceTab]=useState<'layout'|'comfort'>('layout')
   const [readerChrome,setReaderChrome]=useState(!prefs.immersed)
   const [immersive,setImmersive]=useState(prefs.immersed)
   const [textVersion,setTextVersion]=useState(0)
@@ -496,7 +496,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const sheetTitle=sheet==='toc'?'目录与导航':sheet==='search'?'查找正文':sheet==='marks'?'书签和笔记':sheet==='style'?'阅读设置':editItem?'编辑笔记':'写笔记'
   const canStep=Boolean(session&&!error)
   return createPortal(<section className={'bk-reader '+markTheme(prefs,resolvedTheme)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
-    data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
+    data-folio-theme={resolvedTheme} data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
       if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement||sheet||password)return
       if(['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(event.key)){event.preventDefault();step(event.key==='ArrowRight'||event.key==='PageDown'?1:-1,isPdf&&event.key.startsWith('Arrow'))}
       if(event.key==='Escape'){event.preventDefault();close()}
@@ -571,7 +571,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
           data-state={translation.current?.status} disabled={!canStep} onClick={()=>setSheet('translation')}>
           <Languages size={19}/>译读
         </button>
-        <button onClick={()=>{setAppearanceTab('layout');setSheet('style')}}><Settings2 size={18}/>版式</button>
+        <button onClick={()=>setSheet('style')}><Settings2 size={18}/>版式</button>
       </nav>
     </footer>
     <div className="bk-reader-dim" aria-hidden />
@@ -584,17 +584,11 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     </BookPanel>}
     {sheet==='translation'&&!password&&<BookTranslationPanel control={translation} prefs={translationPrefs} fixed={translationFixed}
       title={session?.title(index)??title} onClose={hideSheet} onSettings={()=>{savePosition();hideSheet();onTranslationSettings()}}/>}
-    {sheet&&sheet!=='translation'&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet} className={sheet==='style'?'bk-appearance-panel':''}>
-      {sheet==='toc'&&<>
-        <form className="bk-inline-form" onSubmit={e=>{e.preventDefault();if(Number(goto)>=1&&Number(goto)<=count)pickChapter(Number(goto)-1)}}>
-          <label>{isPdf?'页码':'章节'}<input className="bk-field" data-field-focus="border" type="number" inputMode="numeric" value={goto} min="1" max={count||1} placeholder={'1–'+count} onChange={e=>setGoto(e.target.value)} /></label>
-          <button className="bk-btn" type="submit">跳转</button>
-        </form>
-        {session?.toc.length===0&&<p className="bk-muted">此文件未提供目录，可直接输入页码。</p>}
-        {session?.toc.map((entry,i)=><button className={'bk-list-row '+(entry.section===index?'bk-on':'')} key={i}
-          style={{paddingInlineStart:12+(entry.level||0)*13}} aria-current={entry.section===index?'location':undefined}
-          onClick={()=>pickChapter(entry.section,entry.target)}><span>{entry.title}</span><small>{entry.section+1}</small></button>)}
-      </>}
+    {sheet&&sheet!=='translation'&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet}
+      className={sheet==='style'?'bk-reader-tools-panel bk-appearance-panel':sheet==='toc'?'bk-reader-tools-panel bk-contents-panel':''}
+      leading={sheet==='style'?<Settings2 size={20}/>:sheet==='toc'?<ListTree size={20}/>:undefined}
+      detail={sheet==='toc'&&count?(index+1)+' / '+count+(isPdf?' 页':' 节'):undefined}>
+      {sheet==='toc'&&<ReaderContents entries={session?.toc??[]} current={index} count={count} pdf={isPdf} onJump={pickChapter}/>}
       {sheet==='search'&&<>
         <BookSearchField label="查找正文" autoFocus placeholder="输入文字或词组" value={query} onChange={value=>{setFinds([]);setQuery(value)}}/>
         <p className="bk-muted" role="status">{searching?'在全书查找 · '+Math.round(searchProgress*100)+'%':query.trim()?finds.length+' 个匹配'+(finds.length>=120?'（显示前 120 个）':''):'检索全书文本层。'}</p>
@@ -622,50 +616,10 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
         </div>
         <button className="bk-btn bk-primary" disabled={!note.trim()} onClick={saveNote}>保存笔记</button>
       </div>}
-      {sheet==='style'&&<div className="bk-style">
-        <div className="bk-settings-nav" aria-label="设置分组">
-          <button aria-pressed={appearanceTab==='layout'} onClick={()=>setAppearanceTab('layout')}>版式与纸张</button>
-          <button aria-pressed={appearanceTab==='comfort'} onClick={()=>setAppearanceTab('comfort')}>亮度与手势</button>
-        </div>
-        {appearanceTab==='layout'?<>
-        {isPdf&&<fieldset><legend>页面浏览</legend><div className="bk-segments bk-view-modes">
-          <button aria-pressed={continuous} onClick={()=>changePrefs({pdfFlow:'continuous'})}><MoveVertical size={16}/>连续滚动</button>
-          <button aria-pressed={!continuous} onClick={()=>changePrefs({pdfFlow:'single'})}><MoveHorizontal size={16}/>左右翻页</button>
-        </div></fieldset>}
-        {isPdf&&<fieldset><legend>PDF 文字</legend><div className="bk-segments">
-          <button aria-pressed={prefs.pdfMode==='auto'} onClick={()=>changePrefs({pdfMode:'auto'})}>自适应</button>
-          <button aria-pressed={prefs.pdfMode==='original'} onClick={()=>changePrefs({pdfMode:'original'})}>保留原版</button>
-        </div><p className="bk-style-hint">{pdfReflow?'本页支持文字重排，字号、行距和纸张即时生效。':
-          pdfContent?.mode==='original'&&pdfContent.reason==='blank'?'原文件的本页为空白页。':
-          pdfContent?.mode==='original'&&pdfContent.reason==='scan'?'本页为扫描或图像页，可双指放大。':
-          prefs.pdfMode==='original'?'保留版面与颜色，可双指放大。':'本页采用原版以保留完整内容。'}</p></fieldset>}
-        <fieldset><legend>{fixed?'阅读区背景':'纸张'}</legend><div className="bk-themes">
-          {([['auto','跟随应用'],['paper','白纸'],['sepia','暖纸'],['night','夜读'],['ink','墨水']] as const).map(([id,label])=>
-            <button data-swatch={id} key={id} aria-pressed={prefs.theme===id} onClick={()=>changePrefs({theme:id})}><span aria-hidden="true">文</span>{label}</button>)}
-        </div></fieldset>
-        {!fixed&&<>
-          <fieldset><legend>字体</legend><div className="bk-segments">{([['serif','宋体'],['sans','黑体'],['mono','等宽']] as const).map(([font,caption])=><button key={font} aria-pressed={prefs.font===font} onClick={()=>changePrefs({font})}>{caption}</button>)}</div></fieldset>
-          <label className="bk-range">字号<input type="range" min="13" max="34" value={prefs.size} onChange={e=>changePrefs({size:+e.target.value})}/><output>{prefs.size}</output></label>
-          <label className="bk-range">行距<input type="range" min="1.25" max="2.45" step=".05" value={prefs.lineHeight} onChange={e=>changePrefs({lineHeight:+e.target.value})}/><output>{prefs.lineHeight.toFixed(2)}</output></label>
-          <label className="bk-range">页边<input type="range" min="12" max="58" value={prefs.margin} onChange={e=>changePrefs({margin:+e.target.value})}/><output>{prefs.margin}</output></label>
-          {!isPdf&&<fieldset><legend>页面浏览</legend><div className="bk-segments bk-view-modes">{([['scroll','纵向滚动'],['page','左右翻页']] as const).map(([flow,label])=>
-            <button key={flow} aria-pressed={prefs.flow===flow} onClick={()=>changePrefs({flow})}>{label}</button>)}</div></fieldset>}
-        </>}
-        {fixed&&<fieldset><legend>页面缩放</legend>
-          <div className="bk-segments"><button aria-pressed={pdfFit==='width'} onClick={()=>fitPdf('width')}>适应宽度</button>
-            <button aria-pressed={pdfFit==='page'} onClick={()=>fitPdf('page')}>适应整页</button></div>
-          <div className="bk-pdf-zoom"><button className="bk-icon" aria-label="缩小 PDF" disabled={zoom<=1} onClick={()=>setPdfScale(zoom-.25)}><Minus size={18}/></button>
-            <output aria-label="PDF 缩放比例">{Math.round(zoom*100)}%</output>
-            <button className="bk-icon" aria-label="放大 PDF" disabled={zoom>=4} onClick={()=>setPdfScale(zoom+.25)}><Plus size={18}/></button></div>
-        </fieldset>}
-        </>:<>
-        <label className="bk-range">阅读亮度<input type="range" min="32" max="100" value={prefs.brightness} onChange={e=>update({brightness:+e.target.value})}/><output>{prefs.brightness}%</output></label>
-        <fieldset><legend>切换动画</legend><div className="bk-segments">{([['smooth','轻滑'],['off','无动画']] as const).map(([motion,label])=>
-          <button key={motion} aria-pressed={prefs.motion===motion} onClick={()=>update({motion})}>{label}</button>)}</div></fieldset>
-        {(continuous||!isPdf&&!paged)&&<label className="bk-switch"><span>轻点两侧跳过一屏</span><input type="checkbox" role="switch" checked={prefs.tapTurn} onChange={e=>update({tapTurn:e.target.checked})}/></label>}
-        <label className="bk-switch"><span>阅读时保持亮屏</span><input type="checkbox" role="switch" checked={prefs.keepAwake} onChange={e=>update({keepAwake:e.target.checked})}/></label>
-        </>}
-      </div>}
+      {sheet==='style'&&<ReaderAppearance prefs={prefs} change={changePrefs} update={update} pdf={isPdf} fixed={fixed}
+        paged={paged} continuous={continuous} fit={pdfFit} zoom={zoom} onFit={fitPdf} onZoom={setPdfScale}
+        pdfHint={prefs.pdfMode==='original'?'保留原稿版面与颜色，双指缩放。':
+          '文字页可随版式重排，图像与复杂排版保留原版。'}/>}
     </BookPanel>}
   </section>,document.body)
 }

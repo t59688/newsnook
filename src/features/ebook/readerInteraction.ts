@@ -1,3 +1,16 @@
+import type { ContentsEntry } from './formats/contracts'
+
+/** One current section, even when a book has several outline items on the same physical page. */
+export function activeContentsEntry(entries:readonly ContentsEntry[],section:number):number{
+  let current=-1
+  for(let i=0;i<entries.length;i++){
+    const row=entries[i],selected=entries[current]
+    if(row.section<=section&&(!selected||row.section>selected.section||
+      row.section===selected.section&&(row.level??0)<(selected.level??0)))current=i
+  }
+  return current
+}
+
 export type ReaderPoint = { x:number; y:number }
 export type ReaderGesture = 'controls' | 'previous' | 'next' | null
 
