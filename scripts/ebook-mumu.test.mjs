@@ -149,9 +149,10 @@ try {
   device('shell','am','force-stop',packageName)
   device('shell','am','start','-W','-n',packageName+'/com.aizeek.newsnook.MainActivity')
   await wait(950)
-  const entrance=await until(/^(书架|打开导航侧边栏)$/,'Bookshelf tab or navigation drawer')
-  if(value(entrance).includes('打开导航侧边栏')){tap(entrance);await wait(480);await click(/^书架$/,'Bookshelf in navigation drawer')}
-  else {tap(entrance);await wait(430)}
+  const entrance=await until(/^(场景(?:，.*)?|打开导航侧边栏)$/,'Scenes or navigation drawer')
+  tap(entrance);await wait(480)
+  await click(/^书架$/,'Bookshelf from Scenes or navigation drawer')
+  ack('Bookshelf entry from the existing navigation UI')
   await wait(600)
   await openFixture(title,file)
   await showControls()

@@ -391,6 +391,8 @@ export default function App() {
   const [wikiSettingsRequest, setWikiSettingsRequest] = useState(0)
 
   const [tab, setTab] = useState<TabKey>('today')
+  const booksReturnTab = useRef<'today' | 'me'>('today')
+  const leaveBooks = useCallback(() => setTab(booksReturnTab.current), [])
   const [activeSiteId, setActiveSiteId] = useState<SiteId | null>(() => loadActiveSiteId())
   const siteBackHandlerRef = useRef<(() => boolean) | null>(null)
   const leaveActiveSite = useCallback(() => {
@@ -834,6 +836,10 @@ export default function App() {
     }
     if (focusSourceId) {
       closeSourceFeed()
+      return
+    }
+    if (tab === 'books') {
+      leaveBooks()
       return
     }
     if (tab !== 'today') {
@@ -2027,7 +2033,7 @@ export default function App() {
     }
 
     if (tab === 'books') {
-      return <BookShelf onOpenNavigation={sidebarChrome ? () => setNavDrawerOpen(true) : undefined} />
+      return <BookShelf onOpenNavigation={sidebarChrome ? openNavDrawerFromChrome : undefined} onBack={!isWide && !sidebarChrome ? leaveBooks : undefined} />
     }
 
     if (tab === 'me') {
@@ -2220,6 +2226,7 @@ export default function App() {
       setFocusSourceId(null)
     },
     onNavigateBooks: () => {
+      if (tab !== 'books') booksReturnTab.current = tab === 'me' ? 'me' : 'today'
       setTab('books')
       setSettingsRoute(null)
       setFocusSourceId(null)
@@ -2342,7 +2349,7 @@ export default function App() {
                     setTab(key)
                   }}
                   onTodayDoubleTap={() => setTodayPullRefreshSeq((seq) => seq + 1)}
-                  presetSwitcher={presetSwitcherConfig}
+                  presetSwitcher={{ ...presetSwitcherConfig, onOpenBookshelf: navProps.onNavigateBooks, bookshelfActive: tab === 'books' }}
                 />
               )}
 

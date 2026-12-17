@@ -1,13 +1,14 @@
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { locateTextOffset } from './annotationDom'
 import type { ReadingPlace } from './model'
+import type { PdfZoomAnchor } from './pdfZoomGeometry'
 
 export type StreamJump={seq:number;section:number;fraction:number;offset?:number;anchor?:string}
 
-export function useStreamWindow({viewport,count,width,height,estimate,config,start,request,onPlace}:{
+export function useStreamWindow({viewport,count,width,height,estimate,config,start,request,onPlace,zoomAnchor}:{
   viewport:RefObject<HTMLDivElement|null>;count:number;width:number;height:number;estimate:number;config:string;
-  start:ReadingPlace;request:StreamJump|null;onPlace:(place:ReadingPlace)=>void
+  start:ReadingPlace;request:StreamJump|null;onPlace:(place:ReadingPlace)=>void;zoomAnchor?:PdfZoomAnchor|null
 }){
   const position=useRef(start),marked=useRef<StreamJump|null>(null)
   const restore=useRef<ReadingPlace|null>(null),seq=useRef(-1),lastConfig=useRef('')
@@ -15,14 +16,21 @@ export function useStreamWindow({viewport,count,width,height,estimate,config,sta
   const moving=useRef(false),idle=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const pending=useRef(new Map<number,number>())
   const update=useRef(onPlace);update.current=onPlace
+  const zooming=useRef(Boolean(zoomAnchor));zooming.current=Boolean(zoomAnchor)
+  const focusSection=zoomAnchor?.section
+  const rangeExtractor=useCallback((range:Range)=>{
+    const items=defaultRangeExtractor(range)
+    return focusSection!==undefined&&focusSection<range.count&&!items.includes(focusSection)?
+      [...items,focusSection].sort((a,b)=>a-b):items
+  },[focusSection])
   const getScrollElement=useCallback(()=>viewport.current,[viewport])
   const estimateSize=useCallback(()=>estimate,[estimate])
   const virtual=useVirtualizer<HTMLDivElement,HTMLElement>({
-    count,getScrollElement,estimateSize,gap:14,overscan:1,useFlushSync:false,
+    count,getScrollElement,estimateSize,gap:14,overscan:1,useFlushSync:false,rangeExtractor,
     initialRect:{width,height},
     initialOffset:()=>start.section*(estimate+14)+start.fraction*estimate,
   })
-  virtual.shouldAdjustScrollPositionOnItemSizeChange=(item,_,instance)=>!moving.current&&item.end<=(instance.scrollOffset??0)
+  virtual.shouldAdjustScrollPositionOnItemSizeChange=(item,_,instance)=>!zooming.current&&!moving.current&&item.end<=(instance.scrollOffset??0)
 
   const jumpTo=useCallback((place:ReadingPlace)=>{
     const node=viewport.current
@@ -81,6 +89,7 @@ export function useStreamWindow({viewport,count,width,height,estimate,config,sta
     const seek=request&&request.seq!==seq.current?request:null
     if(resized){pending.current.clear();virtual.measure()}
     if(!first&&!resized&&!seek)return
+    if(resized&&zooming.current&&!seek){restore.current=null;moving.current=false;clearTimeout(idle.current);return}
     if(seek){
       seq.current=seek.seq
       position.current={section:seek.section,fraction:seek.fraction,textOffset:seek.offset}
@@ -99,7 +108,7 @@ export function useStreamWindow({viewport,count,width,height,estimate,config,sta
       if(frame.current)return
       frame.current=requestAnimationFrame(()=>{
         frame.current=0
-        if(performance.now()<=programmed.current)return
+        if(zooming.current||node.dataset.pdfTouchZoom==='true'||performance.now()<=programmed.current)return
         const y=node.scrollTop
         const atEnd=y>0&&node.scrollHeight-y-node.clientHeight<=2
         const marker=y+Math.min(64,node.clientHeight*.11)

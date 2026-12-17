@@ -107,8 +107,22 @@ try {
   })
   if(process.env.EBOOK_LEGACY_PROMISE==='1')await page.addInitScript(()=>{delete Promise.withResolvers})
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
-  const books=()=>page.locator('[data-surface="tabbar"]').getByRole('button',{name:'书架',exact:true})
-  await books().click()
+  const tabbar=page.locator('[data-surface="tabbar"]')
+  const books=async()=>{
+    assert.equal(await tabbar.locator('li').count(),3,'Tab layout keeps precisely three bottom destinations/actions')
+    assert.equal(await tabbar.getByRole('button',{name:'书架',exact:true}).count(),0)
+    await tabbar.getByRole('button',{name:/^场景，/}).click()
+    const scenes=page.getByRole('dialog',{name:'切换场景'})
+    await scenes.getByRole('button',{name:'书架',exact:true}).click()
+    await scenes.waitFor({state:'detached'})
+  }
+  await tabbar.getByRole('button',{name:'我的',exact:true}).click()
+  await books()
+  await page.getByRole('heading',{name:'把想读的书放在这里',exact:true}).waitFor()
+  await page.getByRole('button',{name:'退出书架',exact:true}).click()
+  await tabbar.getByRole('button',{name:'我的',exact:true}).waitFor()
+  assert.equal(await tabbar.getByRole('button',{name:'我的',exact:true}).getAttribute('aria-current'),'page')
+  await books()
   await page.getByRole('heading',{name:'把想读的书放在这里',exact:true}).waitFor()
   for(const width of [320,360,768,1120,390]){
     await page.setViewportSize({width,height:844})
@@ -199,7 +213,7 @@ try {
   await page.getByRole('button',{name:'返回书架',exact:true}).click()
   await page.context().setOffline(false)
   await page.reload({waitUntil:'domcontentloaded'})
-  await books().click()
+  await books()
   await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).click()
   await page.locator('.bk-reading-prose h1').getByText('潮汐尾声').waitFor()
   assert.ok(await page.locator('.bk-reader.bk-night').count())
@@ -283,10 +297,35 @@ try {
   assert.equal(await bitmap.evaluate(c=>getComputedStyle(c).filter),'none')
   const pixel=await bitmap.evaluate(c=>Array.from(c.getContext('2d').getImageData(c.width*.25,c.height*.37,1,1).data))
   assert.deepEqual(pixel,[239,118,51,255],'original scan ink remains unchanged by night theme')
-  await touch('touchStart',[[160,350],[230,350]])
-  await touch('touchMove',[[120,350],[270,350]])
+  const pinch=await bitmap.evaluate(canvas=>{
+    const r=canvas.getBoundingClientRect(),v=canvas.closest('.bk-reading-viewport').getBoundingClientRect()
+    const x=Math.min(v.right-98,r.left+r.width*.64),y=Math.min(v.bottom-60,r.top+r.height*.55)
+    return {x,y,u:(x-r.left)/r.width,v:(y-r.top)/r.height}
+  })
+  await touch('touchStart',[[pinch.x-34,pinch.y],[pinch.x+34,pinch.y]])
+  for(let i=1;i<=8;i++){
+    await touch('touchMove',[[pinch.x+12*i/8-(34+30*i/8),pinch.y+10*i/8],[pinch.x+12*i/8+(34+30*i/8),pinch.y+10*i/8]])
+    await page.waitForTimeout(20)
+  }
+  const preview=await bitmap.boundingBox()
+  assert.ok(preview.width>initialWidth*1.5,'pinch scales the current visual before any bitmap swap')
+  assert.ok(Math.hypot(preview.x+preview.width*pinch.u-pinch.x-12,preview.y+preview.height*pinch.v-pinch.y-10)<4,'the paper point follows both finger midpoint axes')
+  await page.evaluate(()=>{
+    let minimum=Infinity
+    const read=()=>{
+      const c=document.querySelector('.bk-pdf[data-ready=true] canvas')
+      if(c)minimum=Math.min(minimum,c.getBoundingClientRect().width)
+      window.nnZoomHandoff={minimum,frame:requestAnimationFrame(read)}
+    }
+    read()
+  })
   await touch('touchEnd',[])
-  await page.waitForFunction(w=>(document.querySelector('.bk-pdf[data-ready=true] canvas')?.getBoundingClientRect().width??0)>w*1.5,initialWidth)
+  await page.waitForFunction(w=>Number(document.querySelector('.bk-pdf[data-ready=true] canvas')?.dataset.renderedZoom)>1.5&&
+    (document.querySelector('.bk-pdf[data-ready=true] canvas')?.getBoundingClientRect().width??0)>w*1.5,initialWidth)
+  const landed=await bitmap.boundingBox()
+  const minimum=await page.evaluate(()=>{cancelAnimationFrame(window.nnZoomHandoff.frame);return window.nnZoomHandoff.minimum})
+  assert.ok(minimum>preview.width-3,'release never snaps back to the old bitmap size')
+  assert.ok(Math.hypot(preview.x-landed.x,preview.y-landed.y)<4,'release holds the visually previewed document position')
   const pan=await bookPage.evaluate(e=>({x:e.scrollLeft,room:e.scrollWidth-e.clientWidth}))
   assert.ok(pan.room>100,'zoomed original has room for horizontal panning')
   await swipe(pan.x<pan.room/2?-135:135)

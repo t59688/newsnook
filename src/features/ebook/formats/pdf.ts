@@ -191,7 +191,14 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
         canvas.width=surface.value.width;canvas.height=surface.value.height
         if(surface.kind==='pixels')context.putImageData(surface.value,0,0)
         else context.drawImage(surface.value,0,0)
-        canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px'
+        const pane=canvas.parentElement
+        if(pane){
+          pane.style.setProperty('--bk-pdf-base-width',viewport.width/args.zoom+'px')
+          pane.style.setProperty('--bk-pdf-base-height',viewport.height/args.zoom+'px')
+          pane.style.setProperty('--bk-pdf-base-scale',String(viewport.scale/args.zoom))
+          pane.dataset.geometry='true'
+        }
+        canvas.dataset.renderedZoom=String(args.zoom)
         canvas.dataset.renderer=renderer
         canvas.dataset.presentedPage=String(args.index+1)
 
@@ -204,8 +211,6 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
         const timer=setTimeout(()=>{
           if(signal.aborted||job.signal.aborted)return
           const detached=document.createElement('div')
-          layer.style.setProperty('--scale-factor',String(viewport.scale))
-          layer.style.setProperty('--total-scale-factor',String(viewport.scale))
           const text=new TextLayer({container:detached,textContentSource:page.streamTextContent(),viewport})
           const cancel=()=>text.cancel()
           job.signal.addEventListener('abort',cancel,{once:true})

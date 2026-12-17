@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
 import { booksRepository } from './repository'
@@ -32,7 +32,7 @@ function BookCover({book}:{book:Book}){
   </div>
 }
 
-export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
+export function BookShelf({onOpenNavigation,onBack}:{onOpenNavigation?:()=>void;onBack?:()=>void}){
   const [books,setBooks]=useState<Book[]>([]),[loaded,setLoaded]=useState(false),[issue,setIssue]=useState('')
   const [filter,setFilter]=useState<Filter>('all'),[query,setQuery]=useState(''),[sort,setSort]=useState<'recent'|'title'>('recent')
   const [sortOpen,setSortOpen]=useState(false)
@@ -158,7 +158,8 @@ export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
     <div className="bk-shelf-inner">
       <header className="bk-shelf-head">
         <div className="bk-shelf-title">
-          {onOpenNavigation&&<button className="bk-icon" onClick={onOpenNavigation} aria-label="打开导航"><PanelLeft size={20}/></button>}
+          {onOpenNavigation?<button className="bk-icon" onClick={onOpenNavigation} aria-label="打开导航"><PanelLeft size={20}/></button>:
+            onBack&&<button className="bk-icon" onClick={onBack} aria-label="退出书架"><ArrowLeft size={21}/></button>}
           <h1>书架</h1>
         </div>
         {books.length>0&&<button className="bk-shelf-import" type="button" disabled={Boolean(pending)} onClick={()=>setImportOpen(true)}><Plus size={18}/>导入</button>}

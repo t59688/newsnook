@@ -130,3 +130,13 @@ test('PDF surfaces keep only recent zoom-specific frames within the reading budg
   cache.clear()
   assert.equal(cache.get('page1@1'),undefined)
 })
+
+test('PDF zoom projects the touched document point and clamps preview to real scroll edges',async()=>{
+  const {zoomPreviewOrigin,zoomScrollTarget}=await import('../src/features/ebook/pdfZoomGeometry')
+  const anchor={section:4,u:.68,v:.6,x:260,y:330}
+  const rounded=({x,y}:{x:number;y:number})=>[Number(x.toFixed(1)),Number(y.toFixed(1))]
+  assert.deepEqual(rounded(zoomPreviewOrigin(anchor,690,990,{left:-300,right:0,top:-400,bottom:0})),[-209.2,-264])
+  assert.deepEqual(rounded(zoomPreviewOrigin(anchor,690,340,{left:-300,right:0,top:0,bottom:0})),[-209.2,0])
+  const target=zoomScrollTarget(anchor,{left:8,top:24,width:690,height:990},{x:0,y:0,width:300,height:420})
+  assert.deepEqual(rounded(target),[217.2,288])
+})

@@ -9,6 +9,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  ChevronRight,
   CircleAlert,
   Cpu,
   FlaskConical,
@@ -66,6 +67,9 @@ export interface PresetSwitcherProps {
   onMovePreset?: (id: string, direction: -1 | 1) => void
   onOpenSettings?: () => void
   onOpenBrowser?: (url?: string) => void
+  /** A destination inside the existing mobile Scenes action, not a tab or preset. */
+  onOpenBookshelf?: () => void
+  bookshelfActive?: boolean
   /** 独立站点工作区；与 preset 完全分离，选择时不得调用 onSelect。 */
   siteItems?: SiteSwitcherItem[]
   onSelectSite?: (id: string) => void
@@ -108,6 +112,8 @@ export function PresetSwitcher({
   onMovePreset,
   onOpenSettings,
   onOpenBrowser,
+  onOpenBookshelf,
+  bookshelfActive = false,
   siteItems = [],
   onSelectSite,
   onSites,
@@ -347,6 +353,26 @@ export function PresetSwitcher({
                 </div>
               </div>
             ) : null}
+            {onOpenBookshelf && (
+              <div className="px-3.5 pt-2.5 sm:px-5">
+                <button
+                  type="button"
+                  aria-label="书架"
+                  aria-current={bookshelfActive ? 'page' : undefined}
+                  onClick={() => { setOpen(false); onOpenBookshelf() }}
+                  className="group flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-haze/80 bg-ink px-2.5 py-1.5 text-left transition-colors hover:border-cinnabar/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinnabar/45"
+                >
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-cinnabar/10 text-cinnabar-fg" aria-hidden>
+                    <BookOpen size={17} strokeWidth={1.7} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-[13px] font-semibold text-paper">书架</span>
+                    <span className="block text-[10.5px] text-paper-faint">本地电子书</span>
+                  </span>
+                  <ChevronRight size={16} strokeWidth={1.7} className="mr-0.5 shrink-0 text-paper-faint group-hover:text-cinnabar-fg" aria-hidden />
+                </button>
+              </div>
+            )}
             <div className="flex min-h-0 flex-1 flex-col">
             {/* 上半区：布局预设。内置与自定义只在这里切换，社区不参与 preset 状态。 */}
             <div className="shrink-0 px-3.5 pt-2.5 sm:px-5">
@@ -588,6 +614,7 @@ export function PresetSwitcher({
           onClick={openSwitcher}
           aria-haspopup="dialog"
           aria-expanded={open}
+          aria-current={bookshelfActive ? 'location' : undefined}
           aria-label={`场景，当前：${activeName}，点击切换`}
           title={`当前场景：${activeName}`}
           data-tour="preset-switcher"
@@ -619,6 +646,7 @@ export function PresetSwitcher({
           onClick={openSwitcher}
           aria-haspopup="dialog"
           aria-expanded={open}
+          aria-current={bookshelfActive ? 'location' : undefined}
           aria-label={`场景，当前：${activeName}，点击切换`}
           title={`当前场景：${activeName}`}
           data-tour="desktop-preset-switcher"

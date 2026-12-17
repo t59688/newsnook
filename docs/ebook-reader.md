@@ -43,4 +43,8 @@ npm run test:ebook-mumu -- android/app/build/outputs/apk/cloud/debug/app-cloud-d
 
 在经过兼容验证的旧 Android WebView（Chromium 120 之前），原版画面优先由应用无权限隔离进程中的 Android 系统 PdfRenderer 渲染；系统渲染不支持的页面退回 PDF.js，密码保护的文档仍由 PDF.js 解锁和渲染。只通过文件描述符传入应用私有缓存；无网络、无共享目录权限。文字层单独完成，慢速或损坏的选字资源不遮住已有图像；确认为原稿白页时保留原页和页码。
 
+Tab 栏固定为「速闻 / 场景 / 我的」；「场景 → 书架」进入本地书库，退出返回进入前的页面，桌面或抽屉模式继续使用侧栏书架入口。
+
+PDF 原版支持以两指实时中点缩放和移动。触摸期间每帧仅合成当前挂载画面，松手在一个显示周期内接上以同一焦点为基准的新布局，再后台替换清晰位图；连续模式保留触摸所在页，缩到文档边沿时按可滚动范围限制位置。参考 [Android 缩放手势与焦点](https://developer.android.com/develop/ui/views/touch-and-input/gestures/scale)及 [Mozilla PDF.js 客户端缩放原点](https://github.com/mozilla/pdf.js/pull/21659)。
+
 单页阅读保留上一幅实际画面直至目标页像素到位。仅读取空闲时预热当前阅读方向的紧邻页；缓存按文档、页号、视口及缩放区分，上限 3 页/20 MiB，关闭书籍释放，不把用户 PDF 写入持久缓存。设计参照 [Mozilla 视区优先渲染队列](https://github.com/mozilla/pdf.js/blob/master/web/pdf_rendering_queue.js) 和 [Android 位图内存缓存](https://developer.android.com/topic/performance/graphics/cache-bitmap)。
