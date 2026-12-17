@@ -199,6 +199,7 @@ export function NavDrawer({ edgeEnabled = true, open, onClose, onOpen, onExitSid
               sidebar.onCategoryChange(id)
             }}
             onNavigateHome={closeThen(sidebar.onNavigateHome)}
+            onNavigateBooks={closeThen(sidebar.onNavigateBooks)}
             onNavigateLater={closeThen(sidebar.onNavigateLater)}
             onNavigateHistory={closeThen(sidebar.onNavigateHistory)}
             onNavigateSettings={closeThen(sidebar.onNavigateSettings)}

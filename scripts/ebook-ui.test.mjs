@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { createServer, preview } from 'vite'
+import { TextReader, Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js'
+
+const scratch = await mkdtemp(join(tmpdir(),'newsnook-ebook-test-'))
+const title='潮汐档案'
+const fixture=async()=>{
+  const zip=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false})
+  const box='<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+  const packageDoc='<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+title+'</dc:title><dc:creator>测试出版社</dc:creator></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/><item id="chapterA" href="a.xhtml" media-type="application/xhtml+xml"/><item id="chapterB" href="b.xhtml" media-type="application/xhtml+xml"/><item id="photo" href="picture.png" media-type="image/png" properties="cover-image"/></manifest><spine><itemref idref="chapterA"/><itemref idref="chapterB"/></spine></package>'
+  const nav='<html><body><nav epub:type="toc"><ol><li><a href="a.xhtml">潮水开始</a></li><li><a href="b.xhtml#end">潮汐尾声</a></li></ol></nav></body></html>'
+  const text='潮汐在凌晨前回到石岸。港口还有一盏灯，最后一辆电车沿坡道驶离。'
+  await zip.add('mimetype',new TextReader('application/epub+zip'),{level:0})
+  for(const [path,doc] of Object.entries({
+    'META-INF/container.xml':box,'OPS/book.opf':packageDoc,'OPS/nav.xhtml':nav,
+    'OPS/a.xhtml':'<html><body><h1>潮水开始</h1><p>在这里记录潮汐。</p><figure><img src="picture.png" alt="内嵌插图"><figcaption>测试图注</figcaption></figure>'+('<p>'+text+'</p>').repeat(42)+'</body></html>',
+    'OPS/b.xhtml':'<html><body><h1 id="end">潮汐尾声</h1><p>灯塔转过最后一圈。</p><script>window.privateBookCode = true</script><img src="https://ebook-canary.invalid/blocked.png"><a href="a.xhtml">返回第一章</a></body></html>',
+  }))await zip.add(path,new TextReader(doc))
+  await zip.add('OPS/picture.png',new Uint8ArrayReader(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=','base64')))
+  return Buffer.from(await zip.close())
+}
+function tinyPdf(){
+  const stream=(text)=>{const body='BT /F1 26 Tf 42 730 Td ('+text+') Tj ET';return '<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream'}
+  const defs=[
+    '<< /Type /Catalog /Pages 2 0 R /Outlines 8 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    stream('First PDF test page'),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+    stream('Second PDF electronic page'),
+    '<< /Type /Outlines /First 9 0 R /Last 9 0 R /Count 1 >>',
+    '<< /Title (PDF outline target) /Parent 8 0 R /Dest [6 0 R /Fit] >>',
+  ]
+  let doc='%PDF-1.7\n', offset=[0]
+  defs.forEach((object,i)=>{offset.push(Buffer.byteLength(doc));doc+=(i+1)+' 0 obj\n'+object+'\nendobj\n'})
+  const table=Buffer.byteLength(doc)
+  doc+='xref\n0 '+offset.length+'\n0000000000 65535 f \n'+offset.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')
+  doc+='trailer\n<< /Root 1 0 R /Size '+offset.length+' >>\nstartxref\n'+table+'\n%%EOF'
+  return Buffer.from(doc)
+}
+const pdf=tinyPdf(), epub=await fixture()
+const child=join(scratch,'scan','nested')
+await mkdir(child,{recursive:true})
+await writeFile(join(child,'山间来信.txt'),'第一章 山间来信\n树、流水和有风的夜晚。')
+await writeFile(join(child,'unsupported.bin'),'ignore me')
+const production=process.env.EBOOK_TEST_PRODUCTION==='1'
+const server=production
+  ? await preview({preview:{port:0,host:'127.0.0.1'},logLevel:'error'})
+  : await createServer({server:{port:0,host:'127.0.0.1'},logLevel:'error'})
+let browser, page
+try {
+  if(!production)await server.listen()
+  browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_AGENT_CHROMIUM||undefined})
+  page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
+  const bugs=[], canaries=[]
+  page.on('pageerror',err=>bugs.push(err.message))
+  await page.route('https://ebook-canary.invalid/**',route=>{canaries.push(route.request().url());return route.abort()})
+  await page.route('**/api/**',route=>route.fulfill({status:200,contentType:'application/rss+xml',body:'<rss version="2.0"><channel><title>Book test</title></channel></rss>'}))
+  await page.addInitScript(()=>{
+    for(const key of ['splash-seen','tour-seen','scheme-onboarding-seen','sync-onboarding-seen'])
+      localStorage.setItem('newsnook:'+key,'true')
+  })
+  await page.goto(server.resolvedUrls.local[0],{waitUntil:'domcontentloaded'})
+  const books=()=>page.locator('[data-surface="tabbar"]').getByRole('button',{name:'书架',exact:true})
+  await books().click()
+  await page.getByRole('heading',{name:'把想读的书放在这里',exact:true}).waitFor()
+  for(const width of [320,360,768,1120,390]){
+    await page.setViewportSize({width,height:844})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,'no bookshelf overflow at '+width)
+    assert.ok((await page.getByRole('button',{name:'选取文件',exact:true}).boundingBox()).height>=44)
+  }
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-empty.png')})
+  const picker=page.locator('input[type=file]:not([webkitdirectory])')
+  await picker.setInputFiles([
+    {name:'潮汐档案.epub',mimeType:'application/epub+zip',buffer:epub},
+    {name:'版式实验.pdf',mimeType:'application/pdf',buffer:pdf},
+    {name:'读书地图.md',mimeType:'text/markdown',buffer:Buffer.from('# 中文目录\n\n走过河岸，记下世界。\n\n## 第二节 路径\n\n山间文件测试。')},
+  ])
+  await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).waitFor()
+  await page.getByRole('button',{name:'阅读 版式实验',exact:true}).waitFor()
+  await page.getByRole('button',{name:'阅读 读书地图',exact:true}).waitFor()
+  await page.locator('input[webkitdirectory]').setInputFiles(join(scratch,'scan'))
+  await page.getByRole('heading',{name:'选择要导入的图书',exact:true}).waitFor()
+  assert.equal(await page.getByText('unsupported.bin').count(),0)
+  await page.getByRole('button',{name:'导入所选图书',exact:true}).click()
+  await page.getByRole('button',{name:'阅读 山间来信',exact:true}).waitFor()
+  await picker.setInputFiles({name:'another_name.epub',mimeType:'application/epub+zip',buffer:epub})
+  await page.getByText('已跳过 1 份重复文件',{exact:true}).waitFor()
+  assert.equal(await page.locator('.bk-book-grid .bk-book').count(),4)
+  await page.getByRole('button',{name:'潮汐档案 的选项',exact:true}).click()
+  await page.getByRole('button',{name:'加入收藏',exact:true}).click()
+  await page.getByRole('button',{name:'收藏',exact:true}).click()
+  assert.equal(await page.locator('.bk-book-grid .bk-book').count(),1)
+  await page.getByRole('button',{name:'全部',exact:true}).click()
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-shelf.png')})
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0)
+  console.log('mobile entry, bulk import, folder scope, dedupe, favorites: PASS')
+
+  await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).click()
+  await page.locator('.bk-reading-prose img[alt="内嵌插图"]').waitFor()
+  await page.getByRole('button',{name:'版式',exact:true}).click()
+  await page.getByRole('button',{name:'夜读',exact:false}).click()
+  await page.getByRole('button',{name:'左右翻页',exact:true}).click()
+  await page.getByRole('button',{name:'关闭面板',exact:true}).click()
+  assert.ok(await page.locator('.bk-reader.bk-night').count())
+  assert.ok(await page.locator('[data-flow=pages]').count())
+  await page.getByRole('button',{name:'向后翻页',exact:true}).click()
+  await page.waitForFunction(()=>document.querySelector('.bk-reading-viewport')?.scrollLeft>10)
+  await page.context().setOffline(true)
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('button',{name:/潮汐尾声/}).click()
+  await page.locator('.bk-reading-prose h1').getByText('潮汐尾声').waitFor()
+  assert.equal(await page.evaluate(()=>window.privateBookCode),undefined)
+  assert.deepEqual(canaries,[])
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  const originalPane=await page.locator('.bk-reading-viewport').boundingBox()
+  const paragraph=page.locator('.bk-reading-prose p').first()
+  await paragraph.evaluate(e=>{
+    const range=document.createRange();range.selectNodeContents(e)
+    const selection=document.getSelection();selection.removeAllRanges();selection.addRange(range)
+  })
+  await page.getByRole('button',{name:'划线',exact:true}).waitFor()
+  assert.equal((await page.locator('.bk-reading-viewport').boundingBox()).height,originalPane.height,'annotation tools must not reflow the selected page')
+  await page.getByRole('button',{name:'划线',exact:true}).click()
+  await page.locator('mark[data-ebook-mark]').getByText('灯塔转过最后一圈。').waitFor()
+  await page.getByRole('button',{name:'添加当前书签',exact:true}).click()
+  await page.getByRole('button',{name:/标记/}).click()
+  await page.getByRole('button',{name:'新笔记',exact:true}).click()
+  await page.getByRole('textbox',{name:'笔记',exact:true}).fill('一份保存在本机的笔记')
+  await page.getByRole('button',{name:'保存笔记',exact:true}).click()
+  await page.getByRole('button',{name:'查找',exact:true}).click()
+  await page.getByPlaceholder('输入文字或词组').fill('灯塔')
+  await page.getByRole('button',{name:/灯塔转过/}).click()
+  await page.locator('mark[data-ebook-mark=search]').waitFor()
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-reader.png')})
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  await page.context().setOffline(false)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await books().click()
+  await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).click()
+  await page.locator('.bk-reading-prose h1').getByText('潮汐尾声').waitFor()
+  assert.ok(await page.locator('.bk-reader.bk-night').count())
+  await page.getByRole('button',{name:/标记/}).click()
+  await page.getByText('一份保存在本机的笔记',{exact:true}).waitFor()
+  const nativeDownload=page.waitForEvent('download')
+  await page.getByRole('button',{name:'导出摘录',exact:true}).click()
+  assert.match((await nativeDownload).suggestedFilename(),/潮汐档案.*\.md/)
+  await page.getByRole('button',{name:'关闭面板',exact:true}).click()
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  console.log('EPUB resources, TOC, paged flow, night contrast, selection, notes, search, restore, export: PASS')
+
+  await page.getByRole('button',{name:'阅读 版式实验',exact:true}).click()
+  await page.locator('.bk-pdf .textLayer').getByText('First PDF test page',{exact:true}).waitFor({timeout:25000})
+  assert.ok(await page.locator('.bk-pdf canvas').evaluate(c=>c.width>200))
+  assert.equal(await page.locator('.bk-page-controls output').textContent(),'50%')
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('button',{name:/PDF outline target/}).click()
+  await page.locator('.bk-pdf .textLayer').getByText('Second PDF electronic page',{exact:true}).waitFor()
+  assert.equal(await page.locator('.bk-page-controls output').textContent(),'100%')
+  if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-pdf.png')})
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  await page.getByRole('button',{name:'阅读 读书地图',exact:true}).click()
+  await page.getByRole('heading',{name:'中文目录',exact:true}).waitFor()
+  await page.getByRole('button',{name:'返回书架',exact:true}).click()
+  await page.getByRole('button',{name:'阅读 山间来信',exact:true}).click()
+  await page.getByText(/树、流水和有风的夜晚/).waitFor()
+  assert.deepEqual(bugs,[])
+  console.log('PDF canvas, text layer, PDF outline, Markdown, TXT: PASS')
+} catch(err) {
+  if(page&&process.env.EBOOK_SCREENSHOTS){
+    await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-ui-failure.png')}).catch(()=>{})
+    console.error((await page.locator('body').innerText().catch(()=>'' )).slice(0,700))
+  }
+  throw err
+} finally {
+  await browser?.close()
+  if(production)await new Promise((resolve,reject)=>server.httpServer.close(err=>err?reject(err):resolve()))
+  else await server.close()
+}

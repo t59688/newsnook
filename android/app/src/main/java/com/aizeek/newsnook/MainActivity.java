@@ -581,6 +581,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         registerPlugin(SyncNotificationPlugin.class);
         registerPlugin(SourceWatchPlugin.class);
         registerPlugin(CatalogSnapshotPlugin.class);
+        registerPlugin(EbookFilesPlugin.class);
         bridgeBuilder.addWebViewListener(mainWebViewListener);
         traceStartup("plugins-registered");
         super.onCreate(savedInstanceState);

@@ -219,6 +219,10 @@ const GlobalReadAloudBar = lazy(() =>
 
 const FeedStoreScreen = lazyScreen(() => import('./screens/settings/FeedStoreScreen').then((module) => ({ default: module.FeedStoreScreen })))
 
+const BookShelf = lazyScreen(() =>
+  import('./features/ebook/BookShelf').then((module) => ({ default: module.BookShelf })),
+)
+
 const ReaderScreen = lazyScreen(() =>
   import('./screens/ReaderScreen').then((module) => ({
     default: module.ReaderScreen,
@@ -860,7 +864,7 @@ export default function App() {
     enabledIds,
     presetId: presets.state.activePresetId,
     // 首页刷新、加载历史和主动阅读优先，自动预存不与前台关键路径争抢网络/CPU。
-    suspend: refreshing || loadingMore || Boolean(reading),
+    suspend: refreshing || loadingMore || Boolean(reading) || tab === 'books',
   })
   const updatePrestorePreview = prestore.updateArticlePreview
   const handleBodyCacheChange = useCallback((article?: Article) => {
@@ -2022,6 +2026,10 @@ export default function App() {
       )
     }
 
+    if (tab === 'books') {
+      return <BookShelf onOpenNavigation={sidebarChrome ? () => setNavDrawerOpen(true) : undefined} />
+    }
+
     if (tab === 'me') {
       return (
         <MeScreen
@@ -2210,6 +2218,13 @@ export default function App() {
       setTab('today')
       setSettingsRoute(null)
       setFocusSourceId(null)
+    },
+    onNavigateBooks: () => {
+      setTab('books')
+      setSettingsRoute(null)
+      setFocusSourceId(null)
+      setFocusReturnRoute(null)
+      setReaderReturnArticle(null)
     },
     onNavigateLater: () => setSettingsRoute({ name: 'later' }),
     onNavigateHistory: () => setSettingsRoute({ name: 'history' }),

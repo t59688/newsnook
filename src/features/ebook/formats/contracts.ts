@@ -1,0 +1,14 @@
+export type ContentsEntry = { title: string; section: number; level?: number; target?: string }
+export type BookChapter = { html: string; dispose?: () => void }
+export interface BookSession {
+  count: number
+  title: (index: number) => string
+  toc: ContentsEntry[]
+  chapter: (index: number) => Promise<BookChapter>
+  text: (index: number) => Promise<string>
+  dispose: () => void
+  renderPdf?: (args: {
+    index: number; canvas: HTMLCanvasElement; layer: HTMLDivElement; width: number; zoom: number; signal: AbortSignal
+  }) => Promise<void>
+}
+export type RequestPdfPassword = (incorrect: boolean) => Promise<string | undefined>

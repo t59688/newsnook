@@ -40,6 +40,8 @@ export const RUNTIME_OSS_LICENSES: OssLicenseEntry[] = [
     url: 'https://github.com/NaturalIntelligence/fast-xml-parser',
   },
   { name: 'marked', license: 'MIT', url: 'https://github.com/markedjs/marked' },
+  { name: 'PDF.js (pdfjs-dist)', license: 'Apache-2.0', url: 'https://github.com/mozilla/pdf.js' },
+  { name: 'zip.js', license: 'BSD-3-Clause', url: 'https://github.com/gildas-lormeau/zip.js' },
   { name: 'hls.js', license: 'Apache-2.0', url: 'https://github.com/video-dev/hls.js' },
   { name: 'opencc-js', license: 'Apache-2.0', url: 'https://github.com/nk2028/opencc-js' },
   { name: 'anime.js', license: 'MIT', url: 'https://github.com/juliangarnier/anime' },

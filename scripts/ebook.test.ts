@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { classifyBook, decodeBookText, inferTitle, importFileLimit, resolveArchivePointer, formatProgress, makePreference, textMatches, splitTextBook } from '../src/features/ebook/model'
+
+test('prefers supported extensions without trusting MIME or treating unknown files as books', () => {
+  assert.equal(classifyBook('上下册.EPUB'), 'epub')
+  assert.equal(classifyBook('版本.markdown'), 'md')
+  assert.equal(classifyBook('renamed.epub.exe'), undefined)
+  assert.equal(inferTitle('  我的书.TXT '), '我的书')
+  assert.ok(importFileLimit('pdf') > importFileLimit('txt'))
+})
+
+test('handles UTF-8, GB18030 and BOM UTF-16; rejects binary', () => {
+  assert.equal(decodeBookText(Uint8Array.of(0xd6,0xd0,0xce,0xc4)), '中文')
+  assert.equal(decodeBookText(Uint8Array.of(0xff,0xfe,0x41,0x00)), 'A')
+  assert.equal(decodeBookText(new TextEncoder().encode('吟游·序')), '吟游·序')
+  assert.throws(() => decodeBookText(Uint8Array.of(10,0,0,1,2,3)), /纯文本/)
+})
+
+test('resolves EPUB relative URI/fragment; blocks external/private/scheme/path escapes', () => {
+  assert.deepEqual(resolveArchivePointer('OPS/text/01.xhtml','../img/book%20cover.jpg#id'), {path:'OPS/img/book cover.jpg',fragment:'id'})
+  assert.deepEqual(resolveArchivePointer('OPS/text/01.xhtml','#章一'), {path:'OPS/text/01.xhtml',fragment:'章一'})
+  for(const value of ['https://example.org/img.jpg','//example.org/img.jpg','javascript:alert(1)','../../../outside','/%2fhost/x','../../../%2e%2e/x','..\\..\\..\\test','%00x']) {
+    assert.equal(resolveArchivePointer('OPS/text/01.xhtml',value), undefined, value)
+  }
+})
+
+test('plain text chapter boundaries and markdown fenced blocks remain intact', () => {
+  const txt = splitTextBook('序言\n这是一句话。\n\n第一章 临河\n段落。\n第二章 归来\n继续。','txt')
+  assert.equal(txt[1].title,'第一章 临河')
+  assert.match(txt[1].raw,/段落/)
+  const md = splitTextBook('# 开始\n\n```md\n# 样例\n```\n\n## 内容\n* 世界','md')
+  assert.equal(md.length,2)
+  assert.match(md[0].raw,/# 样例/)
+  assert.equal(md[1].title,'内容')
+})
+
+test('settings and search normalize persistently but do not accept invalid input', () => {
+  assert.equal(makePreference({brightness: 0, size: 120, theme:'bad'}).size, 34)
+  assert.equal(makePreference({brightness: 0, size: 120, theme:'bad'}).brightness, 32)
+  assert.equal(makePreference({theme:'bad'}).theme,'paper')
+  assert.equal(formatProgress({section: 2,fraction:.5}, 10), 25)
+  assert.equal(formatProgress({section: 50,fraction:30}, 10),100)
+  assert.deepEqual(textMatches('The the then','the',2).map(h=>h.start),[0,4])
+})

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { memo, useState } from 'react'
 import {
   Bookmark,
+  BookOpen,
   ChevronDown,
   Coffee,
   History,
@@ -40,6 +41,7 @@ interface Props {
   hasUpdate?: boolean
   presetSwitcher?: Omit<PresetSwitcherProps, 'variant'>
   onNavigateHome: () => void
+  onNavigateBooks: () => void
   onNavigateLater: () => void
   onNavigateHistory: () => void
   onNavigateSettings: () => void
@@ -83,6 +85,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   presetSwitcher,
   drawerScenesEntry,
   onNavigateHome,
+  onNavigateBooks,
   onNavigateLater,
   onNavigateHistory,
   onNavigateSettings,
@@ -96,6 +99,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   onOpenSupport,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
+  const isBooksActive = activeTab === 'books' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
   const isHistoryActive = settingsRouteName === 'history'
   const isAboutBranch =
@@ -197,6 +201,24 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               </li>
             )}
 
+            <li>
+              <button
+                type="button"
+                onClick={onNavigateBooks}
+                aria-current={isBooksActive ? 'page' : undefined}
+                className={`group flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-all duration-200 ${
+                  isBooksActive
+                    ? 'bg-ink-raised text-paper font-medium shadow-xs border border-haze'
+                    : 'text-paper-muted hover:bg-ink-raised/50 hover:text-paper'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <BookOpen size={16} strokeWidth={isBooksActive ? 2 : 1.6} className={isBooksActive ? 'text-cinnabar-fg' : 'text-paper-faint'} />
+                  <span className="text-[13.5px] tracking-wide">书架</span>
+                </span>
+                {isBooksActive && <span className="h-1.5 w-1.5 rounded-full bg-cinnabar" aria-hidden />}
+              </button>
+            </li>
             <li>
               <button
                 type="button"
