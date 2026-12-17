@@ -11,7 +11,7 @@ export interface BookSession {
   dispose: () => void
   pdfReadingPage?: (index: number) => Promise<PdfReadingPage>
   renderPdf?: (args: {
-    index: number; canvas: HTMLCanvasElement; layer: HTMLDivElement; width: number; height?: number; zoom: number; pixelBudget?: number; signal: AbortSignal
+    index: number; canvas: HTMLCanvasElement; layer: HTMLDivElement; width: number; height?: number; zoom: number; pixelBudget?: number; signal: AbortSignal; onTextReady?: () => void
   }) => Promise<void>
 }
 export type RequestPdfPassword = (incorrect: boolean) => Promise<string | undefined>

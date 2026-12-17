@@ -7,6 +7,7 @@ import { basename, join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { pdfFixtureInk } from './fixtures/ebook-mumu-png.mjs'
 import { mumuPdf } from './fixtures/ebook-mumu-pdf.mjs'
+import { mumuEpub } from './fixtures/ebook-mumu-epub.mjs'
 
 const packageName='com.aizeek.newsnook.debug'
 const apk=process.argv[2]
@@ -36,6 +37,7 @@ const runId=process.env.EBOOK_MUMU_FIXTURE_ID||String(Date.now())
 assert.match(runId,/^\d{8,20}$/)
 const title='NewsNook-QA-'+runId
 const file=title+'.pdf', local=join(artifact,file), remote='/sdcard/Download/'+file
+const epubTitle=title+'-EPUB', epubFile=epubTitle+'.epub', epubLocal=join(artifact,epubFile), epubRemote='/sdcard/Download/'+epubFile
 const trace={serial,android,provider,fixture:file,apk:basename(apk),checks:[]}
 const ack=label=>{trace.checks.push(label);console.log(label+': PASS')}
 const appVersion=command(aapt,['dump','badging',apk]).match(/versionName='([^']+)'/)?.[1]
@@ -88,8 +90,6 @@ const point=(x,y)=>[String(Math.round(x*width)),String(Math.round(y*height))]
 const swipe=(x,y,z)=>device('shell','input','swipe',...point(x,y),...point(x,z),'340')
 const center=()=>device('shell','input','tap',...point(.50,.47))
 const escapePattern=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
-const bookLabel=new RegExp('^阅读 '+escapePattern(title)+'$')
-const fileLabel=new RegExp('^'+escapePattern(file)+'$')
 function screenshot(name){
   if(!inQaBook)return
   const bytes=command(adb,['-s',serial,'exec-out','screencap','-p'],null)
@@ -111,6 +111,32 @@ async function renderInk(){
 async function showControls(){
   if(!find(nodes(),/^版式$/)){center();await until(/^版式$/,'reader toolbar')}
 }
+async function openFixture(title,file){
+  const bookLabel=new RegExp('^阅读 '+escapePattern(title)+'$'),fileLabel=new RegExp('^'+escapePattern(file)+'$')
+  swipe(.5,.18,.82);await wait(450)
+  if(!find(nodes(),bookLabel)){
+    const importButton=find(nodes(),/^导入$/)
+    if(importButton)tap(importButton)
+    await click(/^选取文件/,'Choose files')
+    const roots=find(nodes(),/显示根目录|Show roots/i)
+    if(!find(nodes(),fileLabel)&&roots){tap(roots);await click(/^(下载|Downloads)$/i,'Downloads')}
+    if(!find(nodes(),fileLabel)){
+      await click(/^(搜索|Search)$/i,'file search')
+      device('shell','input','text',title)
+      device('shell','input','keyevent','66')
+    }
+    await click(fileLabel,'new '+file.split('.').at(-1).toUpperCase()+' fixture')
+    const confirm=find(nodes(),/^(选择|打开|Select|Open)$/i)
+    if(confirm){tap(confirm);await wait(450)}
+    swipe(.5,.18,.82);await wait(480)
+  }
+  if(!find(nodes(),bookLabel)){
+    const search=find(nodes(),/搜索书架|搜索书名或作者/)
+    if(search){tap(search);device('shell','input','text',title);device('shell','input','keyevent','4')}
+  }
+  await click(bookLabel,'imported QA book')
+  inQaBook=true
+}
 try {
   writeFileSync(local,mumuPdf(runId))
   device('push',local,remote)
@@ -127,29 +153,7 @@ try {
   if(value(entrance).includes('打开导航侧边栏')){tap(entrance);await wait(480);await click(/^书架$/,'Bookshelf in navigation drawer')}
   else {tap(entrance);await wait(430)}
   await wait(600)
-  swipe(.5,.18,.82);await wait(500)
-  if(!find(nodes(),bookLabel)){
-    const importButton=find(nodes(),/^导入$/)
-    if(importButton){tap(importButton);await click(/^选取文件/,'Choose files')}
-    else await click(/^选取文件/,'Choose files')
-    const roots=find(nodes(),/显示根目录|Show roots/i)
-    if(!find(nodes(),fileLabel)&&roots){tap(roots);await click(/^(下载|Downloads)$/i,'Downloads')}
-    if(!find(nodes(),fileLabel)){
-      await click(/^(搜索|Search)$/i,'file search')
-      device('shell','input','text',title)
-      device('shell','input','keyevent','66')
-    }
-    await click(fileLabel,'new PDF fixture')
-    const confirm=find(nodes(),/^(选择|打开|Select|Open)$/i)
-    if(confirm){tap(confirm);await wait(450)}
-    swipe(.5,.18,.82);await wait(500)
-  }
-  if(!find(nodes(),bookLabel)){
-    const search=find(nodes(),/搜索书架|搜索书名或作者/)
-    if(search){tap(search);device('shell','input','text',title);device('shell','input','keyevent','4')}
-  }
-  await click(bookLabel,'imported QA book')
-  inQaBook=true
+  await openFixture(title,file)
   await showControls()
   await click(/^版式$/,'Style')
   if(find(nodes(),/^连续滚动$/))await click(/^连续滚动$/,'Continuous scroll')
@@ -188,6 +192,31 @@ try {
   await until(/^书架$/,'single back returns to Bookshelf')
   assert.ok(!find(nodes(),/^版式$|^返回书架$/),'reader was still visible after Android Back')
   ack('single Android Back returns to Bookshelf')
+
+  writeFileSync(epubLocal,await mumuEpub(epubTitle))
+  device('push',epubLocal,epubRemote)
+  trace.epub=epubFile
+  await openFixture(epubTitle,epubFile)
+  await showControls()
+  await click(/^版式$/,'EPUB layout')
+  await click(/^纵向滚动$/,'continuous EPUB reading')
+  await click(/^关闭面板$/,'close EPUB layout')
+  await until(/^Folio opening$/,'opening chapter visible')
+  if(find(nodes(),/^版式$/))center()
+  assert.ok(pdfFixtureInk(screenshot('mumu-epub-start')).count<2400,'the second chapter marker must start off screen')
+  device('shell','dumpsys','gfxinfo',packageName,'reset')
+  let arrived=false
+  for(let gesture=1;gesture<=8;gesture++){
+    swipe(.52,.76,.29);await wait(400)
+    const ink=pdfFixtureInk(screenshot('mumu-epub-boundary'))
+    if(ink.count>2400){trace.epubGestures=gesture;trace.epubInkPixels=ink.count;arrived=true;break}
+  }
+  assert.ok(arrived,'Native touch scrolling must reach EPUB chapter two without a menu or next button.')
+  trace.epubGfx=device('shell','dumpsys','gfxinfo',packageName).split(/\r?\n/).filter(line=>/Total frames rendered|Janky frames:|95th percentile:/.test(line))
+  ack('native touch continues across EPUB chapters')
+  device('shell','input','keyevent','4')
+  inQaBook=false
+  await until(/^书架$/,'bookshelf after EPUB')
 } catch(error){
   screenshot('mumu-failure')
   trace.failure=error instanceof Error?error.message:String(error)
@@ -195,6 +224,6 @@ try {
 } finally {
   writeFileSync(join(artifact,'mumu-check.json'),JSON.stringify(trace,null,2)+'\n')
   // Only remove the exact synthetic download created above. Never clear the app or touch unrelated files.
-  try{device('shell','rm','-f',remote,xmlPath)}catch{}
+  try{device('shell','rm','-f',remote,epubRemote,xmlPath)}catch{}
   console.log('MuMu evidence: '+artifact)
 }

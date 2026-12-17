@@ -1,6 +1,7 @@
+import { hasPdfInk } from '../src/features/ebook/formats/androidPdfRaster'
+import { createPdfRenderQueue, pdfTaskDeadline } from '../src/features/ebook/formats/pdfRenderQueue'
 import { installPdfPromiseCompat } from '../src/features/ebook/formats/pdfPromiseCompat.mjs'
 import { analyzePdfText } from '../src/features/ebook/formats/pdfReadingText'
-import { pdfAt, pdfOffsets, pdfPlace, pdfTop, pdfWindow } from '../src/features/ebook/pdfStreamLayout'
 import { boundPdfZoom, readingGesture } from '../src/features/ebook/readerInteraction'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -69,19 +70,6 @@ test('reader gestures separate center taps, PDF swipes, scroll and text selectio
   assert.equal(boundPdfZoom(.6),1)
 })
 
-test('continuous PDF jumps support thousands of pages with a bounded active canvas window',()=>{
-  const estimated=pdfOffsets(2060,470,new Map())
-  const measured=pdfOffsets(2060,470,new Map([[4,900],[8,70],[1055,754]]))
-  const place={section:1055,fraction:.15}
-  const y=pdfTop(measured,place)
-  assert.equal(pdfAt(measured,y),1055)
-  assert.equal(pdfPlace(measured,y,820).section,1055)
-  assert.ok(Math.abs(pdfPlace(measured,y,820).fraction-.15)<.001)
-  assert.equal(pdfAt(measured,measured.at(-1)!),2059)
-  assert.ok(pdfWindow(measured,y,820).includes(1055))
-  assert.ok(pdfWindow(measured,y,5000).length<=8)
-  assert.ok(pdfTop(estimated,place)!==y)
-})
 
 test('PDF compatibility fills missing Promise.withResolvers without replacing native semantics',async()=>{
   class OldPromise<T> extends Promise<T> {}
@@ -99,4 +87,27 @@ test('PDF compatibility fills missing Promise.withResolvers without replacing na
   const original=old.withResolvers
   installPdfPromiseCompat(old)
   assert.equal(old.withResolvers,original)
+})
+
+test('PDF visual work limits parallel canvases and a queued cancellation cannot block the next page',async()=>{
+  const queue=createPdfRenderQueue(1),active=new AbortController(),canceled=new AbortController(),next=new AbortController()
+  let finish!:()=>void, secondStarted=false
+  const first=queue(()=>new Promise<void>(resolve=>{finish=resolve}),active.signal)
+  const blocked=queue(async()=>{throw new Error('canceled page must not render')},canceled.signal)
+  const rejected=assert.rejects(blocked,error=>error instanceof DOMException&&error.name==='AbortError')
+  const following=queue(async()=>{secondStarted=true},next.signal)
+  canceled.abort()
+  await rejected
+  assert.equal(secondStarted,false)
+  finish()
+  await Promise.all([first,following])
+  assert.equal(secondStarted,true)
+  await assert.rejects(pdfTaskDeadline(new Promise(()=>{}),5),/载入超时/)
+})
+
+test('PDF fallback recognizes a wholly white old-WebView frame without confusing black content',()=>{
+  const white=new Uint8ClampedArray(4096).fill(255)
+  assert.equal(hasPdfInk(white),false)
+  white[8]=40
+  assert.equal(hasPdfInk(white),true)
 })

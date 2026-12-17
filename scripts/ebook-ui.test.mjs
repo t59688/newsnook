@@ -114,6 +114,7 @@ try {
     await page.setViewportSize({width,height:844})
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,'no bookshelf overflow at '+width)
     assert.ok((await page.getByRole('button',{name:'选取文件',exact:true}).boundingBox()).height>=44)
+    assert.ok((await page.locator('.bk-shelf-head').boundingBox()).height<57,'bookshelf compact header at '+width)
   }
   if(process.env.EBOOK_SCREENSHOTS)await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-empty.png')})
   const picker=page.locator('input[type=file]:not([webkitdirectory])')
@@ -147,6 +148,19 @@ try {
 
   await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).click()
   await page.locator('.bk-reading-prose img[alt="内嵌插图"]').waitFor()
+  const proseScroller=page.locator('.bk-reading-viewport[data-flow=continuous]')
+  await proseScroller.locator('[data-book-section="1"]').getByRole('heading',{name:'潮汐尾声'}).waitFor()
+  await proseScroller.evaluate(e=>{
+    const first=e.querySelector('[data-book-section="0"]')
+    e.scrollTop=first.offsetTop+first.offsetHeight
+  })
+  await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='2 / 2')
+  const section2=proseScroller.locator('[data-book-section="1"]')
+  const coords=await section2.boundingBox(), viewportRect=await proseScroller.boundingBox()
+  assert.ok(coords.y<viewportRect.y+viewportRect.height&&coords.y+coords.height>viewportRect.y,'continuous EPUB reaches the next chapter by scrolling alone')
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('button',{name:/潮水开始/}).click()
+  await page.waitForFunction(()=>document.querySelector('.bk-reader-page')?.textContent==='1 / 2')
   await page.getByRole('button',{name:'版式',exact:true}).click()
   await page.getByRole('button',{name:'夜读',exact:false}).click()
   await page.getByRole('button',{name:'左右翻页',exact:true}).click()
@@ -242,8 +256,13 @@ try {
   await page.locator('.bk-reader[data-chrome=false][data-immersive=true] .bk-reading-status time').waitFor()
   const fullscreenHeight=(await bookPage.boundingBox()).height
   await page.locator('.bk-reader').evaluate(e=>e.style.setProperty('--sat','42px'))
-  const pageStart=await reflow.getByText('First PDF test page',{exact:true}).boundingBox()
-  assert.ok(pageStart.y<=74,'immersive first text starts below the actual safe inset, without stacking a second gap')
+  await page.waitForFunction(()=>{
+    const prose=document.querySelector('.bk-pdf-prose')
+    const first=prose?.firstElementChild
+    if(!first||first.textContent.trim()!=='First PDF test page')return false
+    const text=document.createRange();text.selectNodeContents(first)
+    const box=text.getBoundingClientRect();return box.height>0&&box.top>=42&&box.top<=79
+  },null,{timeout:4000})
   await page.locator('.bk-reader').evaluate(e=>e.style.removeProperty('--sat'))
   assert.equal(await page.getByRole('button',{name:'版式',exact:true}).count(),0)
   await page.touchscreen.tap(195,390)
@@ -268,6 +287,11 @@ try {
   await touch('touchMove',[[120,350],[270,350]])
   await touch('touchEnd',[])
   await page.waitForFunction(w=>(document.querySelector('.bk-pdf[data-ready=true] canvas')?.getBoundingClientRect().width??0)>w*1.5,initialWidth)
+  const pan=await bookPage.evaluate(e=>({x:e.scrollLeft,room:e.scrollWidth-e.clientWidth}))
+  assert.ok(pan.room>100,'zoomed original has room for horizontal panning')
+  await swipe(pan.x<pan.room/2?-135:135)
+  await page.waitForFunction(x=>Math.abs((document.querySelector('.bk-reading-viewport')?.scrollLeft??0)-x)>32,pan.x)
+  assert.equal(await page.locator('.bk-reader-page').textContent(),'第 3 页','a horizontal gesture pans, rather than turning a zoomed scan')
   await page.touchscreen.tap(195,390)
   await style().click()
   await page.getByRole('button',{name:'适应整页',exact:true}).click()
@@ -324,7 +348,7 @@ try {
   await page.getByRole('button',{name:'阅读 山间来信',exact:true}).click()
   await page.getByText(/树、流水和有风的夜晚/).waitFor()
   assert.deepEqual(bugs,[])
-  console.log('one-step immersive back, safe-area geometry, tap zones, vertical and horizontal PDF, 80-page jump and resume, scan pixels, pinch and reflow, Markdown, TXT: PASS')
+  console.log('one-step immersive back, safe-area geometry, tap zones, vertical and horizontal PDF, 80-page jump and resume, scan pixels, pinch, pan and reflow, Markdown, TXT: PASS')
 } catch(err) {
   if(page&&process.env.EBOOK_SCREENSHOTS){
     await page.screenshot({path:join(process.env.EBOOK_SCREENSHOTS,'ebook-ui-failure.png')}).catch(()=>{})

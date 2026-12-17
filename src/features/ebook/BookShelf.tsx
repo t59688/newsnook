@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { BookMarked, BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
+import { BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
 import { booksRepository } from './repository'
@@ -159,9 +159,9 @@ export function BookShelf({onOpenNavigation}:{onOpenNavigation?:()=>void}){
       <header className="bk-shelf-head">
         <div className="bk-shelf-title">
           {onOpenNavigation&&<button className="bk-icon" onClick={onOpenNavigation} aria-label="打开导航"><PanelLeft size={20}/></button>}
-          <div><p className="bk-kicker"><BookMarked size={13}/> 有所闻 · 随身藏书</p><h1>书架</h1></div>
+          <h1>书架</h1>
         </div>
-        {books.length>0&&<button className="bk-btn bk-primary" type="button" disabled={Boolean(pending)} onClick={()=>setImportOpen(true)}><Plus size={17}/> 导入</button>}
+        {books.length>0&&<button className="bk-shelf-import" type="button" disabled={Boolean(pending)} onClick={()=>setImportOpen(true)}><Plus size={18}/>导入</button>}
       </header>
 
       {!loaded&&<div className="bk-shelf-message" role="status">正在打开书架…</div>}

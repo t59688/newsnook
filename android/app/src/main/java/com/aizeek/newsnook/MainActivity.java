@@ -606,9 +606,12 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         registerPlugin(SourceWatchPlugin.class);
         registerPlugin(CatalogSnapshotPlugin.class);
         registerPlugin(EbookFilesPlugin.class);
+        registerPlugin(EbookPdfPlugin.class);
         bridgeBuilder.addWebViewListener(mainWebViewListener);
         traceStartup("plugins-registered");
         super.onCreate(savedInstanceState);
+        // MuMu WebView 110 does not enable the DevTools socket automatically for debug APKs.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         traceStartup("bridge-onCreate-completed");
 
         // BridgeActivity switches to Capacitor's no-action-bar theme and installs

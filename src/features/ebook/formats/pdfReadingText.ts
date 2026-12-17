@@ -1,7 +1,7 @@
 export type PdfFragment = {
   str: string; dir: string; transform: readonly number[]; width: number; height: number; hasEOL: boolean
 }
-export type PdfReadingPage = { mode: 'text'; html: string } | { mode: 'original'; reason: 'scan' | 'layout' }
+export type PdfReadingPage = { mode: 'text'; html: string } | { mode: 'original'; reason: 'scan' | 'layout' | 'blank' }
 type Line = { items: PdfFragment[]; top: number; left: number; right: number; size: number }
 const escape = (value: string) => value.replace(/[&<>]/g, char => char === '&' ? '&amp;' : char === '<' ? '&lt;' : '&gt;')
 const isHan = (value: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value)

@@ -239,6 +239,7 @@
     "@capacitor/share": "^8.0.1",
     "@mozilla/readability": "^0.6.0",
     "@tailwindcss/vite": "^4.3.3",
+    "@tanstack/react-virtual": "3.15.2",
     "@zip.js/zip.js": "2.27.0",
     "animejs": "^4.5.0",
     "dashjs": "^5.2.1",
