@@ -39,11 +39,15 @@ const runId=process.env.EBOOK_MUMU_FIXTURE_ID||String(Date.now())
 assert.match(runId,/^\d{8,20}$/)
 const translationOnly=process.env.EBOOK_MUMU_TRANSLATION_ONLY==='1'
 const folioOnly=process.env.EBOOK_MUMU_FOLIO_ONLY==='1'
-if(translationOnly||folioOnly)assert.ok(process.env.EBOOK_MUMU_FIXTURE_ID,'Set the previously verified synthetic fixture ID.')
+const storageOnly=process.env.EBOOK_MUMU_STORAGE_ONLY==='1'
+if(translationOnly||folioOnly||storageOnly)assert.ok(process.env.EBOOK_MUMU_FIXTURE_ID,'Set the previously verified synthetic fixture ID.')
 const title='NewsNook-QA-'+runId
 const file=title+'.pdf', local=join(artifact,file), remote='/sdcard/Download/'+file
 const epubTitle=title+'-EPUB', epubFile=epubTitle+'.epub', epubLocal=join(artifact,epubFile), epubRemote='/sdcard/Download/'+epubFile
 const trace={serial,android,provider,fixture:file,apk:basename(apk),checks:[]}
+const scanFixture='NewsNook-Scan-'+Date.now()
+const scanDirectory='/sdcard/Android/media/'+scanFixture
+const scanFile=scanFixture+'.md', scanRemote=scanDirectory+'/'+scanFile, scanLocal=join(artifact,scanFile)
 const ack=label=>{trace.checks.push(label);console.log(label+': PASS')}
 const appVersion=command(aapt,['dump','badging',apk]).match(/versionName='([^']+)'/)?.[1]
 const localSha=createHash('sha256').update(readFileSync(apk)).digest('hex')
@@ -154,7 +158,7 @@ try {
   device('shell','am','force-stop',packageName)
   device('shell','am','start','-W','-n',packageName+'/com.aizeek.newsnook.MainActivity')
   await wait(950)
-  if(!translationOnly&&!folioOnly){
+  if(!translationOnly&&!folioOnly&&!storageOnly){
   const entrance=await until(/^(场景(?:，.*)?|打开导航侧边栏)$/,'Scenes or navigation drawer')
   tap(entrance);await wait(480)
   await click(/^书架$/,'Bookshelf from Scenes or navigation drawer')
@@ -306,6 +310,136 @@ try {
     await page.getByRole('heading',{name:'书架',exact:true}).waitFor()
     ack('native fixed-layout PDF translation and image-only page sends no text')
   })
+  if(storageOnly)await withMuMuFolio(device,packageName,async(page,touch)=>{
+    const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+    const appTap=name=>touch(button(name))
+    const room=page.locator('.bk-shelf')
+    const shelfBook=name=>room.getByRole('button',{name:'阅读 '+name,exact:true})
+    if(!await room.isVisible()){
+      await appTap(/^(场景(?:，.*)?|打开导航侧边栏)$/)
+      await appTap('书架')
+    }
+    await room.waitFor()
+    const prefKey='newsnook:ebook:preference:v1'
+    const prior=await page.evaluate(key=>localStorage.getItem(key),prefKey)
+    try{
+      await appTap('打开书架搜索')
+      const shelfSearch=room.getByRole('searchbox',{name:'搜索书架'})
+      await shelfSearch.fill(title)
+      const fixtureButton=room.locator('.bk-book-open').filter({hasText:title}).filter({hasNotText:epubTitle}).first()
+      await fixtureButton.waitFor()
+      await fixtureButton.locator('[data-original-cover=true] img').waitFor({timeout:25_000})
+      await fixtureButton.locator('img').evaluate(image=>image.decode())
+      assert.ok(await fixtureButton.locator('img').evaluate(image=>image.naturalWidth>=24))
+      inQaBook=true
+      await touch(fixtureButton)
+      await showControls()
+      await click(/^版式$/,'Open PDF layout settings')
+      const stylePanel=page.locator('dialog[open].bk-panel')
+      await stylePanel.evaluate(el=>Promise.all(el.getAnimations().map(animation=>animation.finished.catch(()=>{}))))
+      await click(/^左右翻页$/,'Select horizontal PDF paging')
+      await stylePanel.getByRole('button',{name:'左右翻页',exact:true,pressed:true}).waitFor()
+      await click(/^保留原版$/,'Use original PDF layout')
+      await stylePanel.getByRole('button',{name:'保留原版',exact:true,pressed:true}).waitFor()
+      await click(/^关闭面板$/,'Close PDF layout settings')
+      await stylePanel.waitFor({state:'detached'})
+      await page.locator('.bk-reading-viewport.bk-fixed:not(.bk-continuous)').waitFor()
+      await appTap('目录')
+      const picker=page.getByRole('dialog',{name:'目录与导航'})
+      await picker.getByRole('spinbutton',{name:'页码'}).fill('2')
+      await picker.getByRole('spinbutton',{name:'页码'}).blur()
+      await touch(picker.getByRole('button',{name:'跳转',exact:true}))
+      await picker.waitFor({state:'detached'})
+      await page.waitForFunction(()=>{
+        const bounds=document.querySelector('.bk-reading-viewport')?.getBoundingClientRect()
+        const page=document.querySelector('.bk-pdf[data-ready=true] canvas[data-presented-page="2"]')?.getBoundingClientRect()
+        return bounds&&page&&Math.abs(page.left-bounds.left-(bounds.right-page.right))<3&&
+          Math.abs(page.top-bounds.top-(bounds.bottom-page.bottom))<3&&page.height<=bounds.height
+      },undefined,{timeout:20_000})
+      trace.fitGeometry=await page.locator('.bk-pdf[data-ready=true] canvas[data-presented-page="2"]').evaluate(el=>{
+        const page=el.getBoundingClientRect(), view=el.closest('.bk-reading-viewport').getBoundingClientRect()
+        return {viewport:[view.width,view.height],pdf:[page.width,page.height],
+          left:page.left-view.left,right:view.right-page.right,top:page.top-view.top,bottom:view.bottom-page.bottom}
+      })
+      screenshot('mumu-pdf-centered')
+      ack('Whole PDF page is centered horizontally and vertically in MuMu')
+      await appTap('返回书架')
+      await room.waitFor()
+      inQaBook=false
+      if(process.env.EBOOK_MUMU_REAL_COVERS==='1'){
+        let validated=0
+        for(const term of ['C和指针','原理图','干式变压器','Prompt Engineering Guide']){
+          await shelfSearch.fill(term)
+          const real=room.locator('.bk-book[data-book-id] .bk-book-open').filter({hasText:term}).first()
+          if(!await real.count())continue
+          await real.scrollIntoViewIfNeeded()
+          const art=real.locator('[data-original-cover=true] img')
+          await art.waitFor({timeout:35_000})
+          await art.evaluate(image=>image.decode())
+          validated++
+        }
+        assert.ok(validated>=2,'at least two genuine PDFs already in the local library need real cover pixels')
+        trace.realPdfCovers=validated
+        ack('Existing real PDF covers decoded locally; no user books exported')
+      }
+      await shelfSearch.fill('')
+      writeFileSync(scanLocal,'# '+scanFixture+'\n\nAn original document for Android import.\n')
+      device('shell','mkdir','-p',scanDirectory)
+      device('push',scanLocal,scanRemote)
+      let permissionTested=false
+      const start=async()=>{
+        await appTap('导入')
+        await appTap(/^全盘扫描/)
+      }
+      await start()
+      const explanation=page.getByRole('dialog',{name:'在设备上查找电子书'})
+      const chooser=page.getByRole('dialog',{name:'选择要导入的图书'})
+      await Promise.race([explanation.waitFor(),chooser.waitFor()])
+      if(await explanation.isVisible()){
+        const systemLabel=/所有文件访问权限|授予管理所有文件的权限|允许访问所有文件|允许管理所有文件|允许访问权限|允许访问全部文件|All files access|Allow access to manage all files/i
+        await touch(explanation.getByRole('button',{name:'前往系统授权'}))
+        await until(systemLabel,'Android special app access settings')
+        device('shell','input','keyevent','4')
+        await room.getByText('未获得共享存储权限。仍可选取文件或扫描文件夹。').waitFor()
+        assert.equal(await chooser.count(),0)
+        await start()
+        await explanation.waitFor()
+        await touch(explanation.getByRole('button',{name:'前往系统授权'}))
+        await until(systemLabel,'Android special app access settings')
+        const switchNode=nodes().find(node=>node.package==='com.android.settings'&&node.checkable==='true'&&node.clickable==='true'&&node.checked==='false')
+        assert.ok(switchNode,'the OS permission switch is off before explicit action')
+        tap(switchNode)
+        device('shell','input','keyevent','4')
+        permissionTested=true
+      }
+      await chooser.waitFor({timeout:35_000})
+      trace.scanMillis=Number(await chooser.locator('[data-scan-millis]').getAttribute('data-scan-millis'))
+      assert.equal(await chooser.getByRole('button',{name:'导入所选图书'}).isDisabled(),true,'device scan never selects or imports files by default')
+      const query=chooser.getByRole('searchbox',{name:'筛选扫描结果'})
+      if(await query.count())await query.fill(scanFixture)
+      const found=chooser.getByRole('checkbox',{name:new RegExp(scanFixture)})
+      await touch(found)
+      await chooser.getByRole('checkbox',{name:new RegExp(scanFixture),checked:true}).waitFor()
+      await touch(chooser.getByRole('button',{name:'导入所选图书'}))
+      await chooser.waitFor({state:'detached'})
+      await shelfBook(scanFixture).waitFor({timeout:20_000})
+      trace.androidPermissionPromptExercised=permissionTested
+      ack(permissionTested?'Android denied permission, user granted through Settings, selected file discovered and imported':'Android previously granted scan, selected file discovered and imported')
+      if(permissionTested){
+        device('shell','am','start','-a','android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION','-d','package:'+packageName)
+        await until(/所有文件访问权限|授予管理所有文件的权限|All files access|Allow access to manage all files/i,'Android settings to restore initial permission')
+        const granted=nodes().find(node=>node.package==='com.android.settings'&&node.checkable==='true'&&node.clickable==='true'&&node.checked==='true')
+        assert.ok(granted,'verified grant can be manually removed')
+        tap(granted)
+        const denied=nodes().find(node=>node.package==='com.android.settings'&&node.checkable==='true'&&node.clickable==='true'&&node.checked==='false')
+        assert.ok(denied,'test restores the initial Android permission state')
+        device('shell','input','keyevent','4')
+        trace.initialAndroidPermissionRestored=true
+      }
+    } finally {
+      await page.evaluate(({key,value})=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)},{key:prefKey,value:prior}).catch(()=>{})
+    }
+  })
   if(process.env.EBOOK_MUMU_FOLIO==='1'||folioOnly)await withMuMuFolio(device,packageName,async(page,touch)=>{
     const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
     const appTap=name=>touch(button(name))
@@ -410,6 +544,6 @@ try {
 } finally {
   writeFileSync(join(artifact,'mumu-check.json'),JSON.stringify(trace,null,2)+'\n')
   // Only remove the exact synthetic download created above. Never clear the app or touch unrelated files.
-  try{device('shell','rm','-f',remote,epubRemote,xmlPath)}catch{}
+  try{device('shell','rm','-f',remote,epubRemote,xmlPath,scanRemote);if(storageOnly)device('shell','rmdir',scanDirectory)}catch{}
   console.log('MuMu evidence: '+artifact)
 }

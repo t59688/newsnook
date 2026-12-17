@@ -14,15 +14,16 @@ function CoverArt({design}:{design:CoverDesign}){
 }
 
 export const BookCover=memo(function BookCover({book,design}:{book:Book;design?:CoverDesign}){
+  const override=design??book.coverDesign
   const [art,setArt]=useState<{blob:Blob;url:string}|null>(null)
   useEffect(()=>{
-    if(!book.cover||design)return
+    if(!book.cover||override)return
     const blob=book.cover,url=URL.createObjectURL(blob)
     setArt({blob,url})
     return ()=>URL.revokeObjectURL(url)
-  },[book.cover,design])
+  },[book.cover,override])
   const resolved=design??coverDesignFor(book)
-  const original=!design&&art?.blob===book.cover&&art?.url
+  const original=!override&&art?.blob===book.cover&&art?.url
   return <div className="bk-jacket" data-format={book.format} data-cover={resolved} data-original-cover={Boolean(original)} aria-hidden>
     {original?<img src={original} alt="" loading="lazy" decoding="async" onError={()=>setArt(null)}
       onLoad={e=>{if(e.currentTarget.naturalWidth<16||e.currentTarget.naturalHeight<16)setArt(null)}}/>:<>

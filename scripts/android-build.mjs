@@ -83,10 +83,10 @@ if (buildType === 'debug') {
   // ABI split 是 APK 自托管分发能力。cloud 仍是单包；local 单独构建并显式开启 split，
   // 避免全局 Gradle splits 误伤 cloud、debug 或 Play AAB。
   if (flavors.includes('cloud')) {
-    runGradle(['assembleCloudRelease'])
+    runGradle(['assembleCloudRelease'], ['-PnewsnookEbookSharedApk=true'])
   }
   if (flavors.includes('local')) {
-    runGradle(['assembleLocalRelease'], ['-PnewsnookLocalAbiSplits=true'])
+    runGradle(['assembleLocalRelease'], ['-PnewsnookLocalAbiSplits=true', '-PnewsnookEbookSharedApk=true'])
   }
 } else {
   const tasks = flavors.map(

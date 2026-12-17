@@ -6,7 +6,7 @@ export type ReadingPlace = { section: number; fraction: number; textOffset?: num
 export type Book = {
   id: string; name: string; title: string; author?: string; format: BookFormat; size: number
   importedAt: number; openedAt?: number; favorite?: boolean; progress: number; place: ReadingPlace
-  cover?: Blob; coverDesign?: CoverDesign; coverChecked?: boolean
+  cover?: Blob; coverDesign?: CoverDesign; coverChecked?: boolean; coverRevision?: number
 }
 export type MarkColor = 'amber' | 'jade' | 'peach'
 export type Annotation = {

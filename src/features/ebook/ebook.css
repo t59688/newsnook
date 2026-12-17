@@ -209,6 +209,9 @@
 .bk-pdf{position:relative;margin:9px auto;line-height:0;width:max-content;isolation:isolate}
 .bk-pdf[data-geometry]{--bk-pdf-page-height:calc(var(--bk-pdf-base-height) * var(--bk-pdf-zoom,1));width:calc(var(--bk-pdf-base-width) * var(--bk-pdf-zoom,1));height:var(--bk-pdf-page-height)}
 .bk-pdf[data-geometry] canvas{width:100%;height:100%}
+.bk-reading-viewport.bk-fixed[data-pdf-pan=false]:not(.bk-continuous) .bk-pdf[data-geometry]{
+  margin-block:max(9px,calc((var(--bk-pdf-viewport-height) - var(--bk-pdf-page-height)) / 2))
+}
 .bk-reading-viewport.bk-fixed[data-pdf-pan=true]:not(.bk-continuous) .bk-pdf[data-geometry]{margin-block:min(calc(var(--bk-pdf-viewport-height) - min(56px,var(--bk-pdf-page-height) * .25)),calc(max(0px,var(--bk-pdf-viewport-height) - var(--bk-pdf-page-height)) + var(--bk-pdf-viewport-height) * var(--bk-pdf-edge-rate)))}
 .bk-pdf[data-ready=false]{visibility:hidden}
 .bk-pdf[hidden]{display:none}

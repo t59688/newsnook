@@ -1,24 +1,37 @@
 package com.aizeek.newsnook;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.SystemClock;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.provider.DocumentsContract;
+import android.provider.Settings;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -26,8 +39,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
-@CapacitorPlugin(name = "EbookFiles")
+@CapacitorPlugin(name = "EbookFiles", permissions = {
+    @Permission(alias = "legacyBooks", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
+})
 public final class EbookFilesPlugin extends Plugin {
     private static final int MAX_FILES = 1200, MAX_VISITS = 22000, MAX_DEPTH = 24;
     private static final long MIB = 1024L * 1024L;
@@ -38,12 +54,142 @@ public final class EbookFilesPlugin extends Plugin {
         DocumentsContract.Document.COLUMN_SIZE
     };
     private record Directory(String id, String path, int depth) {}
-    private record Entry(Uri uri, String name, long sizeLimit) {}
+    private record Entry(Uri uri, String name, long sizeLimit, EbookSharedWalker.Root root, File path) {}
+    private final AtomicInteger deviceScanEpoch = new AtomicInteger();
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Map<String, Entry> selectedFiles = new HashMap<>();
     private final Map<String, File> stagedFiles = new HashMap<>();
     private String selection;
+
+    private boolean sharedAllowed() {
+        if (!BuildConfig.EBOOK_SHARED_SCAN) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return Environment.isExternalStorageManager();
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && !Environment.isExternalStorageLegacy()) return false;
+        return getPermissionState("legacyBooks") == PermissionState.GRANTED;
+    }
+
+    private boolean sharedSupported() {
+        return BuildConfig.EBOOK_SHARED_SCAN &&
+            (Build.VERSION.SDK_INT != Build.VERSION_CODES.Q || Environment.isExternalStorageLegacy());
+    }
+
+    @PluginMethod public void sharedStatus(PluginCall call) {
+        call.resolve(new JSObject().put("state", !sharedSupported() ? "unavailable" : sharedAllowed() ? "ready" : "permission"));
+    }
+
+    @PluginMethod public void scanShared(PluginCall call) {
+        if (!sharedSupported()) { call.resolve(new JSObject().put("unavailable", true)); return; }
+        if (sharedAllowed()) { startSharedScan(call); return; }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.fromParts("package", getContext().getPackageName(), null));
+            try { startActivityForResult(call, intent, "sharedPermissionResult"); }
+            catch (Exception ignored) { call.resolve(new JSObject().put("unavailable", true)); }
+        } else if (getPermissionState("legacyBooks") == PermissionState.DENIED) {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getContext().getPackageName(), null));
+            try { startActivityForResult(call, intent, "sharedPermissionResult"); }
+            catch (Exception ignored) { call.resolve(new JSObject().put("denied", true)); }
+        } else {
+            requestPermissionForAlias("legacyBooks", call, "legacyPermissionResult");
+        }
+    }
+
+    @ActivityCallback private void sharedPermissionResult(PluginCall call, ActivityResult ignored) {
+        if (call != null) afterSharedPermission(call);
+    }
+
+    @PermissionCallback private void legacyPermissionResult(PluginCall call) {
+        if (call != null) afterSharedPermission(call);
+    }
+
+    private void afterSharedPermission(PluginCall call) {
+        // Settings often returns RESULT_CANCELED even when the permission switch is on.
+        if (sharedAllowed()) startSharedScan(call);
+        else call.resolve(new JSObject().put("denied", true));
+    }
+
+    @PluginMethod public void cancelShared(PluginCall call) {
+        deviceScanEpoch.incrementAndGet();
+        call.resolve();
+    }
+
+    @PluginMethod public void forgetSelection(PluginCall call) {
+        String scope = call.getString("selection", "");
+        io.execute(() -> {
+            if (scope.equals(selection)) { selectedFiles.clear(); selection = null; }
+            call.resolve();
+        });
+    }
+
+    private void startSharedScan(PluginCall call) {
+        int request = deviceScanEpoch.incrementAndGet();
+        io.execute(() -> {
+            selectedFiles.clear();
+            selection = UUID.randomUUID().toString();
+            JSArray found = new JSArray();
+            try {
+                if (!sharedAllowed()) { call.resolve(new JSObject().put("denied", true)); return; }
+                long started = SystemClock.elapsedRealtime();
+                boolean truncated = EbookSharedWalker.walk(sharedRoots(), 100_000, 32, Build.VERSION.SDK_INT >= 26,
+                    () -> deviceScanEpoch.get() != request, name -> sizeLimit(name) > 0, (root, file, folder) -> {
+                        long cap = sizeLimit(file.getName());
+                        if (cap == 0) return true;
+                        String key = String.valueOf(found.length());
+                        long bytes = file.length();
+                        boolean available = bytes > 0 && bytes <= cap && file.canRead();
+                        if (available) selectedFiles.put(key, new Entry(null, file.getName(), cap, root, file));
+                        found.put(new JSObject().put("key", key).put("name", file.getName()).put("path", folder)
+                            .put("bytes", bytes).put("available", available));
+                        return found.length() < MAX_FILES;
+                    });
+                if (deviceScanEpoch.get() != request || !sharedAllowed()) {
+                    selectedFiles.clear(); selection = null;
+                    call.resolve(new JSObject().put("canceled", true));
+                } else {
+                    call.resolve(new JSObject().put("selection", selection).put("entries", found).put("truncated", truncated)
+                        .put("scanMillis", SystemClock.elapsedRealtime() - started));
+                }
+            } catch (Exception error) {
+                selectedFiles.clear(); selection = null;
+                call.reject("无法扫描共享存储。可以改用文件选择器或选择文件夹。");
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private List<EbookSharedWalker.Root> sharedRoots() throws IOException {
+        List<EbookSharedWalker.Root> roots = new ArrayList<>();
+        HashSet<File> seen = new HashSet<>();
+        File primary = Environment.getExternalStorageDirectory().getCanonicalFile();
+        if (primary.isDirectory() && primary.canRead() && seen.add(primary)) {
+            roots.add(new EbookSharedWalker.Root(primary, "内部共享存储"));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            StorageManager storage = getContext().getSystemService(StorageManager.class);
+            if (storage != null) for (StorageVolume volume : storage.getStorageVolumes()) {
+                File dir = volume.getDirectory();
+                if (dir == null) continue;
+                dir = dir.getCanonicalFile();
+                if (dir.isDirectory() && dir.canRead() && seen.add(dir))
+                    roots.add(new EbookSharedWalker.Root(dir, volume.getDescription(getContext())));
+            }
+        } else {
+            for (File appDirectory : getContext().getExternalFilesDirs(null)) {
+                if (appDirectory == null) continue;
+                File dir = appDirectory.getCanonicalFile();
+                for (File parent = dir; parent != null; parent = parent.getParentFile()) {
+                    if (!parent.getName().equals("Android")) continue;
+                    File volume = parent.getParentFile();
+                    if (volume != null && volume.canRead() && seen.add(volume))
+                        roots.add(new EbookSharedWalker.Root(volume, "可移动存储"));
+                    break;
+                }
+            }
+        }
+        return roots;
+    }
 
     @PluginMethod public void chooseFolder(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
@@ -99,7 +245,7 @@ public final class EbookFilesPlugin extends Plugin {
                         long bytes = rows.isNull(3) ? 0 : rows.getLong(3);
                         String key = String.valueOf(found.length());
                         boolean available = bytes <= cap;
-                        if (available) selectedFiles.put(key, new Entry(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, cap));
+                        if (available) selectedFiles.put(key, new Entry(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, cap, null, null));
                         found.put(new JSObject().put("key", key).put("name", name).put("path", dir.path())
                             .put("bytes", bytes).put("available", available));
                     }
@@ -117,7 +263,7 @@ public final class EbookFilesPlugin extends Plugin {
         String scope = call.getString("selection", ""), key = call.getString("key", "");
         io.execute(() -> {
             Entry entry = scope.equals(selection) ? selectedFiles.get(key) : null;
-            if (entry == null) { call.reject("选择已过期。请重新扫描文件夹。"); return; }
+            if (entry == null) { call.reject("选择已过期。请重新扫描。"); return; }
             File target = null;
             try {
                 File privateCache = new File(getContext().getCacheDir(), "ebook-staging");
@@ -128,7 +274,7 @@ public final class EbookFilesPlugin extends Plugin {
                 if (leftovers != null) for (File file : leftovers) file.delete();
                 if (stagedFiles.size() >= 3) throw new IOException();
                 target = File.createTempFile("book-", ".tmp", privateCache);
-                try (InputStream in = getContext().getContentResolver().openInputStream(entry.uri());
+                try (InputStream in = openEntry(entry);
                      FileOutputStream out = new FileOutputStream(target)) {
                     if (in == null) throw new IOException();
                     byte[] buffer = new byte[65536];
@@ -150,6 +296,13 @@ public final class EbookFilesPlugin extends Plugin {
         });
     }
 
+    private InputStream openEntry(Entry entry) throws IOException {
+        if (entry.path == null) return getContext().getContentResolver().openInputStream(entry.uri);
+        if (!sharedAllowed() || !EbookSharedWalker.within(entry.root, entry.path, Build.VERSION.SDK_INT >= 26) || !entry.path.isFile())
+            throw new IOException("Unavailable shared book");
+        return new FileInputStream(entry.path);
+    }
+
     @PluginMethod public void discard(PluginCall call) {
         String token = call.getString("token", "");
         io.execute(() -> {
@@ -160,6 +313,7 @@ public final class EbookFilesPlugin extends Plugin {
     }
 
     @Override protected void handleOnDestroy() {
+        deviceScanEpoch.incrementAndGet();
         io.execute(() -> {
             for (File file : stagedFiles.values()) file.delete();
             stagedFiles.clear();

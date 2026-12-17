@@ -73,7 +73,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const [pdfTurnNotice,setPdfTurnNotice]=useState(false),[pdfRasterRetry,setPdfRasterRetry]=useState(0)
   const lastWarmFrom=useRef(book.place.section),turnDirection=useRef(1)
   const pdfTurnAbort=useRef<AbortController|null>(null)
-  const [pdfFit,setPdfFit]=useState<'width'|'page'>('width')
+  const [pdfFits,setPdfFits]=useState<Record<'continuous'|'single','width'|'page'>>({continuous:'width',single:'page'})
   const [zoomAnchor,setZoomAnchor]=useState<PdfZoomAnchor|null>(null)
   useReadingWindow(immersive,prefs.keepAwake)
   const [password,setPassword]=useState<{wrong:boolean;value:string}|null>(null)
@@ -104,6 +104,8 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const displayedPdfText=pdfReflow&&pdfContent?.mode==='text'?{index,html:pdfContent.html}:
     holdingPdf&&pdfPresentation?.kind==='text'?pdfPresentation:null
   const presentedTitle=holdingPdf&&pdfPresentation?session?.title(pdfPresentation.index)||title:title
+  const pdfFitKey=continuous?'continuous':'single'
+  const pdfFit=pdfFits[pdfFitKey]
   const pdfWidth=width-18,pdfHeight=pdfFit==='page'?height-20:undefined
   const pdfPixelBudget=zoom>1?4_000_000:2_200_000
   const count=session?.count??0
@@ -445,7 +447,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     if(fit===pdfFit&&zoom===1)return
     jump.current=null
     setZoomAnchor(viewport.current?pdfZoomFocus(viewport.current):null)
-    setPdfFit(fit);setZoom(1)
+    setPdfFits(fits=>({...fits,[pdfFitKey]:fit}));setZoom(1)
   }
   const startPinch=(event:TouchEvent<HTMLDivElement>)=>{
     if(event.touches.length===1){

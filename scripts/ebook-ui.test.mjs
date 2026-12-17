@@ -80,7 +80,7 @@ try {
   browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER_AGENT_CHROMIUM||undefined})
   page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'})
   const bugs=[], canaries=[]
-  page.on('pageerror',err=>bugs.push(err.message))
+  page.on('pageerror',err=>{bugs.push(err.message);console.error(err.stack??err.message)})
   page.on('dialog',dialog=>{bugs.push('Default browser dialog: '+dialog.type());void dialog.dismiss()})
   const cdp=await page.context().newCDPSession(page)
   const touch=async(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],id)=>({x,y,id}))})
@@ -187,6 +187,10 @@ try {
   assert.equal(await page.getByRole('button',{name:'阅读 潮汐档案',exact:true}).locator('[data-original-cover=true]').count(),1)
   await page.getByRole('button',{name:'阅读 版式实验',exact:true}).waitFor()
   await page.getByRole('button',{name:'阅读 读书地图',exact:true}).waitFor()
+  const electronicCover=page.getByRole('button',{name:'阅读 版式实验',exact:true}).locator('[data-original-cover=true] img')
+  await electronicCover.waitFor({timeout:10_000})
+  await electronicCover.evaluate(image=>image.decode())
+  assert.ok(await electronicCover.evaluate(image=>image.naturalWidth>=24),'text/vector-only first pages also generate real PDF covers')
   await page.locator('input[webkitdirectory]').setInputFiles(join(scratch,'scan'))
   await page.getByRole('heading',{name:'选择要导入的图书',exact:true}).waitFor()
   assert.equal(await page.getByText('unsupported.bin').count(),0)
@@ -325,6 +329,15 @@ try {
   await style().click()
   await page.getByRole('button',{name:'左右翻页',exact:true}).click()
   await closePanel()
+  await page.getByRole('button',{name:'目录',exact:true}).click()
+  await page.getByRole('spinbutton',{name:'页码'}).fill('3')
+  await page.getByRole('button',{name:'跳转',exact:true}).click()
+  await page.waitForFunction(()=>{
+    const viewport=document.querySelector('.bk-reading-viewport')?.getBoundingClientRect()
+    const paper=document.querySelector('.bk-pdf[data-ready=true] canvas[data-presented-page="3"]')?.getBoundingClientRect()
+    return viewport&&paper&&Math.abs(paper.left-viewport.left-(viewport.right-paper.right))<3&&
+      Math.abs(paper.top-viewport.top-(viewport.bottom-paper.bottom))<3&&paper.height<=viewport.height
+  },undefined,{timeout:8000})
   await page.getByRole('button',{name:'目录',exact:true}).click()
   await page.getByRole('spinbutton',{name:'页码'}).fill('1')
   await page.getByRole('button',{name:'跳转',exact:true}).click()

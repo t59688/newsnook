@@ -1,5 +1,5 @@
 import './pdfPromiseCompat.mjs'
-import { AnnotationMode, GlobalWorkerOptions, OPS, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { AnnotationMode, GlobalWorkerOptions, OPS, PDFDataRangeTransport, PasswordResponses, TextLayer, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createAndroidPdfRaster, hasPdfInk } from './androidPdfRaster'
 import { createPdfRenderQueue, pdfTaskDeadline } from './pdfRenderQueue'
 import { createPdfSurfaceCache } from './pdfSurfaceCache'
@@ -36,14 +36,84 @@ const simpleOperators = new Set<number>([
   OPS.markPointProps, OPS.beginMarkedContent, OPS.beginMarkedContentProps, OPS.endMarkedContent,
 ])
 
+
+const documentOptions={
+  useWorkerFetch:false,BinaryDataFactory:LocalPdfBinaryData,enableXfa:false,
+  isOffscreenCanvasSupported:false,maxImageSize:36_000_000,
+  // Older Android WebViews may block on CJK font registration or GPU canvas copies.
+  disableFontFace:legacyAndroidCanvas,useWasm:!legacyAndroidCanvas,
+}
+
+class ShelfPdfRange extends PDFDataRangeTransport {
+  private stopped=false
+  private readonly blob:Blob
+  constructor(blob:Blob){super(blob.size,null);this.blob=blob}
+  override requestDataRange(begin:number,end:number){
+    void this.blob.slice(begin,end).arrayBuffer().then(chunk=>{
+      if(!this.stopped)this.onDataRange(begin,new Uint8Array(chunk))
+    }).catch(()=>{/* The bounded document task handles an unreadable range. */})
+  }
+  override abort(){this.stopped=true}
+}
+
+function coverHasContent(canvas:HTMLCanvasElement){
+  if(canvas.width<24||canvas.height<24)return false
+  const pixels=canvas.getContext('2d')?.getImageData(0,0,canvas.width,canvas.height).data
+  if(!pixels)return false
+  // Reject blank paper, not text-only or vector-only title pages.
+  let ink=0
+  for(let i=0;i<pixels.length;i+=16)if(pixels[i+3]>15&&Math.min(pixels[i],pixels[i+1],pixels[i+2])<236&&++ink>=12)return true
+  return false
+}
+
+/** Read only the first usable page; do not create an interactive reader or load its outline. */
+export async function renderPdfShelfCover(blob:Blob, signal:AbortSignal):Promise<Blob|undefined>{
+  const task=getDocument({...documentOptions,range:new ShelfPdfRange(blob),disableAutoFetch:true,disableStream:true})
+  let initialized=false
+  const settled=task.promise.then(()=>{initialized=true},()=>{initialized=true})
+  const destroy=()=>{void task.destroy().catch(()=>{})}
+  const native=createAndroidPdfRaster(blob)
+  const canvas=document.createElement('canvas')
+  try{
+    const pdf=await pdfTaskDeadline(task.promise,5000,signal)
+    for(let index=0;index<Math.min(pdf.numPages,3);index++){
+      const page=await pdfTaskDeadline(pdf.getPage(index+1),3500,signal)
+      const base=page.getViewport({scale:1})
+      const viewport=page.getViewport({scale:Math.min(256/base.width,358/base.height)})
+      const width=Math.max(1,Math.round(viewport.width)),height=Math.max(1,Math.round(viewport.height))
+      const paintNative=()=>native.paint(index,width,height,canvas,signal)
+      const tryNativeFirst=legacyAndroidCanvas&&native.enabled&&blob.size<=16*1024*1024
+      let nativePainted=false
+      if(tryNativeFirst)try{await paintNative();nativePainted=true}catch{signal.throwIfAborted()}
+      if(!nativePainted){
+        canvas.width=width;canvas.height=height
+        const context=canvas.getContext('2d',{willReadFrequently:true})
+        if(!context)throw new Error('无法创建封面绘制缓冲。')
+        const render=page.render({canvas,canvasContext:context,viewport,annotationMode:AnnotationMode.DISABLE})
+        try{await pdfTaskDeadline(render.promise,3000,signal)}
+        catch(error){render.cancel();signal.throwIfAborted();if(!native.enabled)throw error}
+        if(native.enabled&&!coverHasContent(canvas)){
+          // A completed but white old-WebView frame isn't necessarily a blank source page.
+          try{await paintNative()}catch{signal.throwIfAborted()}
+        }
+      }
+      if(coverHasContent(canvas))return await new Promise<Blob|undefined>(resolve=>
+        canvas.toBlob(result=>resolve(result??undefined),'image/webp',.85))
+    }
+  }finally{
+    if(initialized)destroy()
+    else{
+      // pdf.js 6 can throw inside the worker if Terminate cuts off its Ready handshake.
+      // This stops our painting immediately and releases its initialization when it settles.
+      const timer=setTimeout(destroy,8000)
+      void settled.then(()=>{clearTimeout(timer);if(!task.destroyed)destroy()})
+    }
+    native.dispose();canvas.width=canvas.height=0
+  }
+}
+
 export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promise<BookSession>{
-  const task=getDocument({
-    data:new Uint8Array(await blob.arrayBuffer()),
-    useWorkerFetch:false,BinaryDataFactory:LocalPdfBinaryData,enableXfa:false,
-    isOffscreenCanvasSupported:false, maxImageSize:36_000_000,
-    // Older Android WebViews may block on CJK font registration or GPU canvas copies.
-    disableFontFace:legacyAndroidCanvas, useWasm:!legacyAndroidCanvas,
-  })
+  const task=getDocument({...documentOptions,data:new Uint8Array(await blob.arrayBuffer())})
   let passwordProtected=false
   if(askPassword)task.onPassword=(update:(password:string)=>void,reason:number)=>{
     passwordProtected=true
@@ -170,13 +240,6 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
 
     return {
       pdfReadingPage,count:pdf.numPages,toc,title,
-      async hasPdfCover(){
-        const page=await pdfTaskDeadline(pdf.getPage(1),1400)
-        const [text,operators]=await pdfTaskDeadline(Promise.all([page.getTextContent(),page.getOperatorList({annotationMode:AnnotationMode.DISABLE})]),2200)
-        const words=text.items.map(item=>'str' in item?item.str:'').join(' ').trim()
-        const picture=operators.fnArray.some(op=>op===OPS.paintImageXObject||op===OPS.paintInlineImageXObject||op===OPS.paintImageXObjectRepeat)
-        return picture&&words.length<1000
-      },
       async pdfTranslationText(index){
         const content=await pdfTaskDeadline(pdf.getPage(index+1).then(page=>page.getTextContent()),7000)
         return pdfTranslationBlocks(content.items.filter(item=>'str' in item))
