@@ -1,18 +1,20 @@
+import type { CoverDesign } from './libraryDesign'
+
 export const bookFormats = ['epub', 'pdf', 'txt', 'md'] as const
 export type BookFormat = (typeof bookFormats)[number]
 export type ReadingPlace = { section: number; fraction: number; textOffset?: number }
 export type Book = {
   id: string; name: string; title: string; author?: string; format: BookFormat; size: number
   importedAt: number; openedAt?: number; favorite?: boolean; progress: number; place: ReadingPlace
-  cover?: Blob
+  cover?: Blob; coverDesign?: CoverDesign; coverChecked?: boolean
 }
 export type MarkColor = 'amber' | 'jade' | 'peach'
 export type Annotation = {
   id: string; bookId: string; place: ReadingPlace; kind: 'bookmark' | 'highlight' | 'note'
-  createdAt: number; label: string; quote?: string; from?: number; to?: number; color?: MarkColor
+  createdAt: number; updatedAt?: number; label: string; quote?: string; from?: number; to?: number; color?: MarkColor
 }
 export type ReaderPreference = {
-  theme: 'paper' | 'sepia' | 'night' | 'ink'; font: 'serif' | 'sans' | 'mono'
+  theme: 'auto' | 'paper' | 'sepia' | 'night' | 'ink'; font: 'serif' | 'sans' | 'mono'
   size: number; lineHeight: number; brightness: number; margin: number
   flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean
   immersed: boolean; keepAwake: boolean; pdfMode: 'auto' | 'original'; pdfFlow: 'continuous' | 'single'
@@ -20,7 +22,7 @@ export type ReaderPreference = {
 
 export const defaultReadingPlace: ReadingPlace = { section: 0, fraction: 0 }
 export const defaultPreference: ReaderPreference = {
-  theme: 'paper', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
+  theme: 'auto', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
   flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false,
   immersed: false, keepAwake: false, pdfMode: 'auto', pdfFlow: 'continuous',
 }
@@ -109,7 +111,7 @@ function pick<T extends string>(items: readonly T[], value: unknown, fallback: T
 export function makePreference(value: unknown): ReaderPreference {
   const r = value && typeof value === 'object' ? value as Record<string,unknown> : {}
   return {
-    theme: pick(['paper','sepia','night','ink'], r.theme, defaultPreference.theme),
+    theme: pick(['auto','paper','sepia','night','ink'], r.theme, defaultPreference.theme),
     font: pick(['serif','sans','mono'], r.font, defaultPreference.font),
     size: adjust(r.size,13,34,defaultPreference.size),
     lineHeight: adjust(r.lineHeight,1.25,2.45,defaultPreference.lineHeight),

@@ -114,9 +114,26 @@ async function inspect(archive: ReturnType<typeof openArchive>, coverWanted:bool
   const meta: Meta={title:firstText(doc,'title'), author:firstText(doc,'creator')}
   if(coverWanted){
     const coverId=asList(doc,'meta').find(n=>n.getAttribute('name')==='cover')?.getAttribute('content')
-    const cover=resources.find(r=>r.properties.split(/\s+/).includes('cover-image')) || manifest.get(coverId||'')
-    const type=cover&&rasterType(cover.path,cover.media)
-    if(cover&&type)try{meta.cover=await archive.read(cover.path,5*MiB,type)}catch{/* jacket is optional */}
+    let cover=resources.find(r=>r.properties.split(/\s+/).includes('cover-image')) || manifest.get(coverId||'')
+    const guide=asList(doc,'reference').find(item=>item.getAttribute('type')?.toLowerCase()==='cover')?.getAttribute('href')
+    const guidePath=guide&&resolveArchivePointer(opfPath,guide)?.path
+    if(!cover&&guidePath)cover={path:guidePath,media:media.get(guidePath)||'',properties:''}
+    if(cover)try{
+      let path=cover.path
+      let type=rasterType(path,cover.media)
+      if(!type&&/\.(?:x?html?|svg)$/i.test(path)){
+        const source=await archive.read(path,256*1024)
+        if(source){
+          const template=document.createElement('template')
+          template.innerHTML=await source.text()
+          const image=template.content.querySelector('img, image')
+          const href=image?.getAttribute('src')||image?.getAttribute('href')||image?.getAttribute('xlink:href')
+          const asset=href&&resolveArchivePointer(path,href)?.path
+          if(asset){path=asset;type=rasterType(path,media.get(path)||'')}
+        }
+      }
+      if(type)meta.cover=await archive.read(path,5*MiB,type)
+    }catch{/* Jacket extraction is optional; the book remains readable. */}
   }
   return {meta,toc:toc.length?toc:unique.map((c,i)=>({section:i,title:c.title})),chapters:unique,indexByPath,media}
 }

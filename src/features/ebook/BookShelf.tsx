@@ -1,43 +1,37 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { ArrowLeft, BookOpen, Clock3, FolderOpen, Grid2X2, List, MoreHorizontal, PanelLeft, Plus, Search, Star, Upload, X } from 'lucide-react'
+import { ArrowLeft, BookOpen, BookmarkCheck, Check, Clock3, FolderOpen, Grid2X2, Image, List, Moon, MoreHorizontal, NotebookPen, PanelLeft, Plus, Search, Star, Sun, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
+import { BookCover } from './BookCover'
+import { NotesArchive } from './NotesArchive'
+import { coverDesigns } from './libraryDesign'
+import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import type { TranslationPrefs } from '../translation/types'
 import { booksRepository } from './repository'
 import { importEbook } from './importBooks'
+import { pdfShelfCover, useOriginalShelfCovers } from './shelfCovers'
 import { chooseBookFolder, hasNativeBookFolder, withScannedBook, type FolderBook } from './nativeFiles'
-import { classifyBook, importFileLimit, type Book } from './model'
+import { classifyBook, importFileLimit, type Annotation, type Book } from './model'
 import './ebook.css'
+import './folio.css'
 
 const BookReader=lazy(()=>import('./BookReader'))
-type Filter='all'|'recent'|'favorites'
+type Filter='all'|'recent'|'favorites'|'finished'
+type View='library'|'notes'|'history'
 type Scan = { files: FolderBook[]; local?: Map<string,File>; permit?:string; truncated:boolean }
 type ImportJob = { label:string; run:()=>Promise<'duplicate'|'imported'> }
-const filters:[Filter,string,typeof BookOpen][]=[['all','全部',BookOpen],['recent','最近',Clock3],['favorites','收藏',Star]]
+const filters:[Filter,string,typeof BookOpen][]=[['all','全部',BookOpen],['recent','最近',Clock3],['favorites','收藏',Star],['finished','已读完',BookmarkCheck]]
 const errorText=(err:unknown)=>err instanceof Error?err.message:'操作未完成。'
 
-function BookCover({book}:{book:Book}){
-  const [art,setArt]=useState<string>()
-  useEffect(()=>{
-    if(!book.cover){setArt(undefined);return}
-    const url=URL.createObjectURL(book.cover);setArt(url)
-    return ()=>URL.revokeObjectURL(url)
-  },[book.cover])
-  return <div className="bk-jacket" data-format={book.format} aria-hidden>
-    {art?<img src={art} alt="" loading="lazy" onError={()=>setArt(undefined)}
-      onLoad={e=>{if(e.currentTarget.naturalWidth<16 || e.currentTarget.naturalHeight<16)setArt(undefined)}}/>:<div className="bk-jacket-layout">
-      <span>有所闻 · 藏书</span>
-      <strong>{book.title}</strong>
-      <span>{book.author||book.format.toUpperCase()}</span>
-    </div>}
-  </div>
-}
-
-export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslationSettings,resumeTranslationBook,onConsumeResume}:{
+export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslationSettings,resumeTranslationBook,onConsumeResume,resolvedTheme,onToggleTheme}:{
   onOpenNavigation?:()=>void;onBack?:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:(id:string)=>void;
   resumeTranslationBook:string|null;onConsumeResume:()=>void;
+  resolvedTheme:'light'|'dark';onToggleTheme:()=>void;
 }){
   const [books,setBooks]=useState<Book[]>([]),[loaded,setLoaded]=useState(false),[issue,setIssue]=useState('')
+  const [page,setPage]=useState<View>('library'),[searchOpen,setSearchOpen]=useState(false)
+  const [editingCover,setEditingCover]=useState(false),[loadingCover,setLoadingCover]=useState(false)
+  const searchInput=useRef<HTMLInputElement>(null),shelf=useRef<HTMLElement>(null)
   const [filter,setFilter]=useState<Filter>('all'),[query,setQuery]=useState(''),[sort,setSort]=useState<'recent'|'title'>('recent')
   const [sortOpen,setSortOpen]=useState(false)
   const [layout,setLayout]=useState<'grid'|'list'>(()=>{try{return localStorage.getItem('newsnook:ebook:view')==='list'?'list':'grid'}catch{return 'grid'}})
@@ -55,6 +49,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     finally{setLoaded(true)}
   },[])
   useEffect(()=>{void refresh()},[refresh])
+  useOriginalShelfCovers(shelf,books,refresh,page==='library'&&!reading)
+  useHardwareBackLayer(page!=='library'&&!reading,()=>{setPage('library');return true})
+  useEffect(()=>{if(searchOpen&&page==='library')searchInput.current?.focus()},[page,searchOpen])
   useEffect(()=>{
     if(!resumeTranslationBook)return
     let current=true
@@ -67,8 +64,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
 
   const all=[...books].sort((a,b)=>(b.openedAt??b.importedAt)-(a.openedAt??a.importedAt)||a.title.localeCompare(b.title,'zh-Hans-CN'))
   const recent=all.filter(book=>book.openedAt).slice(0,18)
-  const current=recent.find(book=>book.progress<100)
-  const visible=(filter==='recent'?recent:filter==='favorites'?all.filter(b=>b.favorite):all).filter(book=>{
+  const resume=recent.filter(book=>book.progress<100).slice(0,3)
+  const finished=books.filter(book=>book.progress===100).length
+  const visible=(filter==='recent'?recent:filter==='favorites'?all.filter(b=>b.favorite):filter==='finished'?all.filter(b=>b.progress===100):all).filter(book=>{
     const needle=query.trim().toLocaleLowerCase()
     return !needle||(book.title+' '+(book.author??'')+' '+book.name).toLocaleLowerCase().includes(needle)
   }).sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'zh-Hans-CN'):0)
@@ -145,7 +143,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       },
     })))
   }
-  const showDetails=(book:Book)=>{setSelection(book);setBookTitle(book.title);setBookAuthor(book.author??'');setRemoving(false);setChanging(false)}
+  const showDetails=(book:Book)=>{setSelection(book);setBookTitle(book.title);setBookAuthor(book.author??'');setRemoving(false);setChanging(false);setEditingCover(false)}
   async function toggleFavorite(book:Book){
     try{await booksRepository.update(book.id,{favorite:!book.favorite});await refresh();setNotice(book.favorite?'已移出收藏。':'已加入收藏。')}
     catch(err){setNotice(errorText(err))}
@@ -161,20 +159,35 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     try{await booksRepository.delete(selection.id);setSelection(null);await refresh();setNotice('已从书架移除。')}
     catch(err){setNotice(errorText(err))}
   }
+  const readAnnotation=(book:Book,mark:Annotation)=>setReading({...book,place:{...mark.place,textOffset:mark.from??mark.place.textOffset}})
+  const changePage=(next:View)=>{setPage(next);shelf.current?.scrollTo({top:0,behavior:'instant'})}
+  const choosePdfCover=async(book:Book)=>{
+    setLoadingCover(true)
+    try{
+      const cover=await pdfShelfCover(book,true)
+      if(!cover){setNotice('本页没有可用于封面的内容。');return}
+      await booksRepository.update(book.id,{cover,coverChecked:true});setSelection(null);await refresh()
+    }catch{setNotice('暂时无法读取 PDF 首页。')}
+    finally{setLoadingCover(false)}
+  }
   const view=(kind:'grid'|'list')=>{
     setLayout(kind)
     try{localStorage.setItem('newsnook:ebook:view',kind)}catch{/* display choice is optional */}
   }
 
-  return <section className="bk-shelf editorial-feed-scroll" aria-label="书架">
+  return <section className="bk-shelf editorial-feed-scroll" ref={shelf} data-paper-theme={resolvedTheme} aria-label="书架">
     <div className="bk-shelf-inner">
       <header className="bk-shelf-head">
         <div className="bk-shelf-title">
           {onOpenNavigation?<button className="bk-icon" onClick={onOpenNavigation} aria-label="打开导航"><PanelLeft size={20}/></button>:
             onBack&&<button className="bk-icon" onClick={onBack} aria-label="退出书架"><ArrowLeft size={21}/></button>}
-          <h1>书架</h1>
+          <div className="bk-room-title"><p><i>FOLIO</i> <span aria-hidden>·</span> {books.length?books.length+' 本藏书':'私人书房'}</p><h1>{page==='notes'?'笔记':page==='history'?'阅历':'书架'}</h1></div>
         </div>
-        {books.length>0&&<button className="bk-shelf-import" type="button" disabled={Boolean(pending)} onClick={()=>setImportOpen(true)}><Plus size={18}/>导入</button>}
+        <div className="bk-room-actions">
+          {page==='library'&&books.length>0&&<button className="bk-icon" aria-label="打开书架搜索" aria-expanded={searchOpen} onClick={()=>{if(searchOpen){setQuery('');setSearchOpen(false)}else setSearchOpen(true)}}>{searchOpen?<X size={17}/>:<Search size={17}/>}</button>}
+          <button className="bk-icon" aria-label={resolvedTheme==='dark'?'切换日间主题':'切换夜间主题'} onClick={onToggleTheme}>{resolvedTheme==='dark'?<Moon size={17}/>:<Sun size={17}/>}</button>
+          <button className="bk-shelf-import" type="button" disabled={Boolean(pending)} onClick={()=>setImportOpen(true)}><Plus size={17}/>导入</button>
+        </div>
       </header>
 
       {!loaded&&<div className="bk-shelf-message" role="status">正在打开书架…</div>}
@@ -187,7 +200,7 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         {failed.map((f,i)=><p key={i}>{f.label}：{f.reason}</p>)}
       </details>}
 
-      {loaded&&!issue&&books.length===0&&<div className="bk-empty">
+      {page==='library'&&loaded&&!issue&&books.length===0&&<div className="bk-empty">
         <div className="bk-booktrip" aria-hidden>
           <div><b>卷</b><span>EPUB</span></div><div><b>阅</b><span>PDF</span></div><div><b>札</b><span>TXT · MD</span></div>
         </div>
@@ -200,34 +213,41 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         </div>
       </div>}
 
-      {books.length>0&&<>
-        {!query&&filter==='all'&&current&&<section className="bk-resume" aria-label="继续阅读">
-          <button className="bk-resume-button" onClick={()=>setReading(current)}>
-            <BookCover book={current}/>
-            <div>
-              <p className="bk-kicker"><Clock3 size={13}/> 接着读</p>
-              <h2>{current.title}</h2>
-              <p>{current.author||current.format.toUpperCase()} <span aria-hidden>·</span> 已读 {current.progress}%</p>
-              <div className="bk-progress" aria-hidden><div style={{width:current.progress+'%'}}/></div>
-            </div>
-            <BookOpen size={19} className="bk-resume-icon" aria-hidden/>
-          </button>
+      {page==='notes'&&<NotesArchive books={books} visible={!reading} onRead={readAnnotation}/>}
+      {page==='history'&&<section className="bk-history" aria-label="阅读记录">
+        <div className="bk-history-summary"><div><span>{books.filter(book=>book.openedAt).length}</span><small>已翻阅</small></div><div><span>{finished}</span><small>已读完</small></div><div><span>{books.filter(book=>book.favorite).length}</span><small>已收藏</small></div></div>
+        <h2>最近翻阅</h2>
+        {!recent.length?<p className="bk-shelf-message">打开一本书，阅读记录会出现在这里。</p>:<div className="bk-history-rows">{recent.map(book=><button key={book.id} onClick={()=>setReading(book)}>
+          <BookCover book={book}/><div><strong>{book.title}</strong><small>{book.author||book.format.toUpperCase()}</small></div><span>{book.progress===100?'已读完':book.progress+'%'}</span>
+        </button>)}</div>}
+      </section>}
+      {page==='library'&&books.length>0&&<>
+        {!searchOpen&&!query&&filter==='all'&&resume.length>0&&<section className="bk-resume" aria-label="继续阅读">
+          <div className="bk-collection-title"><h2>案头在读</h2><span>最近翻阅</span></div>
+          <div className="bk-resume-lane">
+            {resume.map(book=><button key={book.id} className="bk-resume-button" onClick={()=>setReading(book)}>
+              <BookCover book={book}/>
+              <div><p className="bk-kicker">{book.format.toUpperCase()}</p><h3>{book.title}</h3>
+                <p>{book.author||'接着读'}</p>
+                <div className="bk-progress" aria-hidden><div style={{width:book.progress+'%'}}/></div>
+                <small>已读 {book.progress}%</small>
+              </div>
+            </button>)}
+          </div>
         </section>}
 
         <div className="bk-shelf-tools">
           <div className="bk-shelf-filter" role="group" aria-label="书架筛选">
             {filters.map(([key,label,Icon])=><button key={key} aria-pressed={key===filter} onClick={()=>setFilter(key)}><Icon size={15}/>{label}</button>)}
           </div>
-          <div className="bk-search-row"><label className="bk-search"><Search size={18}/><input type="search" placeholder="搜索书名或作者" aria-label="搜索书架" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-            <button className="bk-icon bk-layout-button" aria-label={layout==='grid'?'切换为列表':'切换为书墙'} onClick={()=>view(layout==='grid'?'list':'grid')}>{layout==='grid'?<List size={19}/>:<Grid2X2 size={19}/>}</button>
-          </div>
+          {searchOpen&&<div className="bk-search-row"><label className="bk-search"><Search size={18}/><input ref={searchInput} type="search" placeholder="搜索书名或作者" aria-label="搜索书架" value={query} onChange={e=>setQuery(e.target.value)}/></label></div>}
           <div className="bk-count"><span>{visible.length} 本</span><button className="bk-shelf-sort" aria-haspopup="dialog" aria-label={'书架排序：'+(sort==='recent'?'最近阅读':'按书名')} onClick={()=>setSortOpen(true)}>
             {sort==='recent'?'最近阅读':'按书名'}<svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-          </button></div>
+          </button><div className="bk-layout-picker" role="group" aria-label="书架布局"><button aria-pressed={layout==='grid'} onClick={()=>view('grid')} aria-label="切换为书墙"><Grid2X2 size={16}/></button><button aria-pressed={layout==='list'} onClick={()=>view('list')} aria-label="切换为列表"><List size={17}/></button></div></div>
         </div>
-        {!visible.length&&<div className="bk-shelf-message"><p>{query?'没有匹配的图书':filter==='favorites'?'还没有收藏的图书':'还没有阅读记录'}</p>{query&&<button className="bk-btn" onClick={()=>setQuery('')}>清除搜索</button>}</div>}
+        {!visible.length&&<div className="bk-shelf-message"><p>{query?'没有匹配的图书':filter==='favorites'?'还没有收藏的图书':filter==='finished'?'还没有读完的图书':'还没有阅读记录'}</p>{query&&<button className="bk-btn" onClick={()=>setQuery('')}>清除搜索</button>}</div>}
         <div className={'bk-book-grid '+(layout==='list'?'bk-book-list':'')}>
-          {visible.map(book=><article key={book.id} className="bk-book">
+          {visible.map(book=><article key={book.id} className="bk-book" data-book-id={book.id}>
             <button className="bk-book-open" onClick={()=>setReading(book)} aria-label={'阅读 '+book.title}>
               <BookCover book={book}/>
               <div className="bk-book-caption"><h2 title={book.title}>{book.title}</h2>
@@ -240,6 +260,8 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         </div>
       </>}
     </div>
+    <nav className="bk-library-dock" aria-label="书房导航">{([['library','书架',BookOpen],['notes','笔记',NotebookPen],['history','阅历',Clock3]] as const).map(([id,label,Icon])=>
+      <button key={id} aria-current={id===page?'page':undefined} onClick={()=>changePage(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>
     <input className="bk-sr" tabIndex={-1} ref={fileInput} type="file" multiple accept=".epub,.pdf,.txt,.md,.markdown,application/epub+zip,application/pdf,text/plain,text/markdown" onChange={importSelection}/>
     <input className="bk-sr" tabIndex={-1} ref={folderInput} type="file" multiple onChange={scanWeb}/>
     {sortOpen&&<BookPanel title="书架排序" onClose={()=>setSortOpen(false)}>
@@ -266,17 +288,24 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       </label>)}</div>
       <button className="bk-btn bk-primary" disabled={!selectedKeys.size} onClick={scanImport}>导入所选图书</button>
     </BookPanel>}
-    {selection&&<BookPanel title={selection.title} onClose={()=>setSelection(null)}>
-      {removing? <div className="bk-form"><p>移除这本书及其本机书签、笔记和进度？原文件保留。</p><div className="bk-form-actions"><button className="bk-btn" onClick={()=>setRemoving(false)}>取消</button><button className="bk-btn bk-primary" onClick={()=>void removeBook()}>确认移除</button></div></div>
+    {selection&&<BookPanel title={editingCover?'封面设计':selection.title} className={editingCover?'bk-cover-panel':''} onClose={()=>setSelection(null)}>
+      {editingCover?<>
+        <div className="bk-cover-options">{coverDesigns.map(design=><button key={design.id} type="button" aria-pressed={selection.coverDesign===design.id} onClick={()=>{
+          void booksRepository.update(selection.id,{coverDesign:design.id}).then(()=>{setSelection(null);return refresh()}).catch(()=>setNotice('封面暂时无法保存。'))
+        }}><BookCover book={selection} design={design.id}/><span>{design.name}{selection.coverDesign===design.id&&<Check size={14}/>}</span></button>)}</div>
+        {selection.format==='pdf'&&selection.size<=48*1024*1024&&<button className="bk-list-row" disabled={loadingCover} onClick={()=>void choosePdfCover(selection)}><span>{loadingCover?'正在读取首页…':'使用 PDF 原版首页'}</span><Image size={17}/></button>}
+        {notice&&<p role="status" className="bk-muted">{notice}</p>}
+      </>:removing? <div className="bk-form"><p>移除这本书及其本机书签、笔记和进度？原文件保留。</p><div className="bk-form-actions"><button className="bk-btn" onClick={()=>setRemoving(false)}>取消</button><button className="bk-btn bk-primary" onClick={()=>void removeBook()}>确认移除</button></div></div>
         :changing? <div className="bk-form"><label>书名<input value={bookTitle} maxLength={180} onChange={e=>setBookTitle(e.target.value)}/></label><label>作者<input value={bookAuthor} maxLength={160} onChange={e=>setBookAuthor(e.target.value)}/></label><button className="bk-btn bk-primary" disabled={!bookTitle.trim()} onClick={()=>void applyDetails()}>保存信息</button></div>
         :<div className="bk-form">
           <button className="bk-list-row" onClick={()=>void toggleFavorite(selection)}>{selection.favorite?'取消收藏':'加入收藏'}<Star size={16}/></button>
           <button className="bk-list-row" onClick={()=>setChanging(true)}>编辑书名与作者</button>
+          {!selection.cover&&<button className="bk-list-row" onClick={()=>{setNotice('');setEditingCover(true)}}>更换封面样式<Image size={16}/></button>}
           <button className="bk-list-row" onClick={()=>setRemoving(true)}>从书架移除</button>
         </div>}
     </BookPanel>}
     {reading&&<Suspense fallback={<div className="bk-reader-pending" role="status">正在打开图书…</div>}>
-      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
+      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} resolvedTheme={resolvedTheme} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
     </Suspense>}
   </section>
 }

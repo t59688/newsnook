@@ -59,7 +59,7 @@ export const booksRepository = {
       return true
     })
   },
-  update(id:string,patch:Pick<Partial<Book>,'title'|'author'|'favorite'|'openedAt'|'progress'> & {place?:ReadingPlace}):Promise<Book|undefined> {
+  update(id:string,patch:Pick<Partial<Book>,'title'|'author'|'favorite'|'openedAt'|'progress'|'cover'|'coverDesign'|'coverChecked'> & {place?:ReadingPlace}):Promise<Book|undefined> {
     return tx(['books'],'readwrite',async t=>{
       const store=t.objectStore('books')
       const previous=await req<Book|undefined>(store.get(id))
@@ -69,10 +69,21 @@ export const booksRepository = {
       return next
     })
   },
+  annotationArchive:()=>tx<Annotation[]>(['annotations'],'readonly',async t=>req(t.objectStore('annotations').getAll())),
   annotations:(id:string)=>tx<Annotation[]>(['annotations'],'readonly',async t=>req(t.objectStore('annotations').index('bookId').getAll(id))),
   putAnnotation:(item:Annotation)=>tx(['annotations','books'],'readwrite',async t=>{
     if(!await req(t.objectStore('books').getKey(item.bookId))) throw new Error('此书已从书架移除。')
     await req(t.objectStore('annotations').put(item))
+  }),
+  editNote:(id:string,value:string)=>tx<Annotation|undefined>(['annotations'],'readwrite',async t=>{
+    const text=value.trim()
+    const store=t.objectStore('annotations')
+    const note=await req<Annotation|undefined>(store.get(id))
+    if(!note||note.kind!=='note')return
+    if(!text||text.length>2500)throw new Error('请输入 1 至 2500 字的笔记。')
+    const next={...note,label:text,updatedAt:Date.now()}
+    await req(store.put(next))
+    return next
   }),
   removeAnnotation:(id:string)=>tx(['annotations'],'readwrite',async t=>{await req(t.objectStore('annotations').delete(id))}),
   delete:(id:string)=>tx(['books','content','annotations'],'readwrite',async t=>{

@@ -31,7 +31,7 @@
     "test:gesture-styles": "rolldown scripts/gesture-styles.test.ts --platform=node --format=esm --file=node_modules/.cache/newsnook/gesture-styles.test.mjs && node node_modules/.cache/newsnook/gesture-styles.test.mjs && node --import tsx scripts/swipe-category-performance.test.tsx && node --import tsx scripts/category-rail-performance.test.tsx",
     "test:interaction-performance": "npm run test:gesture-styles && npm run test:scroll-lifecycle && node --import tsx scripts/reader-motion-budget.test.ts && node --import tsx scripts/after-paint-work.test.ts && node --import tsx scripts/browser-native-transition-performance.test.ts && npx tsx scripts/viewport-article-windowing.test.tsx && npx tsx scripts/editorial-cover-performance.test.tsx && npx tsx scripts/reader-entry-response.test.tsx",
     "test:scroll-lifecycle": "node --import tsx scripts/scroll-lifecycle.test.tsx",
-    "test:ebook": "node --import tsx --test scripts/ebook.test.ts scripts/ebook-translation.test.ts",
+    "test:ebook": "node --import tsx --test scripts/ebook.test.ts scripts/ebook-translation.test.ts scripts/ebook-folio.test.ts",
     "test:ebook-ui": "node --import tsx scripts/ebook-ui.test.mjs",
     "test:ebook-mumu": "node scripts/ebook-mumu.test.mjs",
     "test:tab-navigation": "node scripts/tab-navigation-layout.test.mjs",

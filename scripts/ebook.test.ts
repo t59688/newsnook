@@ -43,7 +43,8 @@ test('plain text chapter boundaries and markdown fenced blocks remain intact', (
 test('settings and search normalize persistently but do not accept invalid input', () => {
   assert.equal(makePreference({brightness: 0, size: 120, theme:'bad'}).size, 34)
   assert.equal(makePreference({brightness: 0, size: 120, theme:'bad'}).brightness, 32)
-  assert.equal(makePreference({theme:'bad'}).theme,'paper')
+  assert.equal(makePreference({theme:'bad'}).theme,'auto')
+  assert.equal(makePreference({theme:'paper'}).theme,'paper')
   assert.equal(formatProgress({section: 2,fraction:.5}, 10), 25)
   assert.equal(formatProgress({section: 50,fraction:30}, 10),100)
   assert.deepEqual(textMatches('The the then','the',2).map(h=>h.start),[0,4])

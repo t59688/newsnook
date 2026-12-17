@@ -46,7 +46,7 @@ export async function importEbook(file:File):Promise<'imported'|'duplicate'>{
     title=meta.title||title;author=meta.author;cover=meta.cover
   }
   const entry:Book={
-    id,name:file.name,title,author,cover,format,size:file.size,
+    id,name:file.name,title,author,cover,coverChecked:format==='epub',format,size:file.size,
     importedAt:Date.now(),progress:0,place:defaultReadingPlace,
   }
   return await booksRepository.insert(entry,file)?'imported':'duplicate'

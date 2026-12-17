@@ -50,7 +50,7 @@ function getFraction(root:HTMLElement,paged:boolean){
   return max<=1?1:Math.min(1,Math.max(0,(paged?Math.abs(root.scrollLeft):root.scrollTop)/max))
 }
 
-export default function BookReader({book,onClose,translationPrefs,onTranslationSettings}:{book:Book;onClose:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:()=>void}){
+export default function BookReader({book,onClose,translationPrefs,onTranslationSettings,resolvedTheme}:{book:Book;onClose:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:()=>void;resolvedTheme:'light'|'dark'}){
   const [prefs,update]=useBookPreference(), [session,setSession]=useState<BookSession|null>(null)
   const [chapter,setChapter]=useState<BookChapter|null>(null), [index,setIndex]=useState(book.place.section)
   const [fraction,setFraction]=useState(book.place.fraction), [error,setError]=useState('')
@@ -80,7 +80,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const viewport=useRef<HTMLDivElement>(null), prose=useRef<HTMLDivElement>(null)
   const canvas=useRef<HTMLCanvasElement>(null), textLayer=useRef<HTMLDivElement>(null)
   const position=useRef(book.place), jump=useRef<Jump|null>({fraction:book.place.fraction,offset:book.place.textOffset})
-  const [pdfRequest,setPdfRequest]=useState<PdfJump|null>(null)
+  const [pdfRequest,setPdfRequest]=useState<PdfJump|null>(()=>book.place.textOffset===undefined?null:{seq:0,section:book.place.section,fraction:book.place.fraction,offset:book.place.textOffset})
   const pdfSequence=useRef(0), notePosition=useRef<ReadingPlace|null>(null)
   const hasPosition=useRef(false)
   const pendingSave=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
@@ -400,7 +400,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     const text=note.trim()
     if(!text)return
     const base=editItem??makeAnnotation('note',selection??undefined)
-    void put({...base,kind:'note',label:text,color:noteColor});window.getSelection()?.removeAllRanges();setSelection(null);hideSheet()
+    void put({...base,kind:'note',label:text,color:noteColor,updatedAt:Date.now()});window.getSelection()?.removeAllRanges();setSelection(null);hideSheet()
   }
   const exportMarks=async()=>{
     const md=['# '+book.title+' · 读书摘录',book.author?'作者：'+book.author:'',...annotations.map(a=>
@@ -490,7 +490,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   } as CSSProperties
   const sheetTitle=sheet==='toc'?'目录与导航':sheet==='search'?'查找正文':sheet==='marks'?'书签和笔记':sheet==='style'?'阅读设置':editItem?'编辑笔记':'写笔记'
   const canStep=Boolean(session&&!error)
-  return createPortal(<section className={'bk-reader '+markTheme(prefs)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
+  return createPortal(<section className={'bk-reader '+markTheme(prefs,resolvedTheme)} style={variables} data-font={prefs.font} aria-label={'阅读 '+book.title}
     data-motion={prefs.motion} data-chrome={readerChrome} data-immersive={immersive} onKeyDown={event=>{
       if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement||sheet||password)return
       if(['ArrowRight','PageDown','ArrowLeft','PageUp'].includes(event.key)){event.preventDefault();step(event.key==='ArrowRight'||event.key==='PageDown'?1:-1,isPdf&&event.key.startsWith('Arrow'))}
@@ -502,7 +502,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     {!readerChrome&&<button className="bk-show-controls bk-sr" onClick={toggleControls}>显示阅读菜单</button>}
     <header className="bk-reader-head" hidden={!readerChrome}>
       <button className="bk-icon" onClick={close} aria-label="返回书架"><ArrowLeft size={21}/></button>
-      <div><p className="bk-kicker">{book.format.toUpperCase()} <span aria-hidden>·</span> {isPdf?(pdfReflow?'文字阅读':'原版阅读'):'本地阅读'}</p><h1 title={book.title}>{book.title}</h1></div>
+      <div className="bk-reader-running"><h1 title={book.title}>{book.title}</h1><p>{book.author||book.format.toUpperCase()} <span aria-hidden>·</span> {isPdf?(pdfReflow?'文字阅读':'原版阅读'):title==='正文'?'静谧阅读':title}</p></div>
       <div className="bk-head-actions"><button className={'bk-icon '+(bookmark?'bk-on':'')} disabled={!canStep} aria-label={bookmark?'移除当前书签':'添加当前书签'}
         aria-pressed={Boolean(bookmark)} onClick={()=>{if(bookmark)void remove(bookmark.id);else void put(makeAnnotation('bookmark'))}}><Bookmark size={21} fill={bookmark?'currentColor':'none'}/></button>
       <button className="bk-icon" onClick={fullscreenAction} aria-label={immersive?'退出全屏':'全屏阅读'}>{immersive?<Minimize size={19}/>:<Maximize size={19}/>}</button></div>
@@ -632,8 +632,8 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
           pdfContent?.mode==='original'&&pdfContent.reason==='scan'?'本页为扫描或图像页，可双指放大。':
           prefs.pdfMode==='original'?'保留版面与颜色，可双指放大。':'本页采用原版以保留完整内容。'}</p></fieldset>}
         <fieldset><legend>{fixed?'阅读区背景':'纸张'}</legend><div className="bk-themes">
-          {([['paper','白纸'],['sepia','暖纸'],['night','夜读'],['ink','墨水']] as const).map(([id,label])=>
-            <button data-swatch={id} key={id} aria-pressed={prefs.theme===id} onClick={()=>changePrefs({theme:id})}><span>文</span>{label}</button>)}
+          {([['auto','跟随应用'],['paper','白纸'],['sepia','暖纸'],['night','夜读'],['ink','墨水']] as const).map(([id,label])=>
+            <button data-swatch={id} key={id} aria-pressed={prefs.theme===id} onClick={()=>changePrefs({theme:id})}><span aria-hidden="true">文</span>{label}</button>)}
         </div></fieldset>
         {!fixed&&<>
           <fieldset><legend>字体</legend><div className="bk-segments">{([['serif','宋体'],['sans','黑体'],['mono','等宽']] as const).map(([font,caption])=><button key={font} aria-pressed={prefs.font===font} onClick={()=>changePrefs({font})}>{caption}</button>)}</div></fieldset>

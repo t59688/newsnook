@@ -170,6 +170,13 @@ export async function openPdf(blob:Blob, askPassword?:RequestPdfPassword):Promis
 
     return {
       pdfReadingPage,count:pdf.numPages,toc,title,
+      async hasPdfCover(){
+        const page=await pdfTaskDeadline(pdf.getPage(1),1400)
+        const [text,operators]=await pdfTaskDeadline(Promise.all([page.getTextContent(),page.getOperatorList({annotationMode:AnnotationMode.DISABLE})]),2200)
+        const words=text.items.map(item=>'str' in item?item.str:'').join(' ').trim()
+        const picture=operators.fnArray.some(op=>op===OPS.paintImageXObject||op===OPS.paintInlineImageXObject||op===OPS.paintImageXObjectRepeat)
+        return picture&&words.length<1000
+      },
       async pdfTranslationText(index){
         const content=await pdfTaskDeadline(pdf.getPage(index+1).then(page=>page.getTextContent()),7000)
         return pdfTranslationBlocks(content.items.filter(item=>'str' in item))

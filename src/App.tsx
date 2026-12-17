@@ -2036,7 +2036,7 @@ export default function App() {
 
     if (tab === 'books') {
       return <BookShelf onOpenNavigation={sidebarChrome ? openNavDrawerFromChrome : undefined} onBack={!isWide && !sidebarChrome ? leaveBooks : undefined}
-        translationPrefs={prefs.translation} resumeTranslationBook={settingsRoute?null:translationReturnBook} onConsumeResume={clearTranslationBookReturn}
+        translationPrefs={prefs.translation} resolvedTheme={resolvedTheme} onToggleTheme={() => update(prev => ({ ...prev, theme: resolvedTheme === 'dark' ? 'light' : 'dark' }))} resumeTranslationBook={settingsRoute?null:translationReturnBook} onConsumeResume={clearTranslationBookReturn}
         onTranslationSettings={(id) => { setTranslationReturnBook(id); setSettingsRoute({ name: 'translation' }) }} />
     }
 
@@ -2339,7 +2339,7 @@ export default function App() {
                 </Suspense>
               )}
 
-              {!focusSource && tab !== 'sites' && !sidebarChrome && (
+              {!focusSource && tab !== 'sites' && tab !== 'books' && !sidebarChrome && (
                 <TabBar
                   active={tab}
                   laterCount={later.length}
@@ -2353,7 +2353,7 @@ export default function App() {
                     setTab(key)
                   }}
                   onTodayDoubleTap={() => setTodayPullRefreshSeq((seq) => seq + 1)}
-                  presetSwitcher={{ ...presetSwitcherConfig, onOpenBookshelf: navProps.onNavigateBooks, bookshelfActive: tab === 'books' }}
+                  presetSwitcher={{ ...presetSwitcherConfig, onOpenBookshelf: navProps.onNavigateBooks }}
                 />
               )}
 

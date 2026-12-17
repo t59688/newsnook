@@ -6,7 +6,7 @@ function currentPreference(){
   try{return makePreference(JSON.parse(localStorage.getItem(key)||'{}'))}
   catch{return makePreference({})}
 }
-export const markTheme=(prefs:ReaderPreference)=>'bk-'+prefs.theme
+export const markTheme=(prefs:ReaderPreference,app:'light'|'dark')=>'bk-'+(prefs.theme==='auto'?(app==='dark'?'night':'paper'):prefs.theme)
 export function useBookPreference(){
   const [prefs,setPrefs]=useState(currentPreference)
   function update(patch:Partial<ReaderPreference>){

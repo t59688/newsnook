@@ -9,6 +9,7 @@ import { pdfFixtureInk } from './fixtures/ebook-mumu-png.mjs'
 import { mumuPdf } from './fixtures/ebook-mumu-pdf.mjs'
 import { mumuEpub } from './fixtures/ebook-mumu-epub.mjs'
 import { withMuMuTranslationFixture } from './fixtures/ebook-mumu-translation.mjs'
+import { withMuMuFolio } from './fixtures/ebook-mumu-folio.mjs'
 
 const packageName='com.aizeek.newsnook.debug'
 const apk=process.argv[2]
@@ -37,7 +38,8 @@ mkdirSync(artifact,{recursive:true})
 const runId=process.env.EBOOK_MUMU_FIXTURE_ID||String(Date.now())
 assert.match(runId,/^\d{8,20}$/)
 const translationOnly=process.env.EBOOK_MUMU_TRANSLATION_ONLY==='1'
-if(translationOnly)assert.ok(process.env.EBOOK_MUMU_FIXTURE_ID,'Set the previously verified synthetic fixture ID.')
+const folioOnly=process.env.EBOOK_MUMU_FOLIO_ONLY==='1'
+if(translationOnly||folioOnly)assert.ok(process.env.EBOOK_MUMU_FIXTURE_ID,'Set the previously verified synthetic fixture ID.')
 const title='NewsNook-QA-'+runId
 const file=title+'.pdf', local=join(artifact,file), remote='/sdcard/Download/'+file
 const epubTitle=title+'-EPUB', epubFile=epubTitle+'.epub', epubLocal=join(artifact,epubFile), epubRemote='/sdcard/Download/'+epubFile
@@ -152,7 +154,7 @@ try {
   device('shell','am','force-stop',packageName)
   device('shell','am','start','-W','-n',packageName+'/com.aizeek.newsnook.MainActivity')
   await wait(950)
-  if(!translationOnly){
+  if(!translationOnly&&!folioOnly){
   const entrance=await until(/^(场景(?:，.*)?|打开导航侧边栏)$/,'Scenes or navigation drawer')
   tap(entrance);await wait(480)
   await click(/^书架$/,'Bookshelf from Scenes or navigation drawer')
@@ -303,6 +305,79 @@ try {
     inQaBook=false
     await page.getByRole('heading',{name:'书架',exact:true}).waitFor()
     ack('native fixed-layout PDF translation and image-only page sends no text')
+  })
+  if(process.env.EBOOK_MUMU_FOLIO==='1'||folioOnly)await withMuMuFolio(device,packageName,async(page,touch)=>{
+    const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+    const appTap=name=>touch(button(name))
+    const room=page.locator('.bk-shelf')
+    const dock=room.getByRole('navigation',{name:'书房导航'})
+    if(!await room.isVisible()){
+      await appTap(/^(场景(?:，.*)?|打开导航侧边栏)$/)
+      await appTap(/^书架$/)
+    }
+    await room.waitFor()
+    const originalTheme=await room.getAttribute('data-paper-theme')
+    const originalPaper=await room.evaluate(el=>getComputedStyle(el).backgroundColor)
+    const dark=originalTheme==='dark'
+    await appTap(dark?'切换日间主题':'切换夜间主题')
+    await page.locator('.bk-shelf[data-paper-theme="'+(dark?'light':'dark')+'"]').waitFor()
+    const changedPaper=await room.evaluate(el=>getComputedStyle(el).backgroundColor)
+    assert.notEqual(changedPaper,originalPaper,'the physical paper changes with the app theme')
+    assert.notEqual(changedPaper,'rgba(0, 0, 0, 0)','the old WebView paints opaque paper')
+    await appTap(dark?'切换夜间主题':'切换日间主题')
+    await page.locator('.bk-shelf[data-paper-theme="'+originalTheme+'"]').waitFor()
+    ack('Folio toolbar switches the app theme on Android')
+
+    await appTap('打开书架搜索')
+    await room.getByRole('searchbox',{name:'搜索书架'}).fill(epubTitle)
+    await button('阅读 '+epubTitle).waitFor()
+    if(await button(epubTitle+' 的选项').count()){
+      await appTap(epubTitle+' 的选项')
+      await appTap('更换封面样式')
+      await appTap('群青')
+      await button('阅读 '+epubTitle).locator('[data-cover=navy]').waitFor()
+    }
+    inQaBook=true
+    screenshot('mumu-folio-shelf')
+    await appTap('阅读 '+epubTitle)
+    await page.locator('.bk-reader .bk-reading-prose').first().waitFor()
+    await showControls()
+    await click(/^标记/,'Reader bookmarks and notes toolbar')
+    await click(/^新笔记$/,'New note')
+    const draft='MuMu Folio '+Date.now()+' 手记'
+    await page.getByRole('textbox',{name:'笔记',exact:true}).fill(draft)
+    await page.getByRole('textbox',{name:'笔记',exact:true}).blur()
+    await click(/^保存笔记$/,'Save native note')
+    await page.locator('dialog.bk-panel[open]').waitFor({state:'detached'})
+    await click(/^返回书架$/,'Back from the actual reader')
+    await page.locator('.bk-reader').waitFor({state:'detached'})
+    await click(/^笔记$/,'Open the bookshelf note archive')
+    const notes=room.locator('.bk-notebook')
+    await notes.waitFor()
+    const query=notes.getByRole('searchbox',{name:'搜索笔记、摘录或书名'})
+    await query.fill(draft)
+    const card=notes.locator('.bk-note-card').filter({hasText:draft}).first()
+    await card.getByText(draft,{exact:true}).waitFor()
+    await touch(card.getByRole('button',{name:'编辑笔记',exact:true}))
+    await page.getByRole('textbox',{name:'笔记',exact:true}).fill(draft+' · 已校对')
+    await page.getByRole('textbox',{name:'笔记',exact:true}).blur()
+    await click(/^保存笔记$/,'Save edited note')
+    await page.getByRole('dialog',{name:'编辑笔记',exact:true}).waitFor({state:'detached'})
+    await card.getByText(draft+' · 已校对',{exact:true}).waitFor()
+    screenshot('mumu-folio-notes')
+    await touch(card.getByRole('button',{name:/回到原文/}))
+    await page.locator('.bk-reader .bk-reading-prose').first().waitFor()
+    assert.equal(await page.locator('.bk-reader').getAttribute('aria-label'),'阅读 '+epubTitle)
+    screenshot('mumu-folio-reader')
+    device('shell','input','keyevent','4')
+    await notes.waitFor()
+    await query.fill(draft)
+    const currentCard=notes.locator('.bk-note-card').filter({hasText:draft+' · 已校对'}).first()
+    await touch(currentCard.getByRole('button',{name:'删除笔记',exact:true}))
+    await appTap('确认删除')
+    await currentCard.waitFor({state:'detached'})
+    inQaBook=false
+    ack('Folio paper jacket, search, create and edit a note, jump to source, remove with confirmation on Android')
   })
 } catch(error){
   screenshot('mumu-failure')
