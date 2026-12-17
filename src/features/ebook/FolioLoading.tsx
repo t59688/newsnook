@@ -32,7 +32,7 @@ export function FolioReaderLoading({title,format,className=''}:{title:string;for
   return <div className={'bk-reader-loading '+className} role="status" aria-live="polite" aria-label={'正在打开 '+title}>
     <div className="bk-reader-loading-mark">
       <FolioBookSignal/>
-      <div className="bk-reader-loading-kicker"><i>FOLIO</i><span aria-hidden>·</span>{format.toUpperCase()}</div>
+      <div className="bk-reader-loading-kicker">{format.toUpperCase()}</div>
       <strong title={title}>{title}</strong>
       <p>正在打开图书</p>
       <div className="bk-reader-loading-track" aria-hidden><span/></div>

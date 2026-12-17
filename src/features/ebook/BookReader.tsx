@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, Maximize, Minimize, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, LockKeyhole, Maximize, Minimize, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
@@ -559,6 +559,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
         <button className="bk-icon" aria-label="向前翻页" disabled={!canStep} onClick={()=>step(-1,isPdf)}><ChevronLeft size={22}/></button>
         <label><span className="bk-reader-page" title={presentedTitle}>{count?presentedIndex+1+' / '+count:'—'}</span>
           <input type="range" aria-label="跳转阅读进度" min="0" max={Math.max(count*100-1,1)} value={Math.min(Math.max(count*100-1,1),index*100+Math.floor(fraction*99))} disabled={!canStep}
+            style={{'--bk-meter':(Math.min(Math.max(count*100-1,1),index*100+Math.floor(fraction*99))/Math.max(count*100-1,1)*100)+'%'} as CSSProperties}
             onChange={e=>{
               const next=Number(e.target.value);move(Math.floor(next/100),{fraction:isPdf&&!continuous?0:(next%100)/99})
             }}/><output>{progress}%</output></label>
@@ -576,7 +577,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
       </nav>
     </footer>
     <BookReaderNotice message={status} onClear={setStatus}/>
-    {password&&<BookPanel title={password.wrong?'密码不正确':'PDF 需要密码'} onClose={()=>dismissPassword()}>
+    {password&&<BookPanel title={password.wrong?'密码不正确':'PDF 需要密码'} leading={<LockKeyhole size={19}/>} onClose={()=>dismissPassword()}>
       <form className="bk-form" onSubmit={e=>{e.preventDefault();dismissPassword(password.value)}}>
         <label>文件密码<input className="bk-field" data-field-focus="border" type="password" autoFocus autoComplete="off" value={password.value} onChange={e=>setPassword({...password,value:e.target.value})}/></label>
         <button className="bk-btn bk-primary" type="submit">打开 PDF</button>
@@ -585,9 +586,9 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     {sheet==='translation'&&!password&&<BookTranslationPanel control={translation} prefs={translationPrefs} fixed={translationFixed}
       title={session?.title(index)??title} onClose={hideSheet} onSettings={()=>{savePosition();hideSheet();onTranslationSettings()}}/>}
     {sheet&&sheet!=='translation'&&!password&&<BookPanel title={sheetTitle} onClose={hideSheet}
-      className={sheet==='style'?'bk-reader-tools-panel bk-appearance-panel':sheet==='toc'?'bk-reader-tools-panel bk-contents-panel':''}
-      leading={sheet==='style'?<Settings2 size={20}/>:sheet==='toc'?<ListTree size={20}/>:undefined}
-      detail={sheet==='toc'&&count?(index+1)+' / '+count+(isPdf?' 页':' 节'):undefined}>
+      className={sheet==='style'?'bk-reader-tools-panel bk-appearance-panel':sheet==='toc'?'bk-reader-tools-panel bk-contents-panel':'bk-reader-tools-panel'}
+      leading={sheet==='style'?<Settings2 size={20}/>:sheet==='toc'?<ListTree size={20}/>:sheet==='search'?<Search size={19}/>:sheet==='marks'?<Bookmark size={19}/>:<StickyNote size={19}/>}
+      detail={sheet==='toc'&&count?(index+1)+' / '+count+(isPdf?' 页':' 节'):sheet==='marks'&&annotations.length?annotations.length+' 条标记':sheet==='search'&&query.trim()&&!searching?finds.length+' 个匹配':undefined}>
       {sheet==='toc'&&<ReaderContents entries={session?.toc??[]} current={index} count={count} pdf={isPdf} onJump={pickChapter}/>}
       {sheet==='search'&&<>
         <BookSearchField label="查找正文" autoFocus placeholder="输入文字或词组" value={query} onChange={value=>{setFinds([]);setQuery(value)}}/>

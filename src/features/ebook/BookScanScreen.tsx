@@ -183,7 +183,7 @@ export function BookScanScreen({source,browserFiles,onChooseBrowserFolder,onClos
     <div className="bk-scan-layout">
       <header className="bk-scan-header">
         <button type="button" className="bk-scan-back" aria-label="返回书架" onClick={close}><ArrowLeft size={21}/></button>
-        <div className="bk-scan-titlebar"><p>FOLIO <span aria-hidden>·</span> 导入</p><h2 id="bk-scan-title" ref={heading} tabIndex={-1}>{title}</h2></div>
+        <div className="bk-scan-titlebar"><p>本地导入</p><h2 id="bk-scan-title" ref={heading} tabIndex={-1}>{title}</h2></div>
         {phase==='results'&&<button className="bk-scan-rescan" onClick={rescan}><RefreshCw size={15}/>{native?'重新扫描':'重选文件夹'}</button>}
         {busy&&<button className="bk-scan-rescan" onClick={stop}>取消</button>}
       </header>

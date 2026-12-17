@@ -4,12 +4,12 @@ import type { ReaderPreference } from './model'
 
 type Change=(patch:Partial<ReaderPreference>)=>void
 type Choice<T extends string>={id:T;label:string;icon?:LucideIcon}
-function ChoiceGroup<T extends string>({label,items,value,onChange}:{
-  label:string;items:readonly Choice<T>[];value:T;onChange:(choice:T)=>void
+function ChoiceGroup<T extends string>({label,items,value,onChange,fontSample}:{
+  label:string;items:readonly Choice<T>[];value:T;onChange:(choice:T)=>void;fontSample?:boolean
 }){
   return <fieldset className="bk-tool-fieldset"><legend>{label}</legend>
     <div className="bk-tool-segments" style={{'--bk-option-count':items.length} as CSSProperties}>
-      {items.map(({id,label:caption,icon:Icon})=><button key={id} type="button" aria-pressed={value===id} onClick={()=>onChange(id)}>
+      {items.map(({id,label:caption,icon:Icon})=><button key={id} type="button" aria-pressed={value===id} data-font-sample={fontSample?id:undefined} onClick={()=>onChange(id)}>
         {Icon&&<Icon size={17} aria-hidden/>}{caption}
       </button>)}
     </div>
@@ -62,7 +62,7 @@ export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous
             <button type="button" className="bk-icon" aria-label="放大 PDF" disabled={zoom>=4} onClick={()=>onZoom(zoom+.25)}><Plus size={18} aria-hidden/></button>
           </div>
         </section>:<>
-          <ChoiceGroup label="字体" items={[{id:'serif',label:'宋体'},{id:'sans',label:'黑体'},{id:'mono',label:'等宽'}]} value={prefs.font} onChange={font=>change({font})}/>
+          <ChoiceGroup label="字体" fontSample items={[{id:'serif',label:'宋体'},{id:'sans',label:'黑体'},{id:'mono',label:'等宽'}]} value={prefs.font} onChange={font=>change({font})}/>
           <div className="bk-tool-adjustments">
             <SettingSlider label="字号" Icon={Type} min={13} max={34} value={prefs.size} onChange={size=>change({size})}/>
             <SettingSlider label="行距" Icon={AlignLeft} min={1.25} max={2.45} step={.05} value={prefs.lineHeight} display={prefs.lineHeight.toFixed(2)} onChange={lineHeight=>change({lineHeight})}/>

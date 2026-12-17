@@ -29,7 +29,6 @@ export const BookCover=memo(function BookCover({book,design}:{book:Book;design?:
       onLoad={e=>{if(e.currentTarget.naturalWidth<16||e.currentTarget.naturalHeight<16)setArt(null)}}/>:<>
       <CoverArt design={resolved}/>
       <div className="bk-jacket-layout">
-        <span className="bk-cover-imprint">FOLIO</span>
         <strong>{book.title}</strong>
         <div><span>{book.author||book.format.toUpperCase()}</span><i/></div>
       </div>

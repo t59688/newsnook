@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Bookmark, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bookmark, BookOpen, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Trash2 } from 'lucide-react'
 import { BookPanel } from './BookPanel'
 import { BookSearchField } from './BookSearchField'
 import { annotationDisplayText, annotationName, findLibraryAnnotations, noteMarkdown } from './libraryDesign'
@@ -91,11 +91,11 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
           </div>
         </article>
       })}</div>}
-    {bookPicker&&<BookPanel title="选择书目" onClose={()=>setBookPicker(false)}>
+    {bookPicker&&<BookPanel title="选择书目" leading={<BookOpen size={19}/>} onClose={()=>setBookPicker(false)}>
       <button className="bk-list-row" onClick={()=>{setBookId('');setBookPicker(false)}}>所有书目{!bookId&&<Check size={17}/>}</button>
       {books.filter(book=>annotatedBooks.has(book.id)).map(book=><button key={book.id} className="bk-list-row" onClick={()=>{setBookId(book.id);setBookPicker(false)}}><span>{book.title}</span>{bookId===book.id&&<Check size={17}/>}</button>)}
     </BookPanel>}
-    {selected&&action&&<BookPanel title={action==='edit'?'编辑笔记':'删除'+annotationName[selected.kind]} onClose={close}>
+    {selected&&action&&<BookPanel title={action==='edit'?'编辑笔记':'删除'+annotationName[selected.kind]} leading={action==='edit'?<PenLine size={19}/>:<Trash2 size={19}/>} onClose={close}>
       {action==='edit'?<form className="bk-form" onSubmit={event=>{event.preventDefault();void save()}}>
         {selected.quote&&<blockquote>{selected.quote}</blockquote>}
         <label>笔记<textarea className="bk-field" data-field-focus="border" autoFocus rows={6} maxLength={2500} value={text} onChange={event=>setText(event.target.value)}/></label>
