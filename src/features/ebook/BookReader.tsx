@@ -101,6 +101,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const hasPosition=useRef(false)
   const pendingSave=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const pointer=useRef<{x:number;y:number;at:number;id:number}|null>(null)
+  const mousePan=useRef<{id:number;x:number;y:number;left:number;top:number;moved:boolean}|null>(null)
   const pinch=useRef<PdfPinch|null>(null)
   const scrollAnim=useRef(createScrollAnimator())
   const pageTurnAnim=useRef<ReturnType<typeof animatePageTurn>>(null)
@@ -572,6 +573,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     scrollAnim.current.cancel()
     if(event.touches.length===1){
       chainedTouch.current=false
+      if(zoomAnchor&&!pinch.current)setZoomAnchor(null)
       if(paged){
         const root=event.currentTarget,point=event.touches[0]
         pagedTouch.current={x:point.clientX,y:point.clientY,scroll:root.scrollLeft,max:root.scrollWidth-root.clientWidth,at:performance.now()}
@@ -660,14 +662,38 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     <div className="bk-reading-stage">
     <div ref={viewport} className={'bk-reading-viewport '+(paged?'bk-pages ':'')+(fixed?'bk-fixed ':'')+(continuous?'bk-continuous':'')} data-flow={continuous?'continuous':paged?'pages':'scroll'} data-pdf-pan={isPdf&&zoom>1} style={{'--bk-pdf-zoom':zoom,'--bk-pdf-viewport-height':height+'px','--bk-pdf-edge-rate':PDF_ZOOM_EDGE_RATE} as CSSProperties}
       onWheel={()=>{scrollAnim.current.cancel();if(zoomAnchor)setZoomAnchor(null)}} onScroll={scrollChanged} onClick={linkClick} tabIndex={0} aria-label="正文阅读区域"
-      onTouchStart={startPinch} onTouchEnd={e=>{if(e.touches.length<2)endPinch(true);finishPagedGesture(e)}} onTouchCancel={()=>{endPinch(false);pagedTouch.current=null}}
+      onTouchStart={startPinch} onTouchMove={e=>{if(e.touches.length===1&&zoomAnchor&&!pinch.current)setZoomAnchor(null)}} onTouchEnd={e=>{if(e.touches.length<2)endPinch(true);finishPagedGesture(e)}} onTouchCancel={()=>{endPinch(false);pagedTouch.current=null}}
       onPointerDown={e=>{
         scrollAnim.current.cancel()
         if(zoomAnchor&&!pinch.current)setZoomAnchor(null)
         if(activeMark&&!(e.target as Element).closest('mark[data-ebook-mark-id],.bk-selection'))setActiveMark(null)
-        if(e.isPrimary && e.button===0)pointer.current={x:e.clientX,y:e.clientY,at:performance.now(),id:e.pointerId}
+        if(e.isPrimary && e.button===0){
+          pointer.current={x:e.clientX,y:e.clientY,at:performance.now(),id:e.pointerId}
+          if(e.pointerType==='mouse'&&isPdf&&zoom>1&&!((e.target as Element).closest('a,button,mark[data-ebook-mark-id]'))){
+            const root=e.currentTarget
+            mousePan.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:root.scrollLeft,top:root.scrollTop,moved:false}
+            root.setPointerCapture?.(e.pointerId)
+          }
+        }
+      }}
+      onPointerMove={e=>{
+        const pan=mousePan.current
+        if(!pan||pan.id!==e.pointerId)return
+        const dx=e.clientX-pan.x,dy=e.clientY-pan.y
+        if(!pan.moved&&Math.hypot(dx,dy)>4)pan.moved=true
+        if(pan.moved){
+          e.preventDefault()
+          e.currentTarget.scrollLeft=pan.left-dx
+          e.currentTarget.scrollTop=pan.top-dy
+        }
       }}
       onPointerUp={e=>{
+        const pan=mousePan.current
+        if(pan&&pan.id===e.pointerId){
+          mousePan.current=null
+          e.currentTarget.releasePointerCapture?.(e.pointerId)
+          if(pan.moved){pointer.current=null;return}
+        }
         const from=pointer.current
         if(!from||from.id!==e.pointerId)return
         pointer.current=null
@@ -680,7 +706,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
         })
         if(intent==='controls')toggleControls()
         if(intent==='previous'||intent==='next')step(intent==='next'?1:-1,isPdf&&!continuous)
-      }} onPointerCancel={()=>{pointer.current=null}}>
+      }} onPointerCancel={()=>{pointer.current=null;mousePan.current=null}}>
       {continuous&&session?<PdfStream session={session} viewport={viewport} width={width} height={height} start={position.current}
         request={pdfRequest} marks={annotations} hit={selectedHit} mode={prefs.pdfMode} zoom={zoom} fitPage={pdfFit==='page'} onPlace={onContinuousPlace} zoomAnchor={zoomAnchor} translation={translation.view}
         active={index} opening={loading} onPresented={onStreamPresented} chineseVariant={prefs.chineseVariant}/>

@@ -453,7 +453,9 @@
 }
 
 .bk-reading-viewport.bk-fixed[data-pdf-pan='true'],
-.bk-reading-viewport.bk-continuous[data-pdf-pan='true'] {
+.bk-reading-viewport.bk-continuous[data-pdf-pan='true'],
+.bk-reading-viewport[data-pdf-pan='true'] .bk-pdf,
+.bk-reading-viewport[data-pdf-pan='true'] .bk-pdf .textLayer {
   touch-action: pan-x pan-y;
 }
 
@@ -472,7 +474,6 @@
   min-width: 100%;
   display: flow-root;
   overflow-anchor: none;
-  contain: layout style;
 }
 
 .bk-stream-page .bk-pdf {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowRight, BookOpenText } from 'lucide-react'
 import type { ContentsEntry } from './formats/contracts'
 import { activeContentsEntry } from './readerInteraction'
@@ -13,11 +13,22 @@ export function ReaderContents({entries,current,count,pdf,onJump}:{
   const address=Number(value)
   const valid=Number.isInteger(address)&&address>=1&&address<=count
   const unit=pdf?'页':'节',label=pdf?'页码':'章节'
-  useLayoutEffect(()=>{
-    const row=selected.current,root=list.current
-    if(!row||!root)return
-    const a=row.getBoundingClientRect(),b=root.getBoundingClientRect()
-    if(a.bottom>b.bottom||a.top<b.top)root.scrollTop+=a.top-b.top-(b.height-a.height)*.3
+  useEffect(()=>{
+    // BookPanel calls dialog.showModal() in its parent useEffect, so wait one frame for layout.
+    let frame=0
+    const align=()=>{
+      const row=selected.current,root=list.current
+      if(!row||!root)return
+      const container=root.scrollHeight>root.clientHeight?root:row.closest<HTMLElement>('.bk-panel-content')
+      if(!container||container.clientHeight<=0)return
+      const a=row.getBoundingClientRect(),b=container.getBoundingClientRect()
+      if(a.height<=0||b.height<=0)return
+      const target=container.scrollTop+a.top-b.top-(b.height-a.height)*0.32
+      container.scrollTop=Math.max(0,Math.min(container.scrollHeight-container.clientHeight,target))
+    }
+    align()
+    frame=requestAnimationFrame(align)
+    return ()=>cancelAnimationFrame(frame)
   },[active])
   return <div className="bk-contents">
     <form className="bk-contents-address" onSubmit={e=>{e.preventDefault();if(valid)onJump(address-1)}}>
