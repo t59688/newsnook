@@ -1,8 +1,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Bookmark, BookOpen, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Bookmark, BookOpen, Check, ChevronDown, Copy, Download, Highlighter, NotebookPen, PenLine, Share2, Trash2 } from 'lucide-react'
 import { BookPanel } from './BookPanel'
 import { BookSearchField } from './BookSearchField'
+import { QuoteCardSheet, type QuoteCardPayload } from './QuoteCardSheet'
 import { annotationDisplayText, annotationName, findLibraryAnnotations, noteMarkdown } from './libraryDesign'
 import { booksRepository } from './repository'
 import { bookPositionLabel, type Annotation, type Book } from './model'
@@ -16,7 +17,7 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
   const [query,setQuery]=useState(''),[kind,setKind]=useState<Annotation['kind']|'all'>('all'),[bookId,setBookId]=useState('')
   const [bookPicker,setBookPicker]=useState(false),[selected,setSelected]=useState<Annotation|null>(null)
   const [action,setAction]=useState<'edit'|'remove'|null>(null),[text,setText]=useState(''),[busy,setBusy]=useState(false)
-  const [notice,setNotice]=useState('')
+  const [notice,setNotice]=useState(''),[quoteCard,setQuoteCard]=useState<QuoteCardPayload|null>(null)
   useEffect(()=>{
     if(!visible)return
     let live=true
@@ -84,6 +85,7 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
               <div><strong>{book.title}</strong><small>{where}</small></div><ArrowUpRight size={16}/>
             </button>
             <div className="bk-note-actions">
+              {(mark.quote||mark.kind==='note')&&<button className="bk-icon" aria-label="生成书摘卡" onClick={()=>setQuoteCard({quote:mark.quote||mark.label,note:mark.quote&&mark.kind==='note'?mark.label:undefined,bookTitle:book.title,author:book.author})}><Share2 size={15}/></button>}
               {mark.kind==='note'&&<button className="bk-icon" aria-label="编辑笔记" onClick={()=>openAction(mark,'edit')}><PenLine size={16}/></button>}
               <button className="bk-icon" aria-label="复制记录" onClick={()=>void copy(mark)}><Copy size={16}/></button>
               <button className="bk-icon" aria-label={'删除'+annotationName[mark.kind]} onClick={()=>openAction(mark,'remove')}><Trash2 size={16}/></button>
@@ -106,5 +108,6 @@ export function NotesArchive({books,onRead,visible}:{books:readonly Book[];visib
         {notice&&<p role="alert">{notice}</p>}
       </div>}
     </BookPanel>}
+    {quoteCard&&<QuoteCardSheet payload={quoteCard} onClose={()=>setQuoteCard(null)}/>}
   </section>
 }

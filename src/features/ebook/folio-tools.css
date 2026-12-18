@@ -864,6 +864,221 @@
   box-shadow: 0 0 0 2px var(--bk-accent);
 }
 
+/* Custom font chips in Appearance */
+.bk-custom-fonts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.bk-custom-font-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--bk-rule);
+  background: var(--bk-elev);
+  overflow: hidden;
+}
+
+.bk-custom-font-chip[data-active='true'] {
+  border-color: var(--bk-accent);
+  background: var(--bk-accent-soft);
+}
+
+.bk-custom-font-chip button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--bk-text);
+}
+
+.bk-custom-font-chip[data-active='true'] button:first-child {
+  color: var(--bk-accent);
+}
+
+.bk-custom-font-chip button:last-child {
+  padding: 0 8px 0 4px;
+  color: var(--bk-muted);
+}
+
+.bk-custom-font-add {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px dashed var(--bk-rule-strong);
+  background: transparent;
+  color: var(--bk-accent);
+  font-size: 0.74rem;
+  font-weight: 620;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Lookup sheet (Wiki & Instant Translation) */
+.bk-lookup {
+  display: grid;
+  gap: 12px;
+}
+
+.bk-lookup-source {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bk-elev);
+  border-inline-start: 3px solid var(--bk-accent);
+  font: 560 0.9rem / 1.55 var(--bk-display, Georgia, serif);
+  color: var(--bk-text);
+  overflow-wrap: anywhere;
+}
+
+.bk-lookup-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 2px;
+  color: var(--bk-muted);
+  font-size: 0.82rem;
+}
+
+.bk-lookup-error p {
+  margin: 0 0 10px;
+  color: var(--bk-muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.bk-lookup-wiki,
+.bk-lookup-translation {
+  display: grid;
+  gap: 10px;
+}
+
+.bk-lookup-wiki-head h3 {
+  margin: 0;
+  font: 700 1.06rem / 1.25 var(--bk-display, Georgia, serif);
+}
+
+.bk-lookup-desc {
+  margin: 3px 0 0;
+  color: var(--bk-muted);
+  font-size: 0.76rem;
+}
+
+.bk-lookup-body {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--bk-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bk-lookup-facts {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bk-elev);
+  border: 1px solid var(--bk-rule);
+}
+
+.bk-lookup-facts > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.bk-lookup-facts dt {
+  color: var(--bk-muted);
+  font-weight: 600;
+}
+
+.bk-lookup-facts dd {
+  margin: 0;
+  color: var(--bk-text);
+}
+
+.bk-lookup-related {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bk-lookup-related button {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--bk-rule);
+  background: var(--bk-elev);
+  color: var(--bk-accent);
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+
+/* Quote Card Studio */
+.bk-quote-card-studio {
+  display: grid;
+  gap: 12px;
+}
+
+.bk-quote-preview {
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--bk-elev);
+  border: 1px solid var(--bk-rule);
+}
+
+.bk-quote-preview canvas {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: var(--bk-shadow-card);
+}
+
+.bk-quote-palettes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.bk-quote-palettes button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  color: var(--bk-muted);
+}
+
+.bk-quote-palettes button span {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bk-rule-strong);
+}
+
+.bk-quote-palettes button[aria-pressed='true'] span {
+  border-color: var(--bk-accent);
+  box-shadow: 0 0 0 2px var(--bk-accent);
+}
+
+.bk-quote-palettes button[aria-pressed='true'] small {
+  color: var(--bk-accent);
+  font-weight: 660;
+}
+
+.bk-quote-palettes small {
+  font-size: 0.68rem;
+}
+
 /* Font choice tactile preview */
 .bk-tool-segments button[data-font-sample='serif'] {
   font-family: "Noto Serif SC", "Songti SC", Georgia, serif;

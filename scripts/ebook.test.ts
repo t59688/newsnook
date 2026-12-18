@@ -151,3 +151,57 @@ test('PDF zoom projects the touched document point and clamps preview to real sc
   const target=zoomScrollTarget(anchor,{left:8,top:24,width:690,height:990},{x:0,y:0,width:300,height:420})
   assert.deepEqual(rounded(target),[217.2,288])
 })
+
+test('extended reader preferences normalize surfaces, typography, one-hand zone, and Chinese variant safely',()=>{
+  const pref=makePreference({
+    surface:'sage',customSurface:'#ABC',paragraphSpacing:9,textIndent:true,textAlign:'justify',
+    chineseVariant:'zh-Hant',tapZone:'onehand',volumeTurn:false,showFooter:false,customFontId:'f1',
+  })
+  assert.equal(pref.surface,'sage')
+  assert.equal(pref.customSurface,'#aabbcc')
+  assert.equal(pref.paragraphSpacing,1.8)
+  assert.equal(pref.textIndent,true)
+  assert.equal(pref.textAlign,'justify')
+  assert.equal(pref.chineseVariant,'zh-Hant')
+  assert.equal(pref.tapZone,'onehand')
+  assert.equal(pref.volumeTurn,false)
+  assert.equal(pref.showFooter,false)
+  assert.equal(pref.customFontId,'f1')
+  assert.equal(makePreference({chineseVariant:'invalid',tapZone:'bad',customSurface:'not-hex'}).chineseVariant,'none')
+  assert.equal(makePreference({customSurface:'not-hex'}).customSurface,'#f4ecd8')
+})
+
+test('one-hand tap zone turns forward from both left and right edges while keeping center controls',()=>{
+  const base={canSwipe:false,tapTurn:true,held:false,blocked:false,oneHand:true}
+  assert.equal(readingGesture({x:20,y:200},{x:20,y:200},.1,base),'next')
+  assert.equal(readingGesture({x:360,y:200},{x:360,y:200},.9,base),'next')
+  assert.equal(readingGesture({x:195,y:200},{x:195,y:200},.5,base),'controls')
+})
+
+test('reading statistics summarize daily totals, consecutive streaks, and 7-day trend accurately',async()=>{
+  const {summarizeReadingStats,formatReadingDuration}=await import('../src/features/ebook/readingStats')
+  const now=new Date(2026,11,18,12,0,0)
+  const summary=summarizeReadingStats({
+    days:{'2026-12-18':900,'2026-12-17':1800,'2026-12-16':600,'2026-12-14':300},
+    books:{a:3600},
+  },now)
+  assert.equal(summary.todaySeconds,900)
+  assert.equal(summary.totalSeconds,3600)
+  assert.equal(summary.streakDays,3)
+  assert.equal(summary.week.length,7)
+  assert.equal(summary.week[6]?.isToday,true)
+  assert.equal(formatReadingDuration(900),'15 分钟')
+  assert.equal(formatReadingDuration(4500),'1 小时 15 分')
+})
+
+test('ebook read-aloud identifiers match active background playback across reopen',async()=>{
+  const {ebookReadAloudId,isEbookReadAloudActive}=await import('../src/features/ebook/BookTtsBar')
+  const {shouldShowGlobalReadAloudBar}=await import('../src/features/readAloud/visibility')
+  const id=ebookReadAloudId('book-42',3)
+  assert.equal(id,'ebook:book-42:3')
+  const playing={state:'playing' as const,articleId:id,segmentIndex:2,segmentCount:12,characterOffset:0}
+  assert.equal(isEbookReadAloudActive(playing,'book-42'),true)
+  assert.equal(isEbookReadAloudActive(playing,'book-99'),false)
+  assert.equal(shouldShowGlobalReadAloudBar(playing,null),true)
+  assert.equal(isEbookReadAloudActive({...playing,state:'idle'},'book-42'),false)
+})

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ChangeEvent, type MouseEvent, type PointerEvent } from 'react'
-import { ArrowLeft, ArrowUpDown, BookOpen, BookmarkCheck, Check, Clock3, FolderOpen, Grid2X2, Image, List, Moon, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Plus, ScanSearch, Search, Star, Sun, Trash2, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowUpDown, BookOpen, BookmarkCheck, Check, CheckSquare, Clock3, FolderOpen, FolderPlus, Grid2X2, Image, List, Moon, MoreHorizontal, NotebookPen, PanelLeft, PenLine, Plus, ScanSearch, Search, Star, Sun, Trash2, Upload, X } from 'lucide-react'
 
 import { BookPanel } from './BookPanel'
 import { BookSearchField } from './BookSearchField'
@@ -8,11 +8,13 @@ import { NotesArchive } from './NotesArchive'
 import { coverDesigns } from './libraryDesign'
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import type { TranslationPrefs } from '../translation/types'
+import type { ReadAloudPrefs } from '../readAloud/types'
 import { booksRepository } from './repository'
 import { importEbook } from './importBooks'
 import { pdfCoverRevision, pdfShelfCover, useOriginalShelfCovers } from './shelfCovers'
 import { forgetBookScan, hasNativeBookFolder, sharedBookStatus, type SharedBookStatus } from './nativeFiles'
 import { FolioBookSignal, FolioReaderLoading } from './FolioLoading'
+import { formatReadingDuration, loadReadingStats, summarizeReadingStats } from './readingStats'
 import type { ScanImport } from './BookScanScreen'
 import type { ScanSource } from './scanCatalog'
 import type { Annotation, Book } from './model'
@@ -23,14 +25,15 @@ import './folio-tools.css'
 
 const BookReader=lazy(()=>import('./BookReader'))
 const BookScanScreen=lazy(()=>import('./BookScanScreen').then(module=>({default:module.BookScanScreen})))
-type Filter='all'|'recent'|'favorites'|'finished'
+type Filter='all'|'recent'|'favorites'|'finished'|`shelf:${string}`
 type View='library'|'notes'|'history'
 type ImportJob = { label:string; run:()=>Promise<'duplicate'|'imported'> }
-const filters:[Filter,string,typeof BookOpen][]=[['all','全部',BookOpen],['recent','最近',Clock3],['favorites','收藏',Star],['finished','已读完',BookmarkCheck]]
+const filters:['all'|'recent'|'favorites'|'finished',string,typeof BookOpen][]=[['all','全部',BookOpen],['recent','最近',Clock3],['favorites','收藏',Star],['finished','已读完',BookmarkCheck]]
 const errorText=(err:unknown)=>err instanceof Error?err.message:'操作未完成。'
 
-export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslationSettings,resumeTranslationBook,onConsumeResume,resolvedTheme,onToggleTheme}:{
+export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslationSettings,readAloudPrefs,onReadAloudPrefsChange,onReadAloudSettings,resumeTranslationBook,onConsumeResume,resolvedTheme,onToggleTheme}:{
   onOpenNavigation?:()=>void;onBack?:()=>void;translationPrefs:TranslationPrefs;onTranslationSettings:(id:string)=>void;
+  readAloudPrefs?:ReadAloudPrefs;onReadAloudPrefsChange?:(next:ReadAloudPrefs)=>void;onReadAloudSettings?:(id:string)=>void;
   resumeTranslationBook:string|null;onConsumeResume:()=>void;
   resolvedTheme:'light'|'dark';onToggleTheme:()=>void;
 }){
@@ -46,8 +49,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
   const [sharedStatus,setSharedStatus]=useState<SharedBookStatus>('unavailable')
   const [browserFolder,setBrowserFolder]=useState<File[]>()
   const [pending,setPending]=useState(''),[notice,setNotice]=useState(''),[failed,setFailed]=useState<{label:string;reason:string}[]>([])
-  const [removing,setRemoving]=useState(false),[changing,setChanging]=useState(false)
-  const [bookTitle,setBookTitle]=useState(''),[bookAuthor,setBookAuthor]=useState('')
+  const [removing,setRemoving]=useState(false),[changing,setChanging]=useState(false),[shelving,setShelving]=useState(false)
+  const [bookTitle,setBookTitle]=useState(''),[bookAuthor,setBookAuthor]=useState(''),[shelfDraft,setShelfDraft]=useState('')
+  const [batchMode,setBatchMode]=useState(false),[batchIds,setBatchIds]=useState<Set<string>>(()=>new Set()),[batchShelfOpen,setBatchShelfOpen]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null),folderInput=useRef<HTMLInputElement>(null)
   const operation=useRef(false)
   const longPress=useRef<{timer?:ReturnType<typeof setTimeout>;x:number;y:number;fired:boolean}>({x:0,y:0,fired:false})
@@ -82,7 +86,9 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
   const recent=all.filter(book=>book.openedAt).slice(0,18)
   const resume=recent.filter(book=>book.progress<100).slice(0,3)
   const finished=books.filter(book=>book.progress===100).length
-  const visible=(filter==='recent'?recent:filter==='favorites'?all.filter(b=>b.favorite):filter==='finished'?all.filter(b=>b.progress===100):all).filter(book=>{
+  const customShelves=Array.from(new Set(books.map(b=>b.shelf?.trim()).filter((v):v is string=>Boolean(v)))).sort((a,b)=>a.localeCompare(b,'zh-Hans-CN'))
+  const readingStats=page==='history'?summarizeReadingStats(loadReadingStats()):null
+  const visible=(filter==='recent'?recent:filter==='favorites'?all.filter(b=>b.favorite):filter==='finished'?all.filter(b=>b.progress===100):filter.startsWith('shelf:')?all.filter(b=>(b.shelf?.trim()??'')===filter.slice(6)):all).filter(book=>{
     const needle=query.trim().toLocaleLowerCase()
     return !needle||(book.title+' '+(book.author??'')+' '+book.name).toLocaleLowerCase().includes(needle)
   }).sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'zh-Hans-CN'):0)
@@ -131,7 +137,26 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
     closeScan()
     void importJobs(jobs).finally(()=>{if(permit)void forgetBookScan(permit).catch(()=>{})})
   }
-  const showDetails=(book:Book)=>{setSelection(book);setBookTitle(book.title);setBookAuthor(book.author??'');setRemoving(false);setChanging(false);setEditingCover(false)}
+  const showDetails=(book:Book)=>{setSelection(book);setBookTitle(book.title);setBookAuthor(book.author??'');setShelfDraft(book.shelf??'');setRemoving(false);setChanging(false);setEditingCover(false);setShelving(false)}
+  const assignShelf=async(ids:readonly string[],shelfName:string)=>{
+    const clean=shelfName.trim().slice(0,24)
+    try{
+      for(const id of ids)await booksRepository.update(id,{shelf:clean||undefined})
+      setSelection(null);setBatchShelfOpen(false);setBatchIds(new Set());setBatchMode(false)
+      await refresh()
+      setNotice(clean?`已移入书单「${clean}」。`:'已移出书单。')
+    }catch(err){setNotice(errorText(err))}
+  }
+  const removeBatch=async()=>{
+    const ids=Array.from(batchIds)
+    if(!ids.length)return
+    try{
+      for(const id of ids)await booksRepository.delete(id)
+      setBatchIds(new Set());setBatchMode(false);await refresh()
+      setNotice(`已从书架移除 ${ids.length} 本图书。`)
+    }catch(err){setNotice(errorText(err))}
+  }
+  const toggleBatchBook=(id:string)=>setBatchIds(prev=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next})
   const clearLongPress=()=>{clearTimeout(longPress.current.timer);longPress.current.timer=undefined}
   const bookCardEvents=(book:Book)=>({
     onPointerDown:(event:PointerEvent<HTMLButtonElement>)=>{
@@ -233,6 +258,27 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
 
       {page==='notes'&&<NotesArchive books={books} visible={!reading} onRead={readAnnotation}/>}
       {page==='history'&&<section className="bk-history" aria-label="阅读记录">
+        {readingStats&&<div className="bk-history-stats">
+          <div className="bk-history-summary">
+            <div><span>{formatReadingDuration(readingStats.todaySeconds)}</span><small>今日阅读</small></div>
+            <div><span>{formatReadingDuration(readingStats.totalSeconds)}</span><small>累计时长</small></div>
+            <div><span>{readingStats.streakDays} 天</span><small>连续阅读</small></div>
+          </div>
+          <div className="bk-history-chart" aria-label="近 7 日阅读趋势">
+            <div className="bk-history-chart-head"><span>近 7 日阅读</span><small>分钟</small></div>
+            <div className="bk-history-bars">
+              {readingStats.week.map(day=>{
+                const mins=Math.round(day.seconds/60)
+                const pct=day.seconds>0?Math.max(10,Math.round(day.seconds/readingStats.maxWeekSeconds*100)):4
+                return <div key={day.key} className="bk-history-bar-col" data-today={day.isToday||undefined}>
+                  <small>{mins>0?mins:''}</small>
+                  <div className="bk-history-bar-track"><span style={{height:pct+'%'}}/></div>
+                  <b>{day.label}</b>
+                </div>
+              })}
+            </div>
+          </div>
+        </div>}
         <div className="bk-history-summary"><div><span>{books.filter(book=>book.openedAt).length}</span><small>已翻阅</small></div><div><span>{finished}</span><small>已读完</small></div><div><span>{books.filter(book=>book.favorite).length}</span><small>已收藏</small></div></div>
         <h2>最近翻阅</h2>
         {!recent.length?<p className="bk-shelf-message">打开一本书，阅读记录会出现在这里。</p>:<div className="bk-history-rows">{recent.map(book=><button key={book.id} {...bookCardEvents(book)}>
@@ -257,29 +303,54 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
         <div className="bk-shelf-tools">
           <div className="bk-shelf-filter" role="group" aria-label="书架筛选">
             {filters.map(([key,label,Icon])=><button key={key} aria-pressed={key===filter} onClick={()=>setFilter(key)}><Icon size={15}/>{label}</button>)}
+            {customShelves.map(name=>{
+              const key=`shelf:${name}` as const
+              return <button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{name}</button>
+            })}
           </div>
           {searchOpen&&<div className="bk-search-row"><BookSearchField inputRef={searchInput} label="搜索书架" placeholder="搜索书名或作者" value={query} onChange={setQuery}/></div>}
-          <div className="bk-count"><span>{visible.length} 本</span><button className="bk-shelf-sort" aria-haspopup="dialog" aria-label={'书架排序：'+(sort==='recent'?'最近阅读':'按书名')} onClick={()=>setSortOpen(true)}>
-            {sort==='recent'?'最近阅读':'按书名'}<svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-          </button><div className="bk-layout-picker" role="group" aria-label="书架布局"><button aria-pressed={layout==='grid'} onClick={()=>view('grid')} aria-label="切换为书墙"><Grid2X2 size={16}/></button><button aria-pressed={layout==='list'} onClick={()=>view('list')} aria-label="切换为列表"><List size={17}/></button></div></div>
+          <div className="bk-count">
+            <span>{visible.length} 本</span>
+            <button type="button" className={'bk-shelf-sort '+(batchMode?'bk-on':'')} aria-pressed={batchMode} onClick={()=>{setBatchMode(m=>!m);setBatchIds(new Set())}}>
+              <CheckSquare size={14}/>{batchMode?'取消管理':'管理'}
+            </button>
+            <button className="bk-shelf-sort" aria-haspopup="dialog" aria-label={'书架排序：'+(sort==='recent'?'最近阅读':'按书名')} onClick={()=>setSortOpen(true)}>
+              {sort==='recent'?'最近阅读':'按书名'}<svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div className="bk-layout-picker" role="group" aria-label="书架布局"><button aria-pressed={layout==='grid'} onClick={()=>view('grid')} aria-label="切换为书墙"><Grid2X2 size={16}/></button><button aria-pressed={layout==='list'} onClick={()=>view('list')} aria-label="切换为列表"><List size={17}/></button></div>
+          </div>
         </div>
         {!visible.length&&<div className="bk-shelf-message"><p>{query?'没有匹配的图书':filter==='favorites'?'还没有收藏的图书':filter==='finished'?'还没有读完的图书':'还没有阅读记录'}</p>{query&&<button className="bk-btn" onClick={()=>setQuery('')}>清除搜索</button>}</div>}
         <div className={'bk-book-grid '+(layout==='list'?'bk-book-list':'')}>
-          {visible.map(book=><article key={book.id} className="bk-book" data-book-id={book.id}>
-            <button className="bk-book-open" {...bookCardEvents(book)} aria-label={'阅读 '+book.title}>
+          {visible.map(book=>{
+            const picked=batchIds.has(book.id)
+            return <article key={book.id} className="bk-book" data-book-id={book.id} data-batch-selected={batchMode&&picked?true:undefined}>
+            <button className="bk-book-open" {...(batchMode?{onClick:()=>toggleBatchBook(book.id)}:bookCardEvents(book))} aria-label={(batchMode?(picked?'取消选中 ':'选中 '):'阅读 ')+book.title}>
               <BookCover book={book}/>
+              {batchMode&&<span className="bk-batch-check" data-checked={picked||undefined} aria-hidden>{picked&&<Check size={14} strokeWidth={2.6}/>}</span>}
               <div className="bk-book-caption"><h2 title={book.title}>{book.title}</h2>
                 {book.author&&<p title={book.author}>{book.author}</p>}
-                <span>{book.format.toUpperCase()} {book.openedAt&&<>· {book.progress===100?'已读完':book.progress+'%'}</>}</span>
+                <span>{book.format.toUpperCase()}{book.shelf&&<> · {book.shelf}</>} {book.openedAt&&<>· {book.progress===100?'已读完':book.progress+'%'}</>}</span>
               </div>
             </button>
-            <button className="bk-book-more bk-icon" onClick={()=>showDetails(book)} aria-label={book.title+' 的选项'}>{book.favorite?<Star size={17} fill="currentColor"/>:<MoreHorizontal size={18}/>}</button>
-          </article>)}
+            {!batchMode&&<button className="bk-book-more bk-icon" onClick={()=>showDetails(book)} aria-label={book.title+' 的选项'}>{book.favorite?<Star size={17} fill="currentColor"/>:<MoreHorizontal size={18}/>}</button>}
+          </article>})}
         </div>
       </>}
     </div>
-    <nav className="bk-library-dock" aria-label="书房导航">{([['library','书架',BookOpen],['notes','笔记',NotebookPen],['history','阅历',Clock3]] as const).map(([id,label,Icon])=>
-      <button key={id} aria-current={id===page?'page':undefined} onClick={()=>changePage(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>
+    {batchMode&&page==='library'?<div className="bk-batch-bar" role="region" aria-label="批量管理书架">
+      <button type="button" onClick={()=>setBatchIds(batchIds.size===visible.length?new Set():new Set(visible.map(b=>b.id)))}>
+        {batchIds.size===visible.length&&visible.length>0?'取消全选':'全选'}
+      </button>
+      <button type="button" disabled={!batchIds.size} onClick={()=>{setShelfDraft('');setBatchShelfOpen(true)}}>
+        <FolderPlus size={15}/>移入书单
+      </button>
+      <button type="button" className="bk-batch-danger" disabled={!batchIds.size} onClick={()=>void removeBatch()}>
+        <Trash2 size={15}/>移除{batchIds.size>0?` (${batchIds.size})`:''}
+      </button>
+      <button type="button" onClick={()=>{setBatchMode(false);setBatchIds(new Set())}}>完成</button>
+    </div>:<nav className="bk-library-dock" aria-label="书房导航">{([['library','书架',BookOpen],['notes','笔记',NotebookPen],['history','阅历',Clock3]] as const).map(([id,label,Icon])=>
+      <button key={id} aria-current={id===page?'page':undefined} onClick={()=>changePage(id)}><Icon size={18}/><span>{label}</span></button>)}</nav>}
     <input className="bk-sr" tabIndex={-1} ref={fileInput} type="file" multiple accept=".epub,.pdf,.txt,.md,.markdown,application/epub+zip,application/pdf,text/plain,text/markdown" onChange={importSelection}/>
     <input className="bk-sr" tabIndex={-1} ref={folderInput} type="file" multiple onChange={scanWeb}/>
     {sortOpen&&<BookPanel title="书架排序" leading={<ArrowUpDown size={19}/>} onClose={()=>setSortOpen(false)}>
@@ -301,19 +372,41 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       <BookScanScreen key={scanSource} source={scanSource} browserFiles={browserFolder} onChooseBrowserFolder={chooseBrowserFolder}
         onClose={closeScan} onPickFolder={chooseFolder} onImport={receiveScanImport}/>
     </Suspense>}
-    {selection&&<BookPanel title={editingCover?'封面设计':selection.title} className={editingCover?'bk-cover-panel':''}
-      leading={editingCover?<Image size={19}/>:removing?<Trash2 size={19}/>:changing?<PenLine size={19}/>:<BookOpen size={19}/>}
-      detail={editingCover?selection.title:(selection.author||selection.format.toUpperCase())} onClose={()=>setSelection(null)}>
+    {batchShelfOpen&&<BookPanel title="批量移入书单" leading={<FolderPlus size={19}/>} detail={`已选 ${batchIds.size} 本`} onClose={()=>setBatchShelfOpen(false)}>
+      <div className="bk-form">
+        {customShelves.length>0&&<div className="bk-shelf-chips">{customShelves.map(name=>
+          <button key={name} type="button" className="bk-btn" onClick={()=>void assignShelf(Array.from(batchIds),name)}>{name}</button>)}
+        </div>}
+        <label>新建或输入书单名<input className="bk-field" data-field-focus="border" placeholder="如：文学、技术、精选" maxLength={24} value={shelfDraft} onChange={e=>setShelfDraft(e.target.value)}/></label>
+        <div className="bk-form-actions">
+          <button type="button" className="bk-btn bk-primary" disabled={!shelfDraft.trim()} onClick={()=>void assignShelf(Array.from(batchIds),shelfDraft)}>移入此书单</button>
+          <button type="button" className="bk-btn" onClick={()=>void assignShelf(Array.from(batchIds),'')}>移出书单</button>
+        </div>
+      </div>
+    </BookPanel>}
+    {selection&&<BookPanel title={editingCover?'封面设计':shelving?'移入书单':selection.title} className={editingCover?'bk-cover-panel':''}
+      leading={editingCover?<Image size={19}/>:shelving?<FolderPlus size={19}/>:removing?<Trash2 size={19}/>:changing?<PenLine size={19}/>:<BookOpen size={19}/>}
+      detail={editingCover||shelving?selection.title:(selection.author||selection.format.toUpperCase())} onClose={()=>setSelection(null)}>
       {editingCover?<>
         <div className="bk-cover-options">{coverDesigns.map(design=><button key={design.id} type="button" aria-pressed={selection.coverDesign===design.id} onClick={()=>{
           void booksRepository.update(selection.id,{coverDesign:design.id}).then(()=>{setSelection(null);return refresh()}).catch(()=>setNotice('封面暂时无法保存。'))
         }}><BookCover book={selection} design={design.id}/><span>{design.name}{selection.coverDesign===design.id&&<Check size={14}/>}</span></button>)}</div>
         {selection.format==='pdf'&&<button className="bk-list-row" disabled={loadingCover} onClick={()=>void choosePdfCover(selection)}><span>{loadingCover?'正在读取首页…':'使用 PDF 原版封面'}</span><Image size={17}/></button>}
         {notice&&<p role="status" className="bk-muted">{notice}</p>}
-      </>:removing? <div className="bk-form"><p>移除这本书及其本机书签、笔记和进度？原文件保留。</p><div className="bk-form-actions"><button className="bk-btn" onClick={()=>setRemoving(false)}>取消</button><button className="bk-btn bk-danger" onClick={()=>void removeBook()}>确认移除</button></div></div>
+      </>:shelving?<div className="bk-form">
+        {customShelves.length>0&&<div className="bk-shelf-chips">{customShelves.map(name=>
+          <button key={name} type="button" className={'bk-btn '+(selection.shelf===name?'bk-primary':'')} onClick={()=>void assignShelf([selection.id],name)}>{name}</button>)}
+        </div>}
+        <label>新建或输入书单名<input className="bk-field" data-field-focus="border" placeholder="如：文学、技术、精选" maxLength={24} value={shelfDraft} onChange={e=>setShelfDraft(e.target.value)}/></label>
+        <div className="bk-form-actions">
+          <button type="button" className="bk-btn bk-primary" disabled={!shelfDraft.trim()} onClick={()=>void assignShelf([selection.id],shelfDraft)}>保存书单</button>
+          {selection.shelf&&<button type="button" className="bk-btn" onClick={()=>void assignShelf([selection.id],'')}>移出书单</button>}
+        </div>
+      </div>:removing? <div className="bk-form"><p>移除这本书及其本机书签、笔记和进度？原文件保留。</p><div className="bk-form-actions"><button className="bk-btn" onClick={()=>setRemoving(false)}>取消</button><button className="bk-btn bk-danger" onClick={()=>void removeBook()}>确认移除</button></div></div>
         :changing? <div className="bk-form"><label>书名<input className="bk-field" data-field-focus="border" value={bookTitle} maxLength={180} onChange={e=>setBookTitle(e.target.value)}/></label><label>作者<input className="bk-field" data-field-focus="border" value={bookAuthor} maxLength={160} onChange={e=>setBookAuthor(e.target.value)}/></label><button className="bk-btn bk-primary" disabled={!bookTitle.trim()} onClick={()=>void applyDetails()}>保存信息</button></div>
         :<div className="bk-menu-group">
           <button className="bk-list-row" onClick={()=>void toggleFavorite(selection)}>{selection.favorite?'取消收藏':'加入收藏'}<Star size={16} fill={selection.favorite?'currentColor':'none'}/></button>
+          <button className="bk-list-row" onClick={()=>setShelving(true)}><span>移入书单{selection.shelf&&<small> · {selection.shelf}</small>}</span><FolderPlus size={16}/></button>
           <button className="bk-list-row" onClick={()=>setChanging(true)}>编辑书名与作者<PenLine size={16}/></button>
           <button className="bk-list-row" onClick={()=>{setNotice('');setEditingCover(true)}}>更换封面样式<Image size={16}/></button>
           <button className="bk-list-row bk-row-danger" onClick={()=>setRemoving(true)}>从书架移除<Trash2 size={16}/></button>
@@ -323,7 +416,10 @@ export function BookShelf({onOpenNavigation,onBack,translationPrefs,onTranslatio
       <button className="bk-loading-back bk-icon" aria-label="返回书架" onClick={()=>setReading(null)}><ArrowLeft size={21}/></button>
       <FolioReaderLoading title={reading.title} format={reading.format}/>
     </div>}>
-      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}} onClose={()=>{setReading(null);void refresh()}}/>
+      <BookReader key={reading.id} book={reading} translationPrefs={translationPrefs} onTranslationSettings={()=>{setReading(null);onTranslationSettings(reading.id)}}
+        readAloudPrefs={readAloudPrefs} onReadAloudPrefsChange={onReadAloudPrefsChange}
+        onReadAloudSettings={onReadAloudSettings?()=>{setReading(null);onReadAloudSettings(reading.id)}:undefined}
+        onClose={()=>{setReading(null);void refresh()}}/>
     </Suspense>}
   </section>
 }

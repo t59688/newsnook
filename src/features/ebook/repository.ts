@@ -59,7 +59,7 @@ export const booksRepository = {
       return true
     })
   },
-  update(id:string,patch:Pick<Partial<Book>,'title'|'author'|'favorite'|'openedAt'|'progress'|'cover'|'coverDesign'|'coverChecked'|'coverRevision'> & {place?:ReadingPlace}):Promise<Book|undefined> {
+  update(id:string,patch:Pick<Partial<Book>,'title'|'author'|'favorite'|'shelf'|'openedAt'|'progress'|'cover'|'coverDesign'|'coverChecked'|'coverRevision'> & {place?:ReadingPlace}):Promise<Book|undefined> {
     return tx(['books'],'readwrite',async t=>{
       const store=t.objectStore('books')
       const previous=await req<Book|undefined>(store.get(id))

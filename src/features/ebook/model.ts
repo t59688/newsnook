@@ -5,7 +5,7 @@ export type BookFormat = (typeof bookFormats)[number]
 export type ReadingPlace = { section: number; fraction: number; textOffset?: number }
 export type Book = {
   id: string; name: string; title: string; author?: string; format: BookFormat; size: number
-  importedAt: number; openedAt?: number; favorite?: boolean; progress: number; place: ReadingPlace
+  importedAt: number; openedAt?: number; favorite?: boolean; shelf?: string; progress: number; place: ReadingPlace
   cover?: Blob; coverDesign?: CoverDesign; coverChecked?: boolean; coverRevision?: number
 }
 export type MarkColor = 'amber' | 'jade' | 'peach'
@@ -15,17 +15,25 @@ export type Annotation = {
 }
 export const readerSurfaces = ['app', 'raised', 'paper', 'parchment', 'sage', 'linen', 'mist', 'slate', 'oled', 'custom'] as const
 export type ReaderSurface = (typeof readerSurfaces)[number]
+export type ChineseVariantMode = 'none' | 'zh-Hans' | 'zh-Hant'
 export type ReaderPreference = {
-  surface: ReaderSurface; customSurface: string; font: 'serif' | 'sans' | 'mono'
-  size: number; lineHeight: number; brightness: number; margin: number
-  flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean
+  surface: ReaderSurface; customSurface: string; font: 'serif' | 'sans' | 'mono'; customFontId: string
+  size: number; lineHeight: number; paragraphSpacing: number; textIndent: boolean; textAlign: 'left' | 'justify'
+  chineseVariant: ChineseVariantMode
+  brightness: number; margin: number
+  flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean; tapZone: 'classic' | 'onehand'
+  volumeTurn: boolean; showFooter: boolean
   immersed: boolean; keepAwake: boolean; pdfMode: 'auto' | 'original'; pdfFlow: 'continuous' | 'single'
 }
 
 export const defaultReadingPlace: ReadingPlace = { section: 0, fraction: 0 }
 export const defaultPreference: ReaderPreference = {
-  surface: 'app', customSurface: '#f4ecd8', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
-  flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false,
+  surface: 'app', customSurface: '#f4ecd8', font: 'serif', customFontId: '',
+  size: 18, lineHeight: 1.75, paragraphSpacing: 0.9, textIndent: false, textAlign: 'left',
+  chineseVariant: 'none',
+  brightness: 100,
+  flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false, tapZone: 'classic',
+  volumeTurn: true, showFooter: true,
   immersed: false, keepAwake: false, pdfMode: 'auto', pdfFlow: 'continuous',
 }
 
@@ -136,13 +144,21 @@ export function makePreference(value: unknown): ReaderPreference {
     surface: pick(readerSurfaces, r.surface, defaultPreference.surface),
     customSurface: normalizeHexColor(r.customSurface, defaultPreference.customSurface),
     font: pick(['serif','sans','mono'], r.font, defaultPreference.font),
+    customFontId: typeof r.customFontId === 'string' ? r.customFontId.slice(0, 80) : '',
     size: adjust(r.size,13,34,defaultPreference.size),
     lineHeight: adjust(r.lineHeight,1.25,2.45,defaultPreference.lineHeight),
+    paragraphSpacing: adjust(r.paragraphSpacing,0.35,1.8,defaultPreference.paragraphSpacing),
+    textIndent: r.textIndent===true,
+    textAlign: pick(['left','justify'], r.textAlign, defaultPreference.textAlign),
+    chineseVariant: pick(['none','zh-Hans','zh-Hant'], r.chineseVariant, defaultPreference.chineseVariant),
     brightness: adjust(r.brightness,32,100,defaultPreference.brightness),
     margin: adjust(r.margin,12,58,defaultPreference.margin),
     flow: pick(['scroll','page'],r.flow,defaultPreference.flow),
     motion: pick(['smooth','off'],r.motion,defaultPreference.motion),
     tapTurn: typeof r.tapTurn === 'boolean' ? r.tapTurn : defaultPreference.tapTurn,
+    tapZone: pick(['classic','onehand'], r.tapZone, defaultPreference.tapZone),
+    volumeTurn: typeof r.volumeTurn === 'boolean' ? r.volumeTurn : defaultPreference.volumeTurn,
+    showFooter: typeof r.showFooter === 'boolean' ? r.showFooter : defaultPreference.showFooter,
     immersed: r.immersed===true,
     keepAwake: r.keepAwake===true,
     pdfMode: pick(['auto','original'],r.pdfMode,defaultPreference.pdfMode),

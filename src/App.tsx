@@ -565,8 +565,8 @@ export default function App() {
 
   const [readAloudUiEnabled, setReadAloudUiEnabled] = useState(() => Boolean(reading))
   useEffect(() => {
-    if (reading || settingsRoute?.name === 'read-aloud') setReadAloudUiEnabled(true)
-  }, [reading, settingsRoute?.name])
+    if (reading || tab === 'books' || settingsRoute?.name === 'read-aloud') setReadAloudUiEnabled(true)
+  }, [reading, settingsRoute?.name, tab])
 
   useEffect(() => {
     if (!sharedEntry) return
@@ -2036,7 +2036,10 @@ export default function App() {
 
     if (tab === 'books') {
       return <BookShelf onOpenNavigation={sidebarChrome ? openNavDrawerFromChrome : undefined} onBack={!isWide && !sidebarChrome ? leaveBooks : undefined}
-        translationPrefs={prefs.translation} resolvedTheme={resolvedTheme} onToggleTheme={() => update(prev => ({ ...prev, theme: resolvedTheme === 'dark' ? 'light' : 'dark' }))} resumeTranslationBook={settingsRoute?null:translationReturnBook} onConsumeResume={clearTranslationBookReturn}
+        translationPrefs={prefs.translation} readAloudPrefs={prefs.readAloud}
+        onReadAloudPrefsChange={(readAloud) => update((prev) => ({ ...prev, readAloud }))}
+        onReadAloudSettings={(id) => { setTranslationReturnBook(id); setSettingsRoute({ name: 'read-aloud' }) }}
+        resolvedTheme={resolvedTheme} onToggleTheme={() => update(prev => ({ ...prev, theme: resolvedTheme === 'dark' ? 'light' : 'dark' }))} resumeTranslationBook={settingsRoute?null:translationReturnBook} onConsumeResume={clearTranslationBookReturn}
         onTranslationSettings={(id) => { setTranslationReturnBook(id); setSettingsRoute({ name: 'translation' }) }} />
     }
 
@@ -2335,7 +2338,7 @@ export default function App() {
 
               {readAloudUiEnabled && (
                 <Suspense fallback={null}>
-                  <GlobalReadAloudBar currentReaderArticleId={reading?.id ?? null} />
+                  <GlobalReadAloudBar currentReaderArticleId={reading?.id ?? null} safeBottom={tab === 'books'} />
                 </Suspense>
               )}
 

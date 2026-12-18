@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from 'react'
-import { AlignCenter, AlignLeft, BookOpen, Check, FlipHorizontal2, Focus, Hand, Layers, Minus, MoveHorizontal, MoveVertical, Palette, PanelsTopLeft, Plus, ScrollText, Smartphone, Sparkles, Sun, Type, WrapText, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react'
+import { AlignCenter, AlignJustify, AlignLeft, BookOpen, Check, FlipHorizontal2, Focus, Hand, IndentIncrease, Layers, Minus, MoveHorizontal, MoveVertical, Palette, PanelsTopLeft, Plus, ScrollText, Smartphone, Sparkles, Sun, Trash2, Type, Upload, Volume2, WrapText, type LucideIcon } from 'lucide-react'
 import { isDarkHexColor, normalizeHexColor, type ReaderPreference, type ReaderSurface } from './model'
+import { importCustomFont, listCustomFonts, removeCustomFont, type CustomFontEntry } from './customFonts'
 
 const paperSwatches: readonly { id: Exclude<ReaderSurface, 'app' | 'raised' | 'custom'>; label: string; bg: string; fg: string }[] = [
   { id: 'paper', label: '素纸', bg: '#f7f3e8', fg: '#26211b' },
@@ -48,6 +49,28 @@ export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous
   fit:'page'|'width';zoom:number;onFit:(fit:'page'|'width')=>void;onZoom:(zoom:number)=>void;pdfHint?:string
 }){
   const [tab,setTab]=useState<'layout'|'comfort'>('layout')
+  const [customFonts,setCustomFonts]=useState<CustomFontEntry[]>([])
+  const [fontError,setFontError]=useState('')
+  const fontInput=useRef<HTMLInputElement>(null)
+  useEffect(()=>{void listCustomFonts().then(setCustomFonts)},[])
+  const handleImportFont=async(event:ChangeEvent<HTMLInputElement>)=>{
+    const file=event.target.files?.[0]
+    event.target.value=''
+    if(!file)return
+    setFontError('')
+    try{
+      const entry=await importCustomFont(file)
+      setCustomFonts(prev=>[entry,...prev])
+      change({customFontId:entry.id})
+    }catch(err){
+      setFontError(err instanceof Error?err.message:'导入字体失败。')
+    }
+  }
+  const handleRemoveFont=async(id:string)=>{
+    await removeCustomFont(id)
+    setCustomFonts(prev=>prev.filter(item=>item.id!==id))
+    if(prefs.customFontId===id)change({customFontId:''})
+  }
   const layout=tab==='layout'
   return <div className="bk-tool-settings">
     <div className="bk-tool-tabs" role="group" aria-label="设置分组">
@@ -110,18 +133,43 @@ export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous
             <button type="button" className="bk-icon" aria-label="放大 PDF" disabled={zoom>=4} onClick={()=>onZoom(zoom+.25)}><Plus size={18} aria-hidden/></button>
           </div>
         </section>:<>
-          <ChoiceGroup label="字体" fontSample items={[{id:'serif',label:'宋体'},{id:'sans',label:'黑体'},{id:'mono',label:'等宽'}]} value={prefs.font} onChange={font=>change({font})}/>
+          <fieldset className="bk-tool-fieldset">
+            <legend>字体</legend>
+            <div className="bk-tool-segments" style={{'--bk-option-count':3} as CSSProperties}>
+              {([['serif','宋体'],['sans','黑体'],['mono','等宽']] as const).map(([id,caption])=>
+                <button key={id} type="button" aria-pressed={!prefs.customFontId&&prefs.font===id} data-font-sample={id}
+                  onClick={()=>change({font:id,customFontId:''})}>{caption}</button>)}
+            </div>
+            <div className="bk-custom-fonts">
+              {customFonts.map(item=><div key={item.id} className="bk-custom-font-chip" data-active={prefs.customFontId===item.id}>
+                <button type="button" onClick={()=>change({customFontId:item.id})}>{item.name}</button>
+                <button type="button" aria-label={'移除字体 '+item.name} onClick={()=>void handleRemoveFont(item.id)}><Trash2 size={13}/></button>
+              </div>)}
+              <button type="button" className="bk-custom-font-add" onClick={()=>fontInput.current?.click()}><Upload size={13}/>导入字体</button>
+              <input ref={fontInput} className="bk-sr" tabIndex={-1} type="file" accept=".ttf,.otf,.woff2,.woff" onChange={e=>void handleImportFont(e)}/>
+            </div>
+            {fontError&&<p className="bk-tool-help" role="alert">{fontError}</p>}
+          </fieldset>
           <div className="bk-tool-adjustments">
             <SettingSlider label="字号" Icon={Type} min={13} max={34} value={prefs.size} onChange={size=>change({size})}/>
             <SettingSlider label="行距" Icon={AlignLeft} min={1.25} max={2.45} step={.05} value={prefs.lineHeight} display={prefs.lineHeight.toFixed(2)} onChange={lineHeight=>change({lineHeight})}/>
+            <SettingSlider label="段距" Icon={WrapText} min={.35} max={1.8} step={.05} value={prefs.paragraphSpacing} display={prefs.paragraphSpacing.toFixed(2)} onChange={paragraphSpacing=>change({paragraphSpacing})}/>
             <SettingSlider label="页边" Icon={AlignCenter} min={12} max={58} value={prefs.margin} onChange={margin=>change({margin})}/>
+          </div>
+          <ChoiceGroup label="对齐方式" items={[{id:'left',label:'左对齐',icon:AlignLeft},{id:'justify',label:'两端对齐',icon:AlignJustify}]} value={prefs.textAlign} onChange={textAlign=>change({textAlign})}/>
+          <ChoiceGroup label="繁简转换" items={[{id:'none',label:'原版'},{id:'zh-Hans',label:'转简体'},{id:'zh-Hant',label:'转繁体'}]} value={prefs.chineseVariant} onChange={chineseVariant=>change({chineseVariant})}/>
+          <div className="bk-tool-toggles">
+            <SettingSwitch label="首行缩进两字" Icon={IndentIncrease} checked={prefs.textIndent} onChange={textIndent=>change({textIndent})}/>
           </div>
         </>}
       </>:<>
         <div className="bk-tool-brightness"><SettingSlider label="阅读亮度" Icon={Sun} min={32} max={100} value={prefs.brightness} display={prefs.brightness+'%'} onChange={brightness=>update({brightness})}/></div>
         <ChoiceGroup label="切换动画" items={[{id:'smooth',label:'轻滑',icon:Sparkles},{id:'off',label:'无动画',icon:BookOpen}]} value={prefs.motion} onChange={motion=>update({motion})}/>
+        <ChoiceGroup label="翻页热区" items={[{id:'classic',label:'左退右进',icon:MoveHorizontal},{id:'onehand',label:'单手均前进',icon:Hand}]} value={prefs.tapZone} onChange={tapZone=>update({tapZone})}/>
         <div className="bk-tool-toggles">
           {(continuous||!pdf&&!paged)&&<SettingSwitch label="轻点两侧跳过一屏" Icon={Hand} checked={prefs.tapTurn} onChange={tapTurn=>update({tapTurn})}/>}
+          <SettingSwitch label="音量键翻页" Icon={Volume2} checked={prefs.volumeTurn} onChange={volumeTurn=>update({volumeTurn})}/>
+          <SettingSwitch label="沉浸底栏显示章节进度" Icon={PanelsTopLeft} checked={prefs.showFooter} onChange={showFooter=>update({showFooter})}/>
           <SettingSwitch label="阅读时保持亮屏" Icon={Smartphone} checked={prefs.keepAwake} onChange={keepAwake=>update({keepAwake})}/>
         </div>
       </>}
