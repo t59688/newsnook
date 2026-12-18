@@ -618,7 +618,7 @@
 }
 
 .bk-reader[data-immersive='true'] .bk-loading {
-  inset-block-start: calc(var(--sat, env(safe-area-inset-top, 0px)) + 24px);
+  inset-block-start: max(32px, var(--sat, env(safe-area-inset-top, 0px)));
   inset-block-end: var(--sab, env(safe-area-inset-bottom, 0px));
 }
 

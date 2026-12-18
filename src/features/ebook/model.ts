@@ -13,8 +13,10 @@ export type Annotation = {
   id: string; bookId: string; place: ReadingPlace; kind: 'bookmark' | 'highlight' | 'note'
   createdAt: number; updatedAt?: number; label: string; quote?: string; from?: number; to?: number; color?: MarkColor
 }
+export const readerSurfaces = ['app', 'raised', 'paper', 'parchment', 'sage', 'linen', 'mist', 'slate', 'oled', 'custom'] as const
+export type ReaderSurface = (typeof readerSurfaces)[number]
 export type ReaderPreference = {
-  surface: 'app' | 'raised'; font: 'serif' | 'sans' | 'mono'
+  surface: ReaderSurface; customSurface: string; font: 'serif' | 'sans' | 'mono'
   size: number; lineHeight: number; brightness: number; margin: number
   flow: 'scroll' | 'page'; motion: 'smooth' | 'off'; tapTurn: boolean
   immersed: boolean; keepAwake: boolean; pdfMode: 'auto' | 'original'; pdfFlow: 'continuous' | 'single'
@@ -22,9 +24,28 @@ export type ReaderPreference = {
 
 export const defaultReadingPlace: ReadingPlace = { section: 0, fraction: 0 }
 export const defaultPreference: ReaderPreference = {
-  surface: 'app', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
+  surface: 'app', customSurface: '#f4ecd8', font: 'serif', size: 18, lineHeight: 1.75, brightness: 100,
   flow: 'scroll', motion: 'smooth', margin: 22, tapTurn: false,
   immersed: false, keepAwake: false, pdfMode: 'auto', pdfFlow: 'continuous',
+}
+
+export function normalizeHexColor(value: unknown, fallback = defaultPreference.customSurface): string {
+  if (typeof value !== 'string') return fallback
+  const trimmed = value.trim()
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed.toLowerCase()
+  if (/^#[0-9a-f]{3}$/i.test(trimmed)) {
+    const [, r, g, b] = trimmed
+    return ('#' + r + r + g + g + b + b).toLowerCase()
+  }
+  return fallback
+}
+
+export function isDarkHexColor(hex: string): boolean {
+  const clean = normalizeHexColor(hex)
+  const r = parseInt(clean.slice(1, 3), 16)
+  const g = parseInt(clean.slice(3, 5), 16)
+  const b = parseInt(clean.slice(5, 7), 16)
+  return (r * 299 + g * 587 + b * 114) / 1000 < 138
 }
 
 const fileLimits: Record<BookFormat, number> = { epub: 128, pdf: 256, txt: 24, md: 16 }
@@ -111,8 +132,9 @@ function pick<T extends string>(items: readonly T[], value: unknown, fallback: T
 export function makePreference(value: unknown): ReaderPreference {
   const r = value && typeof value === 'object' ? value as Record<string,unknown> : {}
   return {
-    // Old standalone reader palettes deliberately fall back to the App surface.
-    surface: pick(['app','raised'], r.surface, defaultPreference.surface),
+    // Unknown/legacy standalone reader palettes fall back to the App surface.
+    surface: pick(readerSurfaces, r.surface, defaultPreference.surface),
+    customSurface: normalizeHexColor(r.customSurface, defaultPreference.customSurface),
     font: pick(['serif','sans','mono'], r.font, defaultPreference.font),
     size: adjust(r.size,13,34,defaultPreference.size),
     lineHeight: adjust(r.lineHeight,1.25,2.45,defaultPreference.lineHeight),

@@ -22,8 +22,6 @@
 
 .bk-panel::backdrop {
   background: rgb(0 0 0 / 0.42);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
 
 .bk-reader .bk-panel,
@@ -736,6 +734,136 @@
   min-width: 0;
 }
 
+/* Reader paper surface picker */
+.bk-surface-picker {
+  display: grid;
+  gap: 10px;
+}
+
+.bk-paper-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bk-paper-swatch {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 4px 2px 2px;
+  border-radius: 12px;
+  background: transparent;
+  border: 0;
+  color: var(--bk-muted);
+}
+
+.bk-paper-chip {
+  position: relative;
+  width: 100%;
+  height: 40px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font: 650 0.88rem / 1 "Noto Serif SC", "Songti SC", Georgia, serif;
+  border: 1px solid var(--bk-rule-strong);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+}
+
+.bk-paper-swatch[aria-pressed='true'] .bk-paper-chip {
+  border-color: var(--bk-accent);
+  box-shadow: 0 0 0 2px var(--bk-accent);
+}
+
+.bk-paper-swatch[aria-pressed='true'] small {
+  color: var(--bk-accent);
+  font-weight: 660;
+}
+
+.bk-paper-swatch small {
+  font-size: 0.7rem;
+  font-weight: 560;
+  line-height: 1.1;
+}
+
+.bk-paper-check {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--bk-accent);
+  color: var(--bk-bg);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.24);
+}
+
+.bk-custom-surface {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--bk-rule);
+  background: var(--bk-elev);
+}
+
+.bk-custom-color-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px 0 6px;
+  border-radius: 999px;
+  background: var(--bk-bg);
+  border: 1px solid var(--bk-rule-strong);
+  cursor: pointer;
+}
+
+.bk-custom-color-trigger input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bk-custom-color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--bk-rule-strong);
+}
+
+.bk-custom-color-trigger code {
+  font: 600 0.73rem / 1 var(--font-mono, monospace);
+  color: var(--bk-text);
+}
+
+.bk-custom-tints {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bk-tint-dot {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--bk-rule-strong);
+}
+
+.bk-tint-dot[aria-pressed='true'] {
+  border-color: var(--bk-accent);
+  box-shadow: 0 0 0 2px var(--bk-accent);
+}
+
 /* Font choice tactile preview */
 .bk-tool-segments button[data-font-sample='serif'] {
   font-family: "Noto Serif SC", "Songti SC", Georgia, serif;
@@ -1204,32 +1332,31 @@
 /* Motion for sheets & instruments */
 @media (prefers-reduced-motion: no-preference) {
   .bk-panel[open] {
-    animation: bk-reader-tool-in 220ms var(--bk-ease) both;
+    animation: bk-reader-tool-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .bk-panel::backdrop {
-    animation: bk-backdrop-in 200ms ease-out both;
+    animation: bk-backdrop-in 150ms ease-out both;
   }
   .bk-panel :is(button, .bk-tool-switch > i, .bk-list-row) {
-    transition: background-color 140ms var(--bk-ease),
-      border-color 140ms var(--bk-ease),
-      color 140ms var(--bk-ease),
-      transform 140ms var(--bk-ease),
-      box-shadow 160ms var(--bk-ease);
+    transition: background-color 120ms var(--bk-ease),
+      border-color 120ms var(--bk-ease),
+      color 120ms var(--bk-ease),
+      transform 120ms var(--bk-ease);
   }
   .bk-tool-primary:not(:disabled):active {
     transform: scale(0.97);
   }
   .bk-tool-settings-body {
-    animation: bk-reader-tool-content 160ms var(--bk-ease) both;
+    animation: bk-reader-tool-content 135ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .bk-tool-switch i::after {
-    transition: transform 160ms var(--bk-spring), background-color 140ms ease;
+    transition: transform 145ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
   }
 }
 
 @keyframes bk-reader-tool-in {
-  from { transform: translateY(16px); opacity: 0.82; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translate3d(0, 14px, 0); opacity: 0.85; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
 @keyframes bk-backdrop-in {
@@ -1238,8 +1365,8 @@
 }
 
 @keyframes bk-reader-tool-content {
-  from { transform: translateY(4px); opacity: 0.65; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translate3d(0, 4px, 0); opacity: 0.7; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
 @media (max-width: 350px) {

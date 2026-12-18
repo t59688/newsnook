@@ -31,11 +31,11 @@ export function locateTextOffset(root:HTMLElement,offset:number):DOMRect|undefin
   }
 }
 
-export function drawBookHighlights(root:HTMLElement, marks:{from?:number;to?:number;color?:string}[]){
+export function drawBookHighlights(root:HTMLElement, marks:{id?:string;from?:number;to?:number;color?:string}[]){
   const drawn=Array.from(root.querySelectorAll('mark[data-ebook-mark]'))
   for(const mark of drawn)mark.replaceWith(...Array.from(mark.childNodes))
   if(drawn.length)root.normalize()
-  const highlights=marks.filter((m):m is {from:number;to:number;color?:string}=>
+  const highlights=marks.filter((m):m is {id?:string;from:number;to:number;color?:string}=>
     typeof m.from==='number'&&typeof m.to==='number'&&m.from>=0&&m.to>m.from)
   if(!highlights.length)return
   let base=0
@@ -49,6 +49,7 @@ export function drawBookHighlights(root:HTMLElement, marks:{from?:number;to?:num
         const start=cuts[i-1], end=cuts[i], matched=selected.find(r=>r.from<=start+base&&r.to>=end+base)
         if(matched){
           const mark=document.createElement('mark');mark.dataset.ebookMark=matched.color||'amber'
+          if(matched.id)mark.dataset.ebookMarkId=matched.id
           mark.textContent=value.slice(start,end);fragment.append(mark)
         }else fragment.append(value.slice(start,end))
       }

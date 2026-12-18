@@ -45,8 +45,6 @@
   padding: 0 clamp(0.85rem, 4vw, 2.8rem);
   border-bottom: 1px solid var(--bk-rule);
   background: var(--bk-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
 }
 
 .bk-shelf-title {
@@ -888,8 +886,6 @@
   border: 1px solid var(--bk-rule-strong);
   border-radius: 999px;
   background: var(--bk-dock);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--bk-shadow-float);
 }
 

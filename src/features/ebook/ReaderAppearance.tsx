@@ -1,6 +1,17 @@
 import { useState, type CSSProperties } from 'react'
-import { AlignCenter, AlignLeft, BookOpen, FlipHorizontal2, Focus, Hand, Layers, Minus, MoveHorizontal, MoveVertical, PanelsTopLeft, Plus, ScrollText, Smartphone, Sparkles, Sun, Type, WrapText, type LucideIcon } from 'lucide-react'
-import type { ReaderPreference } from './model'
+import { AlignCenter, AlignLeft, BookOpen, Check, FlipHorizontal2, Focus, Hand, Layers, Minus, MoveHorizontal, MoveVertical, Palette, PanelsTopLeft, Plus, ScrollText, Smartphone, Sparkles, Sun, Type, WrapText, type LucideIcon } from 'lucide-react'
+import { isDarkHexColor, normalizeHexColor, type ReaderPreference, type ReaderSurface } from './model'
+
+const paperSwatches: readonly { id: Exclude<ReaderSurface, 'app' | 'raised' | 'custom'>; label: string; bg: string; fg: string }[] = [
+  { id: 'paper', label: '素纸', bg: '#f7f3e8', fg: '#26211b' },
+  { id: 'parchment', label: '羊皮', bg: '#efe4cc', fg: '#2e2318' },
+  { id: 'sage', label: '护眼', bg: '#e3ede1', fg: '#1e2b22' },
+  { id: 'linen', label: '亚麻', bg: '#ece9e2', fg: '#22211e' },
+  { id: 'mist', label: '晴岚', bg: '#e6edf2', fg: '#1e2630' },
+  { id: 'slate', label: '暮岩', bg: '#222428', fg: '#d6d2c9' },
+  { id: 'oled', label: '墨夜', bg: '#0b0c0e', fg: '#c9c3b8' },
+]
+const customQuickTints = ['#faf6ee', '#f3e7cf', '#e4efe3', '#e5ebf2', '#262930', '#121316'] as const
 
 type Change=(patch:Partial<ReaderPreference>)=>void
 type Choice<T extends string>={id:T;label:string;icon?:LucideIcon}
@@ -51,9 +62,46 @@ export function ReaderAppearance({prefs,change,update,pdf,fixed,paged,continuous
           <ChoiceGroup label="PDF 排版" items={[{id:'auto',label:'自适应',icon:WrapText},{id:'original',label:'保留原版',icon:ScrollText}]} value={prefs.pdfMode} onChange={pdfMode=>change({pdfMode})}/>
           {pdfHint&&<p className="bk-tool-help">{pdfHint}</p>}
         </section>}
-        <ChoiceGroup label={fixed?'阅读区背景':'正文背景'}
-          items={[{id:'app',label:'应用底色',icon:PanelsTopLeft},{id:'raised',label:'柔和底色',icon:Layers}]}
-          value={prefs.surface} onChange={surface=>change({surface})}/>
+        <fieldset className="bk-tool-fieldset">
+          <legend>{fixed?'阅读区背景':'正文背景'}</legend>
+          <div className="bk-surface-picker">
+            <div className="bk-tool-segments" style={{'--bk-option-count':2} as CSSProperties}>
+              <button type="button" aria-pressed={prefs.surface==='app'} onClick={()=>change({surface:'app'})}><PanelsTopLeft size={16} aria-hidden/>应用底色</button>
+              <button type="button" aria-pressed={prefs.surface==='raised'} onClick={()=>change({surface:'raised'})}><Layers size={16} aria-hidden/>柔和底色</button>
+            </div>
+            <div className="bk-paper-swatches" role="group" aria-label="纸张底色预设">
+              {paperSwatches.map(item=><button key={item.id} type="button" className="bk-paper-swatch"
+                aria-pressed={prefs.surface===item.id} onClick={()=>change({surface:item.id})}>
+                <span className="bk-paper-chip" style={{background:item.bg,color:item.fg}}>
+                  文{prefs.surface===item.id&&<i className="bk-paper-check" aria-hidden><Check size={11} strokeWidth={2.8}/></i>}
+                </span>
+                <small>{item.label}</small>
+              </button>)}
+              <button type="button" className="bk-paper-swatch" aria-pressed={prefs.surface==='custom'}
+                onClick={()=>change({surface:'custom'})}>
+                <span className="bk-paper-chip bk-paper-custom-chip"
+                  style={{background:normalizeHexColor(prefs.customSurface),color:isDarkHexColor(prefs.customSurface)?'#ddd7cc':'#211d18'}}>
+                  <Palette size={15} aria-hidden/>
+                  {prefs.surface==='custom'&&<i className="bk-paper-check" aria-hidden><Check size={11} strokeWidth={2.8}/></i>}
+                </span>
+                <small>自定义</small>
+              </button>
+            </div>
+            {prefs.surface==='custom'&&<div className="bk-custom-surface">
+              <label className="bk-custom-color-trigger">
+                <input type="color" aria-label="自定义阅读底色" value={normalizeHexColor(prefs.customSurface)}
+                  onChange={e=>change({surface:'custom',customSurface:e.currentTarget.value})}/>
+                <span className="bk-custom-color-dot" style={{background:normalizeHexColor(prefs.customSurface)}} aria-hidden/>
+                <code>{normalizeHexColor(prefs.customSurface).toUpperCase()}</code>
+              </label>
+              <div className="bk-custom-tints" role="group" aria-label="快捷调色">
+                {customQuickTints.map(hex=><button key={hex} type="button" className="bk-tint-dot"
+                  aria-label={'设为底色 '+hex} aria-pressed={normalizeHexColor(prefs.customSurface)===hex}
+                  style={{background:hex}} onClick={()=>change({surface:'custom',customSurface:hex})}/>)}
+              </div>
+            </div>}
+          </div>
+        </fieldset>
         {fixed?<section className="bk-tool-option-block">
           <ChoiceGroup label="页面缩放" items={[{id:'width',label:'适应宽度',icon:FlipHorizontal2},{id:'page',label:'适应整页',icon:Focus}]} value={fit} onChange={onFit}/>
           <div className="bk-tool-zoom">

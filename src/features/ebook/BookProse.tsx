@@ -35,5 +35,5 @@ export const BookProse=memo(function BookProse({html,section,root,translation,pd
     }
   },[html,language,mode,replace,root])
   return <div className={'bk-reading-prose'+(pdf?' bk-pdf-prose':'')} ref={root}
-    data-ebook-words={stream?'':undefined} dangerouslySetInnerHTML={markup}/>
+    data-selectable="true" data-ebook-words={stream?'':undefined} dangerouslySetInnerHTML={markup}/>
 })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type TouchEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Highlighter, Languages, ListTree, LockKeyhole, Maximize, Minimize, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookOpenText, ChevronLeft, ChevronRight, Copy, Highlighter, Languages, ListTree, LockKeyhole, Maximize, Minimize, Search, Settings2, StickyNote, Trash2, X } from 'lucide-react'
 
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { exportMarkdownFile } from '../../lib/articleMarkdown'
@@ -10,6 +10,7 @@ import { PdfStream, type PdfJump } from './PdfStream'
 import { ReadingStatus } from './ReadingWindow'
 import { useReadingWindow } from './useReadingWindow'
 import { boundPdfZoom, readingGesture } from './readerInteraction'
+import { animatePageTurn, createScrollAnimator } from './readerMotion'
 import { alignPdfZoom, beginPdfPinch, pdfZoomFocus, type PdfPinch } from './pdfViewportZoom'
 import { PDF_ZOOM_EDGE_RATE, type PdfZoomAnchor } from './pdfZoomGeometry'
 import type { PdfReadingPage } from './formats/pdfReadingText'
@@ -23,7 +24,7 @@ import { BookTranslationPanel } from './BookTranslationPanel'
 import { useBookTranslation } from './useBookTranslation'
 import type { TranslationPrefs } from '../translation/types'
 import { openEbookSession } from './importBooks'
-import { bookPositionLabel, clampPlace, formatProgress, textMatches, type Annotation, type Book, type MarkColor, type ReaderPreference, type ReadingPlace } from './model'
+import { bookPositionLabel, clampPlace, formatProgress, isDarkHexColor, normalizeHexColor, textMatches, type Annotation, type Book, type MarkColor, type ReaderPreference, type ReadingPlace } from './model'
 import { booksRepository } from './repository'
 import type { BookChapter, BookSession } from './formats/contracts'
 
@@ -62,7 +63,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const [sheet,setSheet]=useState<Sheet>(null), [annotations,setAnnotations]=useState<Annotation[]>([])
   const translationPanelOpen=sheet==='translation'
   const [status,setStatus]=useState(''), [zoom,setZoom]=useState(1), [width,setWidth]=useState(0), [height,setHeight]=useState(0)
-  const [selection,setSelection]=useState<TextAnchor|null>(null), [note,setNote]=useState(''), [noteColor,setNoteColor]=useState<MarkColor>('amber')
+  const [selection,setSelection]=useState<TextAnchor|null>(null), [activeMark,setActiveMark]=useState<Annotation|null>(null), [note,setNote]=useState(''), [noteColor,setNoteColor]=useState<MarkColor>('amber')
   const [editItem,setEditItem]=useState<Annotation|null>(null)
   const [query,setQuery]=useState(''), [finds,setFinds]=useState<SearchResult[]>([]), [searching,setSearching]=useState(false)
   const [searchProgress,setSearchProgress]=useState(0), [selectedHit,setSelectedHit]=useState<SearchResult|null>(null)
@@ -88,7 +89,10 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   const pendingSave=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
   const pointer=useRef<{x:number;y:number;at:number;id:number}|null>(null)
   const pinch=useRef<PdfPinch|null>(null)
-  useEffect(()=>()=>pinch.current?.clear(),[])
+  const scrollAnim=useRef(createScrollAnimator())
+  const pageTurnAnim=useRef<ReturnType<typeof animatePageTurn>>(null)
+  const chapterTurnDir=useRef<1|-1|0>(0)
+  useEffect(()=>()=>{pinch.current?.clear();scrollAnim.current.cancel();pageTurnAnim.current?.pause()},[])
   const chainedTouch=useRef(false)
   const pagedTouch=useRef<{x:number;y:number;scroll:number;max:number}|null>(null)
   const isPdf=book.format==='pdf'
@@ -291,45 +295,70 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     else if(!hasPosition.current)move(index,{fraction:position.current.fraction,offset:position.current.textOffset},true)
   },[annotations,chapter,continuous,error,fixed,height,immersive,index,loading,move,pdfContent,prefs.size,prefs.lineHeight,prefs.margin,prefs.font,selectedHit,session,textVersion,width,zoomAnchor])
 
+  useLayoutEffect(()=>{
+    if(continuous||loading||error||!session)return
+    const dir=chapterTurnDir.current
+    if(!dir)return
+    chapterTurnDir.current=0
+    const target=fixed?canvas.current?.parentElement??null:prose.current
+    pageTurnAnim.current?.pause()
+    pageTurnAnim.current=animatePageTurn(target,dir,prefs.motion==='smooth')
+  },[chapter,continuous,error,fixed,index,loading,pdfContent,prefs.motion,session])
+
   const scrollChanged=()=>{
     const root=viewport.current
     if(continuous||!root||loading||!hasPosition.current||zoomAnchor||root.dataset.pdfTouchZoom==='true')return
     const f=isPdf&&!fixed&&readingSize(root,false)<=1?0:getFraction(root,paged)
     position.current={section:index,fraction:f}
-    setFraction(f);clearTimeout(pendingSave.current)
-    pendingSave.current=setTimeout(savePosition,260)
+    // Avoid per-frame React re-renders during immersive scrolling; sync chrome immediately when visible or on settle.
+    if(readerChrome)setFraction(f)
+    clearTimeout(pendingSave.current)
+    pendingSave.current=setTimeout(()=>{setFraction(position.current.fraction);savePosition()},260)
   }
 
   function step(direction:1|-1,turnPdfPage=false){
     const pdfTurn=isPdf&&!continuous&&(turnPdfPage||fixed)
     if(!session||!viewport.current||loading&&!pdfTurn)return
     const root=viewport.current
-    const motion=prefs.motion==='smooth'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'
-    if(continuous&&!turnPdfPage){root.scrollBy({top:root.clientHeight*.86*direction,behavior:motion});return}
+    const smooth=prefs.motion==='smooth'
+    if(continuous&&!turnPdfPage){scrollAnim.current.to(root,'top',root.scrollTop+root.clientHeight*.86*direction,smooth,220);return}
     if(!turnPdfPage&&paged){
-      const x=root.scrollLeft, jumpX=root.clientWidth*direction
-      if(direction>0?x < root.scrollWidth-root.clientWidth-4:x>4){root.scrollBy({left:jumpX,behavior:motion});return}
+      const x=root.scrollLeft
+      if(direction>0?x < root.scrollWidth-root.clientWidth-4:x>4){
+        const pageWidth=root.clientWidth
+        const targetPage=Math.round(x/pageWidth)+direction
+        scrollAnim.current.to(root,'left',targetPage*pageWidth,smooth,205)
+        return
+      }
     }else if(!turnPdfPage&&!fixed){
       const y=root.scrollTop
-      if(direction>0? y < root.scrollHeight-root.clientHeight-4:y>4){root.scrollBy({top:root.clientHeight*.87*direction,behavior:motion});return}
+      if(direction>0? y < root.scrollHeight-root.clientHeight-4:y>4){
+        scrollAnim.current.to(root,'top',y+root.clientHeight*.87*direction,smooth,220)
+        return
+      }
     }
     // Rapid PDF taps advance the requested target, not a stale React render or last raster.
     const cursor=pdfTurn?position.current.section:index
-    if(direction>0&&cursor<session.count-1)move(cursor+1)
-    else if(direction<0&&cursor>0)move(cursor-1,{fraction:isPdf?0:1})
+    if(direction>0&&cursor<session.count-1){chapterTurnDir.current=1;move(cursor+1)}
+    else if(direction<0&&cursor>0){chapterTurnDir.current=-1;move(cursor-1,{fraction:isPdf?0:1})}
     else if(direction>0){position.current={section:cursor,fraction:1};setFraction(1);savePosition();setStatus('已读到全书末尾。')}
   }
 
   useEffect(()=>{
     const readSelection=()=>{
       const selected=window.getSelection()
-      const origin=selected?.anchorNode instanceof Element?selected.anchorNode:selected?.anchorNode?.parentElement
+      if(!selected||selected.isCollapsed){
+        setSelection(current=>current?null:current)
+        return
+      }
+      const origin=selected.anchorNode instanceof Element?selected.anchorNode:selected.anchorNode?.parentElement
       const rendered=origin?.closest<HTMLElement>('[data-book-section] [data-ebook-words]')
       const node=continuous?rendered:fixed?textLayer.current:prose.current
       const next=node&&capturedSelection(node)
       if(next){
         const section=Number(rendered?.closest<HTMLElement>('[data-book-section]')?.dataset.bookSection)
         notePosition.current=continuous&&Number.isInteger(section)?{section,fraction:section===position.current.section?position.current.fraction:0,textOffset:next.from}:null
+        setActiveMark(null)
         setSelection(next)
       }
     }
@@ -371,6 +400,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   }
   const toggleControls=()=>{
     if(!immersive){setFocusMode(true);return}
+    setFraction(position.current.fraction)
     setReaderChrome(visible=>!visible)
     viewport.current?.focus({preventScroll:true})
   }
@@ -390,13 +420,35 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     try{await booksRepository.removeAnnotation(id);await updateMarks();setStatus('标记已移除。')}
     catch(err){setStatus(progressMessage(err))}
   }
-  const makeAnnotation=(kind:Annotation['kind'], explicit?:TextAnchor):Annotation=>({
+  const makeAnnotation=(kind:Annotation['kind'], explicit?:TextAnchor, color:MarkColor=noteColor):Annotation=>({
     id:crypto.randomUUID(),bookId:book.id,kind,createdAt:Date.now(),label:session?.title((explicit?notePosition.current:null)?.section??position.current.section)||title,
-    place:{...((explicit?notePosition.current:null)??position.current)},...explicit,color:noteColor,
+    place:{...((explicit?notePosition.current:null)??position.current)},...explicit,color,
   })
-  const saveHighlight=()=>{
-    if(selection)void put(makeAnnotation('highlight',selection))
+  const copyText=async(text:string)=>{
+    const clean=text.trim()
+    if(!clean)return
+    try{
+      await navigator.clipboard.writeText(clean)
+      setStatus('已复制到剪贴板。')
+    }catch{
+      setStatus('暂时无法访问剪贴板。')
+    }
+  }
+  const saveHighlight=(color:MarkColor=noteColor)=>{
+    setNoteColor(color)
+    if(selection)void put(makeAnnotation('highlight',selection,color))
     window.getSelection()?.removeAllRanges();setSelection(null)
+  }
+  const searchSelection=()=>{
+    if(!selection)return
+    const term=selection.quote.trim().slice(0,40)
+    window.getSelection()?.removeAllRanges();setSelection(null)
+    if(term){setFinds([]);setQuery(term);setSheet('search')}
+  }
+  const recolorMark=async(mark:Annotation,color:MarkColor)=>{
+    const updated={...mark,color,updatedAt:Date.now()}
+    setActiveMark(updated)
+    await put(updated)
   }
   const openNote=(item?:Annotation)=>{
     setNote(item?.kind==='note'?item.label:'');setNoteColor(item?.color||'amber');setEditItem(item??null);setSheet('note')
@@ -416,7 +468,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
   }
   function pickChapter(section:number,anchor?:string,offset?:number){move(section,{fraction:0,anchor,offset});hideSheet()}
   const changePrefs=(patch:Partial<ReaderPreference>)=>{
-    if (patch.surface || patch.brightness!==undefined || patch.keepAwake!==undefined || patch.motion || patch.tapTurn!==undefined) {
+    if (patch.surface || patch.customSurface || patch.brightness!==undefined || patch.keepAwake!==undefined || patch.motion || patch.tapTurn!==undefined) {
       update(patch)
       return
     }
@@ -429,14 +481,26 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     update(patch)
   }
   const linkClick=(event:MouseEvent)=>{
-    const element=(event.target as HTMLElement).closest<HTMLAnchorElement>('[data-ebook-link]')
-    if(!element)return
-    event.preventDefault()
-    const value=element.dataset.ebookLink??''
-    const split=value.indexOf('#')
-    const first=split<0?value:value.slice(0,split)
-    const local=Number(element.closest<HTMLElement>('[data-book-section]')?.dataset.bookSection)
-    move(first?Number(first):Number.isInteger(local)?local:index,{fraction:0,anchor:split>=0?value.slice(split+1):undefined})
+    const target=event.target as HTMLElement
+    const element=target.closest<HTMLAnchorElement>('[data-ebook-link]')
+    if(element){
+      event.preventDefault()
+      const value=element.dataset.ebookLink??''
+      const split=value.indexOf('#')
+      const first=split<0?value:value.slice(0,split)
+      const local=Number(element.closest<HTMLElement>('[data-book-section]')?.dataset.bookSection)
+      move(first?Number(first):Number.isInteger(local)?local:index,{fraction:0,anchor:split>=0?value.slice(split+1):undefined})
+      return
+    }
+    if(window.getSelection()?.toString())return
+    const markEl=target.closest<HTMLElement>('mark[data-ebook-mark-id]')
+    if(markEl?.dataset.ebookMarkId){
+      const found=annotations.find(item=>item.id===markEl.dataset.ebookMarkId)
+      if(found){
+        event.stopPropagation()
+        setActiveMark(current=>current?.id===found.id?null:found)
+      }
+    }
   }
   const setPdfScale=(level:number)=>{
     const next=boundPdfZoom(level)
@@ -452,6 +516,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     setPdfFits(fits=>({...fits,[pdfFitKey]:fit}));setZoom(1)
   }
   const startPinch=(event:TouchEvent<HTMLDivElement>)=>{
+    scrollAnim.current.cancel()
     if(event.touches.length===1){
       chainedTouch.current=false
       if(paged){
@@ -481,17 +546,29 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     pagedTouch.current=null
     if(!from||!end||event.touches.length||selection||window.getSelection()?.toString()||loading)return
     const dx=end.clientX-from.x,dy=end.clientY-from.y
-    if(Math.abs(dx)<42||Math.abs(dx)<=Math.abs(dy)*1.5)return
     const root=event.currentTarget
+    const smooth=prefs.motion==='smooth'
+    if(Math.abs(dx)<42||Math.abs(dx)<=Math.abs(dy)*1.5){
+      const snapped=Math.min(from.max,Math.max(0,Math.round(root.scrollLeft/root.clientWidth)*root.clientWidth))
+      if(Math.abs(root.scrollLeft-snapped)>2)scrollAnim.current.to(root,'left',snapped,smooth,155)
+      return
+    }
     if((dx<0 && from.scroll>=from.max-4)||(dx>0 && from.scroll<=4)){step(dx<0?1:-1,true);return}
-    const motion=prefs.motion==='smooth'&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'
     const target=Math.min(from.max,Math.max(0,(Math.round(from.scroll/root.clientWidth)+(dx<0?1:-1))*root.clientWidth))
-    root.scrollTo({left:target,behavior:motion})
+    scrollAnim.current.to(root,'left',target,smooth,200)
   }
   const dismissPassword=(value?:string)=>{passwordReply.current?.(value);passwordReply.current=null;setPassword(null)}
+  const customBg=normalizeHexColor(prefs.customSurface)
+  const customDark=isDarkHexColor(customBg)
   const variables={
     '--bk-size':prefs.size+'px','--bk-line':prefs.lineHeight,'--bk-inset':prefs.margin+'px','--bk-dim':1-prefs.brightness/100,
     '--bk-column':Math.max(90,width-2*prefs.margin)+'px','--bk-pages-height':Math.max(100,height-36)+'px',
+    ...(prefs.surface==='custom'?{
+      '--bk-custom-bg':customBg,
+      '--bk-custom-fg':customDark?'#ddd7cc':'#211d18',
+      '--bk-custom-muted':customDark?'rgba(221, 215, 204, 0.66)':'rgba(33, 29, 24, 0.58)',
+      '--bk-custom-rule':customDark?'rgba(221, 215, 204, 0.14)':'rgba(33, 29, 24, 0.12)',
+    }:{}),
   } as CSSProperties
   const sheetTitle=sheet==='toc'?'目录与导航':sheet==='search'?'查找正文':sheet==='marks'?'书签和笔记':sheet==='style'?'阅读设置':editItem?'编辑笔记':'写笔记'
   const canStep=Boolean(session&&!error)
@@ -515,11 +592,12 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
 
     <div className="bk-reading-stage">
     <div ref={viewport} className={'bk-reading-viewport '+(paged?'bk-pages ':'')+(fixed?'bk-fixed ':'')+(continuous?'bk-continuous':'')} data-flow={continuous?'continuous':paged?'pages':'scroll'} data-pdf-pan={isPdf&&zoom>1} style={{'--bk-pdf-zoom':zoom,'--bk-pdf-viewport-height':height+'px','--bk-pdf-edge-rate':PDF_ZOOM_EDGE_RATE} as CSSProperties}
-      onWheel={()=>{if(zoomAnchor)setZoomAnchor(null)}} onScroll={scrollChanged} onClick={linkClick} tabIndex={0} aria-label="正文阅读区域"
+      onWheel={()=>{scrollAnim.current.cancel();if(zoomAnchor)setZoomAnchor(null)}} onScroll={scrollChanged} onClick={linkClick} tabIndex={0} aria-label="正文阅读区域"
       onTouchStart={startPinch} onTouchEnd={e=>{if(e.touches.length<2)endPinch(true);finishPagedGesture(e)}} onTouchCancel={()=>{endPinch(false);pagedTouch.current=null}}
       onPointerDown={e=>{
+        scrollAnim.current.cancel()
         if(zoomAnchor&&!pinch.current)setZoomAnchor(null)
-        if(selection){setSelection(null);notePosition.current=null}
+        if(activeMark&&!(e.target as Element).closest('mark[data-ebook-mark-id],.bk-selection'))setActiveMark(null)
         if(e.isPrimary && e.button===0)pointer.current={x:e.clientX,y:e.clientY,at:performance.now(),id:e.pointerId}
       }}
       onPointerUp={e=>{
@@ -530,7 +608,7 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
         const intent=readingGesture(from,{x:e.clientX,y:e.clientY},(e.clientX-rect.left)/rect.width,{
           canSwipe:e.pointerType==='touch'&&isPdf&&!continuous&&(!fixed||zoom===1),
           tapTurn:(paged||isPdf&&!continuous&&(!fixed||zoom===1))||prefs.tapTurn,held:performance.now()-from.at>420,
-          blocked:Boolean(selection||window.getSelection()?.toString()||((e.target as Element).closest('a,button'))||(e.pointerType==='touch'&&chainedTouch.current)),
+          blocked:Boolean(selection||activeMark||window.getSelection()?.toString()||((e.target as Element).closest('a,button,mark[data-ebook-mark-id]'))||(e.pointerType==='touch'&&chainedTouch.current)),
         })
         if(intent==='controls')toggleControls()
         if(intent==='previous'||intent==='next')step(intent==='next'?1:-1,isPdf&&!continuous)
@@ -550,9 +628,26 @@ export default function BookReader({book,onClose,translationPrefs,onTranslationS
     <div className="bk-reader-dim" aria-hidden />
     </div>
     {selection&&!sheet&&<div className="bk-selection" role="toolbar" aria-label="选中文本">
-      <button onPointerDown={e=>e.preventDefault()} onClick={saveHighlight}><Highlighter size={16}/>划线</button>
-      <button onPointerDown={e=>e.preventDefault()} onClick={()=>openNote()}><StickyNote size={16}/>摘录笔记</button>
-      <button onClick={()=>{setSelection(null);window.getSelection()?.removeAllRanges()}} aria-label="取消选中"><X size={16}/></button>
+      <button type="button" onPointerDown={e=>e.preventDefault()} onClick={()=>{void copyText(selection.quote);window.getSelection()?.removeAllRanges();setSelection(null)}}><Copy size={15}/>复制</button>
+      <button type="button" onPointerDown={e=>e.preventDefault()} onClick={()=>saveHighlight()}><Highlighter size={15}/>划线</button>
+      <div className="bk-selection-dots" role="group" aria-label="划线颜色">
+        {(['amber','jade','peach'] as const).map(color=><button key={color} type="button" className="bk-selection-dot"
+          data-mark-color={color} aria-label={colorNames[color]+'划线'} onPointerDown={e=>e.preventDefault()} onClick={()=>saveHighlight(color)}/>)}
+      </div>
+      <button type="button" onPointerDown={e=>e.preventDefault()} onClick={()=>openNote()}><StickyNote size={15}/>摘录笔记</button>
+      <button type="button" onPointerDown={e=>e.preventDefault()} onClick={searchSelection} aria-label="书内查找"><Search size={15}/></button>
+      <button type="button" onClick={()=>{setSelection(null);window.getSelection()?.removeAllRanges()}} aria-label="取消选中"><X size={15}/></button>
+    </div>}
+    {activeMark&&!selection&&!sheet&&<div className="bk-selection bk-mark-bar" role="toolbar" aria-label="编辑划线标记">
+      <div className="bk-selection-dots" role="group" aria-label="更换标记颜色">
+        {(['amber','jade','peach'] as const).map(color=><button key={color} type="button" className="bk-selection-dot"
+          data-mark-color={color} aria-pressed={(activeMark.color||'amber')===color} aria-label={'改为'+colorNames[color]}
+          onClick={()=>void recolorMark(activeMark,color)}/>)}
+      </div>
+      <button type="button" onClick={()=>{const m=activeMark;setActiveMark(null);openNote(m)}}><StickyNote size={15}/>{activeMark.kind==='note'?'编辑笔记':'写笔记'}</button>
+      {activeMark.quote&&<button type="button" onClick={()=>{void copyText(activeMark.quote!);setActiveMark(null)}}><Copy size={15}/>复制</button>}
+      <button type="button" onClick={()=>{const id=activeMark.id;setActiveMark(null);void remove(id)}} aria-label="删除此标记"><Trash2 size={15}/></button>
+      <button type="button" onClick={()=>setActiveMark(null)} aria-label="关闭标记菜单"><X size={15}/></button>
     </div>}
     <footer className="bk-reader-foot" hidden={!readerChrome}>
       <div className="bk-page-controls">
