@@ -297,6 +297,28 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/newsnook-r2"
           node scripts/android-delta-release.mjs "$VERSION" "$RELEASE_TRACK" "${RUNNER_TEMP}/newsnook-r2"
 
+      - name: Preserve prewritten release notes
+        id: release_notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RELEASES="$RUNNER_TEMP/newsnook-release-notes-list.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RELEASES"
+          NOTE_COUNT="$(jq -sr --arg tag "$GITHUB_REF_NAME" 'flatten | map(select(.tag_name == $tag and ((.body // "") | length > 0))) | length' "$RELEASES")"
+          if [ "$NOTE_COUNT" -gt 1 ]; then
+            echo "::error::More than one prewritten release matches $GITHUB_REF_NAME."
+            exit 1
+          fi
+          GENERATE_NOTES=true
+          if [ "$NOTE_COUNT" -eq 1 ]; then
+            GENERATE_NOTES=false
+          elif [ "$KEEP_R2_HISTORY" = 'true' ]; then
+            echo "::error::This release requires approved release notes before a tag is pushed."
+            exit 1
+          fi
+          echo "generate=$GENERATE_NOTES" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -304,7 +326,7 @@ jobs:
           name: ${{ github.ref_name }}
           draft: false
           prerelease: ${{ steps.release_contract.outputs.track == 'beta' }}
-          generate_release_notes: true
+          generate_release_notes: ${{ steps.release_notes.outputs.generate == 'true' }}
           fail_on_unmatched_files: true
           files: |
             artifacts/android/newsnook-*-cloud-release.apk
