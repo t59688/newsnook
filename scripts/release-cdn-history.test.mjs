@@ -37,3 +37,8 @@ test('a retained historical key is permitted, while required aliases/APKs/deltas
     assert.throws(() => verifyReleaseCdnObjects({ ...flags, contents: [...current, { Key: 'newsnook/elsewhere/archived.apk' }], keepHistory: true }), /outside release channel/)
   }
 })
+test('a release with an approved manual body bypasses automatic GitHub notes', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/android-release.yml', import.meta.url), 'utf8')
+  assert.ok(workflow.includes("generate_release_notes: ${{ steps.release_notes.outputs.generate == 'true' }}"))
+  assert.ok(workflow.includes("This release requires approved release notes"))
+})
