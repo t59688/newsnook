@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Bookmark, Check, ChevronRight, Clock3, Eye, EyeOff, MoreHorizontal, Plus, Search, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Bookmark, Check, ChevronRight, Clock3, Eye, EyeOff, MoreHorizontal, Plus, Search, Code2 } from 'lucide-react'
 import type { BrowserShortcut, BrowserVisit } from './browserHistory'
 import { BROWSER_KEYS, browserHostLabel, readHideRecentPreference, writeBrowserPreference } from './browserPreferences'
 import { BrowserIconButton, BrowserSiteIcon } from './BrowserPrimitives'
@@ -36,15 +36,15 @@ export function BrowserStartPage({
   return <div className="browser-start">
     <div className="browser-start-brand">
       <img src="/favicon.svg" alt=""/>
-      <div><h1>{privateMode ? '隐私浏览' : incognitoMode ? '无痕模式' : '浏览器'}</h1>{(privateMode || incognitoMode) && <p>不保存搜索和浏览记录</p>}</div>
+      <div><span className="browser-start-wordmark" lang="en">NewsNook</span><h1>{privateMode ? '隐私浏览' : incognitoMode ? '无痕模式' : '浏览器'}</h1>{(privateMode || incognitoMode) && <p>不保存搜索和浏览记录</p>}</div>
     </div>
     <button type="button" aria-label="首页搜索或输入网址" onClick={onSearch} className="browser-start-search">
       <Search size={21} strokeWidth={1.8} aria-hidden="true"/>
       <span>搜索或输入网址</span>
       <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true"/>
     </button>
-    <div className="browser-start-navigation">
-      {([{label:'书签',panel:'bookmarks',icon:Bookmark},{label:'历史',panel:'history',icon:Clock3},{label:'用户脚本',panel:'scripts',icon:ShieldCheck}] as const).map(item =>
+    <div className="browser-start-navigation" data-actions={privateMode || incognitoMode ? 2 : 3}>
+      {([{label:'书签',panel:'bookmarks',icon:Bookmark},{label:'历史',panel:'history',icon:Clock3},{label:'用户脚本',panel:'scripts',icon:Code2}] as const).map(item =>
         (item.panel === 'history' && (privateMode || incognitoMode)) ? null :
         <button key={item.panel} type="button" onClick={() => onPanel(item.panel)}>
           <item.icon size={18} strokeWidth={1.8} aria-hidden="true"/><span>{item.label}</span>

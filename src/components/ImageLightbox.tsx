@@ -616,6 +616,14 @@ export function ImageLightbox({ src, actionSrc, alt = '', onClose, onPrevious, o
     pointersRef.current.delete(event.pointerId)
     releaseCapture(stageRef.current, event.pointerId)
 
+    if (pointersRef.current.size === 1 && pinchStartRef.current) {
+      const t = transformRef.current
+      const [point] = pointersRef.current.values()
+      // Android keeps the remaining contact alive: there is no new pointerdown.
+      panStartRef.current = t.scale > MIN_SCALE + 0.01 ? { point, x: t.x, y: t.y } : null
+      movedRef.current = true
+      lastTapRef.current = null
+    }
     if (pointersRef.current.size < 2) pinchStartRef.current = null
     if (pointersRef.current.size === 0) {
       panStartRef.current = null

@@ -34,6 +34,15 @@ assert.match(translated.html, /const hello = 1/)
 assert.doesNotMatch(translated.html, /译:const hello/)
 assert.match(translated.html, /src="cover.jpg"/)
 
+const labeled = await service.translateArticle(
+  'Reference',
+  '<p>Main paragraph</p><h5>Small heading</h5><dl><dt>Label</dt><dd>Definition</dd></dl>',
+  { sourceLanguage: 'en', targetLanguage: 'zh-Hans', displayMode: 'compare' },
+)
+assert.match(labeled.html, /译:Small heading/)
+assert.match(labeled.html, /译:Label/)
+assert.match(labeled.html, /译:Definition/)
+
 const compared = await service.translateArticle(
   'A useful title',
   '<p>Hello <strong>world</strong>.</p><blockquote><p>Quoted text</p></blockquote><pre><span>const hello = 1</span></pre>',

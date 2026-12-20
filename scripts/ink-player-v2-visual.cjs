@@ -9,18 +9,19 @@ const chrome = process.env.CHROME_PATH ||
 const port = 9241
 const previewPort = Number(process.env.INK_PLAYER_PREVIEW_PORT || 5179)
 const evidenceDir = path.resolve('evidence/ink-player-v2')
+fs.mkdirSync(evidenceDir,{recursive:true})
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ink-player-v2-cdp-'))
 const args = ['--headless=new', '--disable-gpu', '--disable-extensions', '--no-first-run',
   '--remote-allow-origins=*', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
   '--window-size=1280,900', 'about:blank']
 const child = spawn(chrome, args, { stdio:'ignore' })
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
-async function connect() {
+async function connect(targetId) {
   let target
   for (let attempt=0; attempt<35; attempt++) {
     try {
       const response=await fetch(`http://127.0.0.1:${port}/json/list`)
-      target=(await response.json()).find(item=>item.type==='page')
+      target=(await response.json()).find(item=>item.type==='page' && (!targetId || item.id===targetId))
       if(target) break
     } catch {}
     await pause(200)
@@ -45,7 +46,18 @@ async function connect() {
   return {send,close:()=>ws.close()}
 }
 async function main(){
-  const {send,close}=await connect()
+  let {send,close}=await connect()
+  // Chromium can retain synthetic pinch contacts across Page.navigate. On
+  // Edge the next page received neither pointerdown nor pointermove. Keep all
+  // post-pinch assertions in the same scene, isolate the next fixture target.
+  async function nextGestureScene() {
+    await send('Page.navigate',{url:'about:blank'})
+    const {targetId}=await send('Target.createTarget',{url:'about:blank'})
+    close()
+    ;({send,close}=await connect(targetId))
+    await send('Page.enable')
+    await send('Runtime.enable')
+  }
   await send('Page.enable')
   await send('Runtime.enable')
   async function evaluate(expression) {
@@ -59,8 +71,10 @@ async function main(){
     await pause(160)
     await send('Page.navigate',{url:`http://127.0.0.1:${previewPort}/scripts/fixtures/ink-player-v2/preview.html?scene=${scene}`})
     let ready = false
-    for (let probe = 0; probe < 35; probe++) {
-      ready = await evaluate(`location.search.includes('scene=${scene}') && Boolean(document.querySelector('[data-video-stage] video'))`)
+    for (let probe = 0; probe < 280; probe++) {
+      ready = await evaluate(`location.search.includes('scene=${scene}') &&
+        document.querySelector('[data-video-stage] video')?.readyState >= 1 &&
+        ('${scene}' !== 'floating' || Boolean(document.querySelector('[data-floating-video-window] .ink-player-more-control')))`)
       if (ready) break
       await pause(250)
     }
@@ -86,6 +100,49 @@ async function main(){
     await pause(550)
   }
   try{
+    // DOM presence is insufficient: overflow:hidden used to crop the first rates
+    // and the whole mini-player action row out of the actual hit test surface.
+    const touchControl = async selector => {
+      const point=await evaluate('('+((selector)=>{
+        const el=document.querySelector(selector)
+        if (!el) return null
+        const scrollArea=el.closest('.ink-player-option-items, .ink-player-panel-items')
+        if (scrollArea) el.scrollIntoView({block:'nearest'})
+        const r=el.getBoundingClientRect(),stage=el.closest('[data-video-stage]').getBoundingClientRect()
+        const x=r.x+r.width/2,y=r.y+r.height/2
+        if (r.width<24 || r.height<24 || r.left<stage.left-1 || r.top<stage.top-1 ||
+            r.right>stage.right+1 || r.bottom>stage.bottom+1 || !el.contains(document.elementFromPoint(x,y))) return null
+        return {x,y}
+      }).toString()+')('+JSON.stringify(selector)+')')
+      if(!point)throw new Error('Unreachable control: '+selector)
+      await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...point,id:1}]})
+      await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await pause(320)
+    }
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+    for(const width of [320,393]) {
+      await setup(width,780)
+      await touchControl('button[aria-label="播放速度"]')
+      await screenshot('rate-'+width)
+      await touchControl('.ink-player-rate-menu button:first-child')
+      if(await evaluate("document.querySelector('video').playbackRate")!==.75)throw new Error('First rate was not applied')
+      await touchControl('button[aria-label="播放速度"]')
+      await touchControl('.ink-player-rate-menu button:last-child')
+      if(await evaluate("document.querySelector('video').playbackRate")!==2)throw new Error('Last rate was not applied')
+    }
+    await setup(320,780,'floating')
+    await pause(500)
+    await evaluate("window.inkOriginal=document.querySelector('video');window.inkOriginal.currentTime=8;true")
+    await touchControl('[data-video-compact] [aria-label="静音"]')
+    if(!await evaluate("window.inkOriginal.muted"))throw new Error('Floating mute was not applied')
+    await touchControl('[data-video-compact] [aria-label="更多操作"]')
+    await screenshot('floating-more-320')
+    await touchControl('.ink-player-option-items [aria-label="前进 15 秒"]')
+    if(!await evaluate("window.inkOriginal.currentTime>22"))throw new Error('Floating seek was not applied')
+    await touchControl('[data-video-compact] [aria-label="全屏"]')
+    await touchControl('[data-video-fullscreen] [aria-label="退出全屏"]')
+    if(!await evaluate("document.querySelector('[data-video-compact] video')===window.inkOriginal && window.inkOriginal.muted && window.inkOriginal.currentTime>22"))throw new Error('Fullscreen lost floating media state')
+    await send('Emulation.setTouchEmulationEnabled',{enabled:false})
     await setup(393,852)
     await screenshot('mobile-inline-cdp')
     await click('button[aria-label="全屏"]')
@@ -159,6 +216,7 @@ async function main(){
         throw new Error('Floating restore/close controls are not both accessible at the right edge')
       }
     }
+    await nextGestureScene()
     await setup(1180,850,'floating')
     await verifyFloatingActions()
     await screenshot('floating-cdp')
@@ -187,7 +245,7 @@ async function main(){
     await miniTouch('touchStart',[miniPt(1,.23,.45)])
     await miniTouch('touchMove',[miniPt(1,.23,.70)])
     const brightness = JSON.parse(await miniHud())
-    if(brightness?.type !== 'brightness' || !brightness.visible || brightness.height < 15)throw new Error('Mini-player brightness gesture/HUD unavailable')
+    if(brightness?.type !== 'brightness' || !brightness.visible || brightness.height < 15)throw new Error('Mini-player brightness gesture/HUD unavailable '+JSON.stringify(brightness))
     await screenshot('mobile-floating-brightness-cdp')
     await miniTouch('touchEnd',[])
     await pause(650)
@@ -261,6 +319,56 @@ async function main(){
     const sourcePanel = await evaluate("Boolean(document.querySelector('[data-ink-player-source-sheet]'))")
     if (!sourcePanel) throw new Error('Standalone source panel not available')
     await screenshot('standalone-sources-cdp')
+    // Exercise the original opener, not a detached More item, on return.
+    const key = async (key, windowsVirtualKeyCode) => {
+      for (const type of ['keyDown','keyUp']) await send('Input.dispatchKeyEvent',{type,key,windowsVirtualKeyCode})
+      await pause(65)
+    }
+    await nextGestureScene()
+    await setup(320,740,'floating')
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+    await evaluate("document.querySelector('.ink-player-more-control').focus()")
+    await key(' ',32)
+    await key('Tab',9)
+    await key('Tab',9)
+    if (!await evaluate("document.activeElement.getAttribute('aria-label')==='播放速度'")) throw new Error('More dialog Tab order')
+    await key(' ',32)
+    if (!await evaluate("document.activeElement.matches('.ink-player-options[aria-label=\"播放速度\"]')")) throw new Error('Speed panel lost focus')
+    await key('Escape',27)
+    if (!await evaluate("document.activeElement.matches('.ink-player-more-control')")) throw new Error('More opener lost focus')
+    await evaluate("document.querySelector('video').muted=true;document.querySelector('video').play()")
+    await pause(2900)
+    if (!await evaluate("document.querySelector('[data-floating-chrome=shown]')!==null")) throw new Error('Focused controls hidden while playing')
+    await evaluate("document.querySelector('video').pause();document.querySelector('.floating-video-resize').focus()")
+    for(let i=0;i<6;i++) await key('ArrowLeft',37)
+    await pause(200)
+    const drag = async (selector, steps, cancel=false) => {
+      const {x,y,width,height}=await evaluate(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`)
+      for (const [i,[dx,dy]] of steps.entries()) {
+        await send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{id:1,x:x+width*dx,y:y+height*dy}]})
+        await pause(65)
+      }
+      await send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]})
+      await pause(300)
+    }
+    await drag('.ink-seek',[[.1,.5],[.6,.5]])
+    const time=await evaluate("document.querySelector('video').currentTime")
+    if (time<30) throw new Error('Timeline drag failed')
+    await drag('.ink-seek',[[.2,.5],[.3,.5]],true)
+    if (await evaluate("document.querySelector('video').currentTime")!==time) throw new Error('Cancelled drag committed a seek')
+    await evaluate("document.querySelector('.ink-seek').focus()")
+    await key('Home',36)
+    await key('ArrowRight',39)
+    if (!await evaluate("document.querySelector('video').currentTime===.05")) throw new Error('Keyboard seeking failed')
+    await touchControl('.ink-player-more-control')
+    await drag('.ink-player-option-items',[.9,.7,.5,.3,.1].map(y=>[.32,y]))
+    if (!await evaluate("document.querySelector('.ink-player-option-items').scrollTop>0")) throw new Error('Small window options cannot scroll')
+    await screenshot('floating-more-scrolled')
+    await touchControl('.ink-player-more button:last-child')
+    if (!await evaluate("Boolean(document.querySelector('[data-ink-player-source-sheet]'))")) throw new Error('Floating media sources inaccessible')
+    await touchControl('.ink-player-sheet-close')
+    if (await evaluate("Boolean(document.querySelector('[data-ink-player-source-sheet]'))")) throw new Error('Floating media sources did not close')
+
   }finally{close()}
 }
 main().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>{

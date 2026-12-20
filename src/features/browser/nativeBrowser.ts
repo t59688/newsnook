@@ -5,6 +5,7 @@ import type { BrowserContext } from './browserPrivacy'
 import type { BrowserImageSnapshot, BrowserImageLoadRequest, BrowserImageData, BrowserImageCancelRequest } from './browserImages'
 
 export interface BrowserState {
+  documentId?: string
   url: string | null
   tabId?: number
   title?: string

@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { memo, useState } from 'react'
 import {
   Bookmark,
+  BookOpen,
   ChevronDown,
-  Coffee,
   History,
   Info,
   Newspaper,
@@ -40,6 +40,7 @@ interface Props {
   hasUpdate?: boolean
   presetSwitcher?: Omit<PresetSwitcherProps, 'variant'>
   onNavigateHome: () => void
+  onNavigateBooks: () => void
   onNavigateLater: () => void
   onNavigateHistory: () => void
   onNavigateSettings: () => void
@@ -61,8 +62,6 @@ interface Props {
   /** 信源区折叠态；配合 onToggleSourcesCollapsed 提供折叠开关。 */
   sourcesCollapsed?: boolean
   onToggleSourcesCollapsed?: () => void
-  /** 提供时底部工具条插入「打赏」快捷 chip（抽屉与桌面侧栏同构）。 */
-  onOpenSupport?: () => void
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -83,6 +82,7 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   presetSwitcher,
   drawerScenesEntry,
   onNavigateHome,
+  onNavigateBooks,
   onNavigateLater,
   onNavigateHistory,
   onNavigateSettings,
@@ -93,9 +93,9 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   sourceFilter,
   sourcesCollapsed = false,
   onToggleSourcesCollapsed,
-  onOpenSupport,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
+  const isBooksActive = activeTab === 'books' && !settingsRouteName
   const isLaterActive = settingsRouteName === 'later'
   const isHistoryActive = settingsRouteName === 'history'
   const isAboutBranch =
@@ -197,6 +197,24 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               </li>
             )}
 
+            <li>
+              <button
+                type="button"
+                onClick={onNavigateBooks}
+                aria-current={isBooksActive ? 'page' : undefined}
+                className={`group flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-left transition-all duration-200 ${
+                  isBooksActive
+                    ? 'bg-ink-raised text-paper font-medium shadow-xs border border-haze'
+                    : 'text-paper-muted hover:bg-ink-raised/50 hover:text-paper'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <BookOpen size={16} strokeWidth={isBooksActive ? 2 : 1.6} className={isBooksActive ? 'text-cinnabar-fg' : 'text-paper-faint'} />
+                  <span className="text-[13.5px] tracking-wide">书架</span>
+                </span>
+                {isBooksActive && <span className="h-1.5 w-1.5 rounded-full bg-cinnabar" aria-hidden />}
+              </button>
+            </li>
             <li>
               <button
                 type="button"
@@ -461,18 +479,6 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               {schemeLabel}·{resolvedTheme === 'dark' ? '墨' : '纸'}
             </span>
           </button>
-
-          {/* 快捷打赏：朱砂 chip 在全中性工具行里标识「支持」动作 */}
-          {onOpenSupport && (
-            <button
-              type="button"
-              onClick={onOpenSupport}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/20 active:scale-[0.97]"
-            >
-              <Coffee size={12} strokeWidth={1.8} aria-hidden />
-              打赏
-            </button>
-          )}
 
           {/* 关于有所闻 */}
           <button

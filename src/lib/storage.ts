@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 
+import { SOURCE_GROUPS } from '../sources/registry/model'
 import { log } from './logger'
 import type { Article } from './types'
 
@@ -52,6 +53,12 @@ const BOOTSTRAP_MIRROR_KEYS = [
 /** 阅读位置：条目多但每条很小，只落 localStorage，避免每次滚动都写原生 Preferences */
 export const READING_POSITION_KEY = 'reading-pos'
 
+// A failed hydrate must not confer authority on a missing or stale local mirror.
+const unavailable = new Set<string>()
+const collectionKeys = new Set(['read', 'later-items'])
+const replacements = new Map<string, number>()
+const pendingMirrors = new Map<string, Promise<void>>()
+
 function reportNativeStorageError(operation: string, error: unknown): void {
   log.storage.warn(`Native Preferences ${operation} failed`, error)
 }
@@ -87,11 +94,16 @@ export async function hydrateNativeStorage(): Promise<void> {
   try {
     await Promise.all(
       [...BOOTSTRAP_MIRROR_KEYS.map(key => PREFIX + key), WIKI_SETTINGS_STORAGE_KEY].map(async (storageKey) => {
+        const current = storageKey === PREFIX + 'later-items' ? laterGeneration() : null
         try {
           const { value } = await Preferences.get({ key: storageKey })
-          if (value === null) return
-          localStorage.setItem(storageKey, value)
+          if (current && !current()) return
+          if (value !== null) localStorage.setItem(storageKey, value)
+          else if (current) backfillLegacyLater(storageKey)
+          unavailable.delete(storageKey)
         } catch (error) {
+          if (current && !current()) return
+          if (collectionKeys.has(storageKey.slice(PREFIX.length))) unavailable.add(storageKey)
           reportNativeStorageError(`hydrate ${storageKey}`, error)
         }
       }),
@@ -129,9 +141,18 @@ interface WriteOptions {
 
 function mirrorToNative(storageKey: string, serialized: string): Promise<void> | null {
   if (!useNativePreferences) return null
-  return Preferences.set({ key: storageKey, value: serialized }).catch((error: unknown) => {
+  const send = () => Preferences.set({ key: storageKey, value: serialized }).catch((error: unknown) => {
     reportNativeStorageError('write', error)
   })
+  if (!collectionKeys.has(storageKey.slice(PREFIX.length))) return send()
+  // A replacement must also follow writes already dispatched to the bridge.
+  const previous = pendingMirrors.get(storageKey)
+  const next = previous ? previous.then(send) : send()
+  pendingMirrors.set(storageKey, next)
+  void next.finally(() => {
+    if (pendingMirrors.get(storageKey) === next) pendingMirrors.delete(storageKey)
+  })
+  return next
 }
 
 export function saveWikiSettingsValue(settings: unknown): void {
@@ -390,6 +411,11 @@ export async function writeRestoredKeys(entries: [string, unknown][]): Promise<v
     try {
       const serialized = JSON.stringify(value)
       localStorage.setItem(storageKey, serialized)
+      if (collectionKeys.has(key)) {
+        unavailable.delete(storageKey)
+        replacements.set(key, (replacements.get(key) ?? 0) + 1)
+        pendingIdSets.delete(key)
+      }
       if (key === READING_POSITION_KEY) return
       const pending = mirrorToNative(storageKey, serialized)
       if (pending) mirrored.push(pending)
@@ -429,34 +455,93 @@ function compactCachedArticle(article: Article): Article {
   return metadata
 }
 
+/** A syntactically valid cache can still contain unusable rows. Restore each
+ * independently so one malformed item cannot abort the first React render. */
+function decodeListArticle(raw: unknown): Article | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const item = raw as Partial<Article>
+  if (typeof item.id !== 'string' || !item.id || typeof item.title !== 'string' ||
+      typeof item.summary !== 'string' || typeof item.publishedAt !== 'number' ||
+      !Number.isFinite(new Date(item.publishedAt).getTime()) || typeof item.hasRealDate !== 'boolean' ||
+      typeof item.sourceId !== 'string' || !item.sourceId ||
+      typeof item.sourceName !== 'string' || typeof item.sourceLabel !== 'string' ||
+      typeof item.sourceGroup !== 'string' || !Object.prototype.hasOwnProperty.call(SOURCE_GROUPS, item.sourceGroup) ||
+      typeof item.originUrl !== 'string') return null
+
+  return cleanArticleMetadata(item as Article)
+}
+
+function cleanArticleMetadata(item: Article): Article {
+  const article = compactCachedArticle(item)
+  for (const key of ['image', 'audioUrl', 'videoUrl', 'neteaseDocId'] as const) {
+    if (article[key] !== undefined && typeof article[key] !== 'string') delete article[key]
+  }
+  if (article.contentType !== undefined && article.contentType !== 'article' && article.contentType !== 'video') {
+    delete article.contentType
+  }
+  const evidence = article.feedBodyEvidence
+  if (evidence !== undefined && evidence !== 'declared' && evidence !== 'structured' && evidence !== 'teaser' && evidence !== 'unknown') {
+    delete article.feedBodyEvidence
+  }
+  return article
+}
+
+function decodeListPaging(raw: unknown): CachedPagingMeta | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const value = raw as Partial<CachedPagingMeta>
+  const paging: CachedPagingMeta = {}
+  if (typeof value.nextUrl === 'string') paging.nextUrl = value.nextUrl
+  if (typeof value.cursor === 'string') paging.cursor = value.cursor
+  if (typeof value.sourceVersion === 'string') paging.sourceVersion = value.sourceVersion
+  if (typeof value.page === 'number' && Number.isSafeInteger(value.page) && value.page >= 0) paging.page = value.page
+  if (typeof value.exhausted === 'boolean') paging.exhausted = value.exhausted
+  return paging
+}
+
+function readListCache(key: string, cleanInvalid = false): CachedList | null {
+  const raw = readRaw(key)
+  if (!raw) return null
+  let entry: { at?: unknown; items?: unknown; paging?: unknown } | null
+  try {
+    entry = JSON.parse(raw)
+  } catch {
+    entry = null
+  }
+  if (typeof entry?.at !== 'number' || !Number.isFinite(new Date(entry.at).getTime()) ||
+      !Array.isArray(entry.items) || !entry.items.length) {
+    if (cleanInvalid) removeKeys([key])
+    return null
+  }
+  if (Date.now() - entry.at > LIST_CACHE_MAX_AGE) {
+    removeKeys([key])
+    return null
+  }
+
+  const items: Article[] = []
+  let compact = false
+  for (const rawItem of entry.items) {
+    const item = decodeListArticle(rawItem)
+    if (!item) continue
+    items.push(item)
+    if (rawItem.contentHtml) compact = true
+  }
+  if (!items.length) {
+    if (cleanInvalid) removeKeys([key])
+    return null
+  }
+  const paging = decodeListPaging(entry.paging)
+  // Only the existing maintenance pass may rewrite a mixed list with invalid records.
+  if (compact && (cleanInvalid || items.length === entry.items.length)) {
+    write(key, { at: entry.at, items, paging }, { localOnly: true })
+  }
+  return { items, cachedAt: entry.at, paging }
+}
+
 /**
  * 弱网优先出内容：只要没超过可用期就返回缓存，同时后台照常尝试刷新。
  */
 export function loadCachedList(sourceId: string): CachedList | null {
-  const entry = read<{ at: number; items: Article[]; paging?: CachedPagingMeta } | null>(
-    `${LIST_CACHE_PREFIX}${sourceId}`,
-    null,
-  )
-  if (!entry?.items?.length) return null
-
-  const age = Date.now() - entry.at
-  if (age > LIST_CACHE_MAX_AGE) {
-    removeKeys([`${LIST_CACHE_PREFIX}${sourceId}`])
-    return null
-  }
-
-  // 旧版本会把 Feed 全文一起放进列表缓存。读取时原位压缩，
-  // 避免几十个来源的大段 HTML 挤占 Android WebView 的 DOM Storage 配额。
-  const items = entry.items.map(compactCachedArticle)
-  if (entry.items.some((item) => Boolean(item.contentHtml))) {
-    write(
-      `${LIST_CACHE_PREFIX}${sourceId}`,
-      { at: entry.at, items, paging: entry.paging },
-      { localOnly: true },
-    )
-  }
-
-  return { items, cachedAt: entry.at, paging: entry.paging }
+  return readListCache(LIST_CACHE_PREFIX + sourceId)
 }
 
 const scheduleTask =
@@ -480,15 +565,53 @@ export function saveCachedArticles(
   })
 }
 
+// Absent is a healthy empty collection. Never treat unreadable storage, a
+// truncated value, or a non-array as ownership of an empty collection.
+function readCollection(key: string): unknown[] | null {
+  const storageKey = PREFIX + key
+  if (unavailable.has(storageKey)) return null
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw === null) return []
+    const value: unknown = JSON.parse(raw)
+    return Array.isArray(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+export function loadIdSetSnapshot(key: 'later' | 'read') {
+  const rows = readCollection(key)
+  const ids = rows?.filter(validId) ?? []
+  return { items: new Set(ids), readable: rows !== null, complete: ids.length === rows?.length, revision: replacements.get(key) ?? 0 }
+}
+
 export function loadIdSet(key: 'later' | 'read'): Set<string> {
-  return new Set(read<string[]>(key, []))
+  return loadIdSetSnapshot(key).items
 }
 
 let saveIdSetTimer: ReturnType<typeof setTimeout> | null = null
-const pendingIdSets = new Map<string, string[]>()
+const pendingIdSets = new Map<string, unknown[]>()
 
-export function saveIdSet(key: 'later' | 'read', ids: Set<string>): void {
-  pendingIdSets.set(key, [...ids].slice(-500))
+export function saveIdSet(key: 'later' | 'read', ids: Set<string>, initial?: ReturnType<typeof loadIdSetSnapshot>): void {
+  if (initial && (!initial.readable || initial.revision !== (replacements.get(key) ?? 0))) return
+  let list: unknown[] = ids === initial?.items ? [...ids] : [...ids].slice(-500)
+  if (initial && !initial.complete) {
+    if (ids === initial.items) return
+    const original = readCollection(key)
+    if (!original) return
+    // This channel only appends. Merge the new IDs into what still exists,
+    // never recreate or discard an unrelated record from our initial subset.
+    const merged = new Set(original.filter(validId))
+    for (const id of ids) if (!initial.items.has(id)) merged.add(id)
+    list = [...merged].slice(-500)
+    for (const value of original) if (!validId(value)) list.push(value)
+  }
+  pendingIdSets.set(key, list)
   if (saveIdSetTimer) return
   saveIdSetTimer = setTimeout(() => {
     saveIdSetTimer = null
@@ -499,17 +622,126 @@ export function saveIdSet(key: 'later' | 'read', ids: Set<string>): void {
   }, 250)
 }
 
-export function loadLaterArticles(): Article[] {
-  const stored = read<Article[]>('later-items', [])
-  const items = stored.map(compactCachedArticle)
-  if (stored.some((item) => Boolean(item.contentHtml))) write('later-items', items)
-  return items
+// Unlike the feed cache, v1 user backups allow just an ID and title. Keep
+// these usable for offline body lookup without inventing an upstream URL.
+function isSavedRow(raw: unknown): raw is Partial<Article> & Pick<Article, 'id' | 'title'> {
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw) &&
+    validId((raw as Partial<Article>).id) && typeof (raw as Partial<Article>).title === 'string'
 }
 
-export function saveLaterArticles(items: Article[]): void {
-  const compactItems = items.slice(0, 100).map(compactCachedArticle)
+function restoreLegacyArticle(row: Partial<Article> & Pick<Article, 'id' | 'title'>): Article {
+  const validDate = typeof row.publishedAt === 'number' && Number.isFinite(new Date(row.publishedAt).getTime())
+  return cleanArticleMetadata({
+    ...row,
+    summary: typeof row.summary === 'string' ? row.summary : '',
+    publishedAt: validDate ? row.publishedAt! : 0,
+    hasRealDate: validDate && row.hasRealDate === true,
+    sourceId: typeof row.sourceId === 'string' ? row.sourceId : '',
+    sourceName: typeof row.sourceName === 'string' ? row.sourceName : '',
+    sourceLabel: typeof row.sourceLabel === 'string' ? row.sourceLabel : '',
+    sourceGroup: typeof row.sourceGroup === 'string' && Object.prototype.hasOwnProperty.call(SOURCE_GROUPS, row.sourceGroup)
+      ? row.sourceGroup : 'custom',
+    originUrl: typeof row.originUrl === 'string' ? row.originUrl : '',
+  })
+}
+
+/** Unlike list snapshots, v1 bodies can carry legacy HTML. Recover optional
+ * fields only after verifying the identity associated with the storage key. */
+export function restoreDurableArticle(raw: unknown, articleId: string): Article | null {
+  if (!isSavedRow(raw) || raw.id !== articleId) return null
+  const article = decodeListArticle(raw) ?? restoreLegacyArticle(raw)
+  if (typeof raw.contentHtml === 'string') article.contentHtml = raw.contentHtml
+  return article
+}
+
+export function decodeLaterRows(rows: unknown[] | null) {
+  const items: Article[] = []
+  let complete = rows !== null
+  let exportable = complete
+  for (const row of rows ?? []) {
+    if (!isSavedRow(row)) {
+      complete = exportable = false
+      continue
+    }
+    const canonical = decodeListArticle(row)
+    const item = canonical ?? restoreLegacyArticle(row)
+    items.push(item)
+    if (!canonical) complete = false
+    // Defaults for omitted legacy fields are safe for export. A value actually
+    // dropped or repaired is not a complete backup of the user's data.
+    for (const key of Object.keys(row) as (keyof Article)[]) {
+      if (key === 'contentHtml' && typeof row[key] === 'string') continue
+      if (row[key] !== item[key]) complete = exportable = false
+    }
+  }
+  return { items, complete, exportable, readable: rows !== null }
+}
+
+// A restore can replace the list before the old App unmounts. That instance
+// no longer owns the persisted list, pending body fetches, or the pin index.
+function laterGeneration() {
+  const revision = replacements.get('later-items') ?? 0
+  return () => revision === (replacements.get('later-items') ?? 0)
+}
+
+// Only an explicitly missing native list needs backfill. Complete lists use
+// the usual idle save; legacy metadata must round-trip without added defaults.
+function backfillLegacyLater(storageKey: string): void {
+  const raw = readRaw('later-items')
+  if (!raw) return
+  let rows: unknown
+  try {
+    rows = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (!Array.isArray(rows)) return
+  const { complete, exportable } = decodeLaterRows(rows)
+  if (!complete && exportable && rows.every(row => !('contentHtml' in row))) {
+    void mirrorToNative(storageKey, raw)
+  }
+}
+
+export function loadLaterSnapshot() {
+  return { ...decodeLaterRows(readCollection('later-items')), isCurrent: laterGeneration() }
+}
+
+export function loadLaterArticles(): Article[] {
+  return loadLaterSnapshot().items
+}
+
+/** A partial collection must remain partial across restarts. Edit just the
+ * requested row in place; never rewrite the visible subset as the entire list. */
+export function editPartialLater(initial: ReturnType<typeof loadLaterSnapshot>, id: string, added?: Article): boolean {
+  const key = 'later-items'
+  if (!initial.readable || !initial.isCurrent()) return false
+  const rows = readCollection(key)
+  if (!rows) return false
+  const next: unknown[] = added ? [compactCachedArticle(added)] : []
+  let count = next.length
+  for (const row of rows) {
+    if (isSavedRow(row)) {
+      if (row.id === id) continue
+      if (added && ++count > 100) continue
+    }
+    next.push(row)
+  }
+  try {
+    const serialized = JSON.stringify(next)
+    localStorage.setItem(PREFIX + key, serialized)
+    void mirrorToNative(PREFIX + key, serialized)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function saveLaterArticles(items: Article[], initial?: ReturnType<typeof loadLaterSnapshot>): void {
+  if (initial && !initial.complete) return
+  const isCurrent = initial?.isCurrent ?? laterGeneration()
+  const compactItems = (items === initial?.items ? items : items.slice(0, 100)).map(compactCachedArticle)
   scheduleTask(() => {
-    write('later-items', compactItems)
+    if (isCurrent()) write('later-items', compactItems)
   })
 }
 
@@ -518,34 +750,6 @@ export function clearListCache(): void {
 }
 
 export function listCacheStats(): { count: number; bytes: number } {
-  const keys = listKeys(LIST_CACHE_PREFIX).filter((key) => {
-    const raw = readRaw(key)
-    if (!raw) return false
-    try {
-      const entry = JSON.parse(raw) as {
-        at?: number
-        items?: Article[]
-        paging?: CachedPagingMeta
-      }
-      const valid =
-        typeof entry.at === 'number' &&
-        Array.isArray(entry.items) &&
-        entry.items.length > 0 &&
-        Date.now() - entry.at <= LIST_CACHE_MAX_AGE
-      if (!valid) {
-        removeKeys([key])
-      } else if (entry.items!.some((item) => Boolean(item.contentHtml))) {
-        write(
-          key,
-          { at: entry.at, items: entry.items!.map(compactCachedArticle), paging: entry.paging },
-          { localOnly: true },
-        )
-      }
-      return valid
-    } catch {
-      removeKeys([key])
-      return false
-    }
-  })
+  const keys = listKeys(LIST_CACHE_PREFIX).filter((key) => readListCache(key, true))
   return { count: keys.length, bytes: bytesOfKeys(keys) }
 }

@@ -1,6 +1,6 @@
 /**
  * GitHub 标记：lucide-react 当前版本不导出该图标，与其余线性图标同笔画规格
- * （stroke 1.75 / currentColor），供关于页与打赏卡片共用。
+ * （stroke 1.75 / currentColor），供关于页展示项目仓库。
  */
 export function GithubMark({ size = 18, className = '' }: { size?: number; className?: string }) {
   return (

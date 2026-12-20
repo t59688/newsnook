@@ -7,6 +7,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 export interface SecureStorePlugin {
   set(options: { key: string; value: string }): Promise<void>
   get(options: { key: string }): Promise<{ value: string | null }>
+  getMany(options: { keys: string[] }): Promise<{ values: Record<string, string> }>
   remove(options: { key: string }): Promise<void>
 }
 

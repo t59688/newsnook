@@ -5,8 +5,8 @@ import {
   DEFERRED_LOAD_TIMEOUT_MS,
   DEFERRED_SRC_ATTR,
   type DeferredHostPhase,
-} from '../lib/deferReaderMedia'
-import { classifyLoadedImage } from '../lib/normalizeImages'
+} from '../lib/deferredMediaState'
+import { classifyLoadedImage } from '../lib/imageRole'
 
 type ImageRetryState = {
   urls: string[]

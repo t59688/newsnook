@@ -1,3 +1,4 @@
+import {BrowserLoadProgress} from './BrowserLoadProgress'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronRight, Clock3, Copy,
@@ -19,7 +20,7 @@ import type { MediaResourceDescriptor } from '../mediaSniffer/types'
 import { ScriptManager } from './ScriptManager'
 import {
   addBrowserShortcut, compactRecentSites, moveBrowserShortcut, normalizeBrowserHost,
-  normalizeBrowserShortcuts, normalizeBrowserVisits, normalizeHiddenBrowserHosts,
+  normalizeBrowserShortcuts, normalizeBrowserVisits, normalizeHiddenBrowserHosts, pruneRetiredBrowserShortcut,
   removeSiteHistory, saveBrowserVisit, type BrowserShortcut, type BrowserVisit,
 } from './browserHistory'
 import { browserMediaResources, browserResourceTitle, browserResourceDetails, browserResourceTracks } from './browserMedia'
@@ -154,6 +155,14 @@ export function BrowserWorkspace({
   const registerBookmarkBack = useCallback((handler: () => boolean) => {bookmarkBackRef.current = handler}, [])
   const [hiddenHosts, setHiddenHosts] = useState(() => normalizeHiddenBrowserHosts(readBrowserList(BROWSER_KEYS.hiddenHosts)))
   const [shortcuts, setShortcuts] = useState(() => normalizeBrowserShortcuts(readBrowserList(BROWSER_KEYS.shortcuts)))
+  useEffect(() => {
+    const persisted = readBrowserList(BROWSER_KEYS.shortcuts)
+    const retained = pruneRetiredBrowserShortcut(persisted)
+    if (retained === persisted) return
+    try { writeBrowserPreference(BROWSER_KEYS.shortcuts, retained) } catch {
+      // A read-only store still receives the filtered list in this browser.
+    }
+  }, [])
   const [hideRecent, setHideRecent] = useState(() => readBrowserPreference(BROWSER_KEYS.hideRecent) === 'true')
   const [bottomAddress, setBottomAddress] = useState(() => readBrowserPreference(BROWSER_KEYS.addressPosition) !== 'top')
   const [search, setSearch] = useState<BrowserSearchChoice>(loadBrowserSearchEngine)
@@ -228,8 +237,6 @@ export function BrowserWorkspace({
   const clearPageFind = session.clearFind
   useEffect(() => {setFindOpen(false); clearPageFind()}, [current, session.state.tabId, clearPageFind])
   const active = /^https?:\/\//i.test(current)
-  const pageBehindStatusBar = bottomAddress && active && !covered && !playing
-    && !session.state.error && !session.state.retrying
   // Ink Player can float without stopping playback. Let the website resume
   // behind it; the native frame clips only the floating video's actual rect.
   // A player originating elsewhere must not close this browser's playback UI.
@@ -605,7 +612,7 @@ export function BrowserWorkspace({
     {bottomAddress && <BrowserMediaStrip count={discoveryCount} open={panel === 'media'} onOpen={openMediaPanel}/>}
     <div className="browser-toolbar-row flex h-14 items-center gap-0.5 px-1.5">
       <BrowserIconButton label="返回有所闻" onClick={close}><LogOut size={20} strokeWidth={1.8}/></BrowserIconButton>
-      <BrowserIconButton label="主页" className="browser-toolbar-compact-optional" disabled={session.pending} onClick={goHome}><Home size={20} strokeWidth={1.8}/></BrowserIconButton>
+      <BrowserIconButton label="主页" className="browser-toolbar-compact-optional browser-toolbar-home" disabled={session.pending} onClick={goHome}><Home size={20} strokeWidth={1.8}/></BrowserIconButton>
       <BrowserAddressBar active={active} current={current} privateMode={privateMode}
         mediaCount={discoveryCount} mediaTabId={session.state.tabId} mediaPage={currentMedia?.pageUrl}
         mediaPanelOpen={panel === 'media'} onOpenSite={() => openPanel('site')}
@@ -626,10 +633,7 @@ export function BrowserWorkspace({
       <BrowserIconButton label="网页工具" onClick={() => openPanel(panel === 'menu' ? null : 'menu')}><MoreHorizontal size={20} strokeWidth={1.8}/></BrowserIconButton>
     </div>
     {!bottomAddress && <BrowserMediaStrip count={discoveryCount} open={panel === 'media'} onOpen={openMediaPanel}/>}
-    {session.state.loading && <div role="progressbar" aria-label="网页加载进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={session.state.progress ?? 0}
-      className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-haze">
-      <div className="h-full bg-cinnabar transition-[width] duration-150" style={{width: Math.max(4, session.state.progress ?? 4) + '%'}}/>
-    </div>}
+    {session.state.loading && <BrowserLoadProgress state={session.state} meter={session.loadMeter}/>}
   </nav>
 
   return <div ref={workspace} tabIndex={-1} role="dialog" aria-label="NewsNook 网页浏览器" aria-modal="true"
@@ -643,7 +647,7 @@ export function BrowserWorkspace({
         event.currentTarget.dataset.focusInput = 'keyboard'
       }
     }}
-    style={{paddingTop:pageBehindStatusBar ? 0 : 'var(--sat)', paddingBottom:'var(--sab)'}}>
+    style={{paddingTop:'var(--sat)', backgroundColor:bottomAddress ? 'var(--color-ink)' : 'var(--color-ink-raised)', paddingBottom:'var(--sab)'}}>
     {!bottomAddress && toolbar}
     <div ref={viewport} data-browser-viewport className="relative min-h-0 flex-1 overflow-hidden bg-ink">
       {session.state.openingPopup && !active && !playing && <div role="status" className="flex h-full flex-col items-center justify-center gap-3 text-paper-muted">
@@ -684,7 +688,7 @@ export function BrowserWorkspace({
         </div>
       </div>}
     </div>
-    {agentOpen && <BrowserAgentPanel tabId={session.state.tabId} loading={session.state.loading} progress={session.state.progress}
+    {agentOpen && <BrowserAgentPanel tabId={session.state.tabId} loading={session.state.loading}
       tabs={session.tabs} sheetRef={agentSheetRef} minimized={agentMinimized} onMinimize={()=>setAgentMinimized(true)}
       onNeedAttention={()=>{setPanel(null);setSearchOpen(false);setAgentMinimized(false)}} onBusyChange={setAgentBusy}
       onOperatingChange={setAgentOperating}

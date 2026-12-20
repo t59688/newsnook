@@ -52,6 +52,9 @@ export function useReaderFontPinch({
   onCommitRef.current = onCommit
 
   useEffect(() => {
+    // TouchEvent.touches spans every target in the document. A finger that
+    // started in a modal (or before this reader was enabled) is not ours.
+    const ownedTouches = new Set<number>()
     const clearHudTimer = () => {
       if (!hudTimerRef.current) return
       window.clearTimeout(hudTimerRef.current)
@@ -66,6 +69,7 @@ export function useReaderFontPinch({
      */
     const resetInterruptedPinch = (updateUi = true) => {
       const hadPreview = previewRef.current != null
+      ownedTouches.clear()
       pointersRef.current.clear()
       startDistanceRef.current = 0
       startScaleRef.current = fontScaleRef.current
@@ -169,15 +173,27 @@ export function useReaderFontPinch({
       const points: Point[] = []
       for (let index = 0; index < touches.length; index += 1) {
         const touch = touches.item(index)
-        if (!touch || isExcludedTarget(touch.target)) continue
+        if (!touch || !ownedTouches.has(touch.identifier)) continue
         points.push({ x: touch.clientX, y: touch.clientY })
       }
       return points
     }
 
     const onTouchStart = (event: TouchEvent) => {
+      // A fresh one-finger start is an authoritative sequence boundary after
+      // WebView cancellation, including when a numeric identifier is reused.
+      if (event.touches.length === 1) {
+        if (pinchingRef.current) resetInterruptedPinch()
+        ownedTouches.clear()
+      }
+      for (let i = 0; i < event.changedTouches.length; i++) {
+        const touch = event.changedTouches.item(i)
+        if (touch?.target instanceof Element && element.contains(touch.target) && !isExcludedTarget(touch.target)) {
+          ownedTouches.add(touch.identifier)
+        }
+      }
       const points = activeTouchPoints(event.touches)
-      if (points.length !== 2) {
+      if (points.length !== 2 || event.touches.length !== 2) {
         if (pinchingRef.current) resetInterruptedPinch()
         return
       }
@@ -188,7 +204,7 @@ export function useReaderFontPinch({
     const onTouchMove = (event: TouchEvent) => {
       if (!pinchingRef.current) return
       const points = activeTouchPoints(event.touches)
-      if (points.length !== 2) {
+      if (points.length !== 2 || event.touches.length !== 2) {
         resetInterruptedPinch()
         return
       }
@@ -197,6 +213,10 @@ export function useReaderFontPinch({
     }
 
     const onTouchEnd = (event: TouchEvent) => {
+      for (let i = 0; i < event.changedTouches.length; i++) {
+        const touch = event.changedTouches.item(i)
+        if (touch) ownedTouches.delete(touch.identifier)
+      }
       if (!pinchingRef.current) return
       if (activeTouchPoints(event.touches).length < 2) endPinch()
     }

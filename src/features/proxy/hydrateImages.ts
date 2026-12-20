@@ -1,5 +1,4 @@
 import { Capacitor } from '@capacitor/core'
-import { parseHTML } from 'linkedom'
 
 import { getRuntimeProxyPrefs, nativeFetchBytes } from '../../lib/http'
 import { shouldAutoLoadMedia } from '../../lib/mediaLoadPolicy'
@@ -80,6 +79,7 @@ export async function hydrateNativeTunnelImages(
   if (!(await resolveAutoLoadMedia(options?.autoLoadMedia))) return html
   if (!Capacitor.isNativePlatform()) return html
 
+  const { parseHTML } = await import('linkedom')
   const { document } = parseHTML(`<div id="newsnook-hydrate">${html}</div>`)
   const root = document.getElementById('newsnook-hydrate')
   if (!root) return html

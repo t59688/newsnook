@@ -12,8 +12,11 @@ import { resolveProxyTransport } from '../../features/proxy/transport'
 import { getRuntimeProxyPrefs } from '../http'
 import { normalizeContentImages } from '../normalizeImages'
 import { sanitizeArticleHtml } from '../sanitize'
+import type { PublisherPreviewSource } from '../feedBodyEvidence'
 
-export type BodySource = 'feed' | 'feed-excerpt' | 'readability' | 'netease' | 'video' | 'blocked'
+export type { PublisherPreviewSource } from '../feedBodyEvidence'
+
+export type BodySource = 'feed' | 'feed-excerpt' | PublisherPreviewSource | 'readability' | 'netease' | 'video' | 'blocked'
 
 export interface ResolvedBody {
   contentHtml: string

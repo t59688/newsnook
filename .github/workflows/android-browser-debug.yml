@@ -64,7 +64,7 @@ jobs:
           npx tsx scripts/wiki-selection-ui.test.tsx
 
       - name: Build web assets
-        run: npm run build
+        run: npm run build:android-web
 
       - name: Sync Capacitor Android project
         run: npx cap sync android

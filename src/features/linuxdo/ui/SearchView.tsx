@@ -288,6 +288,7 @@ export function SearchView({
               ref={inputRef}
               autoFocus={!lastQuery}
               type="search"
+              data-search-clear="custom"
               enterKeyHint="search"
               aria-label="搜索 LinuxDO 社区"
               value={query}

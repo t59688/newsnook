@@ -116,8 +116,7 @@ try {
   assert.ok(document.querySelector('.wiki-sheet'), '正文外部点击监听不能错误关闭词条面板')
   await act(async () => { dismissTopHardwareBackLayer() })
   await act(async () => root.render(null))
-  await act(async () => root.render(<WikiSelectionLayer />))
-  await act(async () => window.dispatchEvent(new window.Event('newsnook:open-wiki-settings')))
+  await act(async () => root.render(<WikiSelectionLayer settingsRequest={1} />))
   assert.ok(document.querySelector('[aria-label="默认百科源：持久化测试百科"]'), '重新挂载后恢复查询面板选择的提供商')
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="关闭百科"]')!.click())
 

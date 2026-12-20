@@ -5,6 +5,8 @@
  */
 import { stripTags } from './htmlText'
 
+export type PublisherPreviewSource = 'publisher-preview' | 'publisher-login-preview' | 'publisher-paid-preview'
+
 export type FeedBodyEvidence = 'declared' | 'structured' | 'teaser' | 'unknown'
 export type FeedBodyField = 'content' | 'description' | 'summary'
 
@@ -89,9 +91,17 @@ export function shouldReplaceCachedBody(
     (feed.feedBodyEvidence === 'declared' || retainedLength < 80)
 }
 
-/** Only retry tentative text when it becomes stale or the network reconnects.
- * Keep the cached excerpt on screen during the attempt and on failure. */
+/** Keep the cached excerpt visible while checking for newly public content. */
 export const FEED_EXCERPT_RECHECK_MS = 10 * 60 * 1000
+export const PUBLISHER_PREVIEW_RECHECK_MS = 24 * 60 * 60 * 1000
+
+export function isPublisherPreviewSource(source: string | null): source is PublisherPreviewSource {
+  return source === 'publisher-preview' || source === 'publisher-login-preview' || source === 'publisher-paid-preview'
+}
+
+export function isCachedExcerptSource(source: string | null): source is 'feed-excerpt' | PublisherPreviewSource {
+  return source === 'feed-excerpt' || isPublisherPreviewSource(source)
+}
 
 export function shouldRecheckCachedExcerpt(
   bodySource: string,
@@ -99,14 +109,19 @@ export function shouldRecheckCachedExcerpt(
   now: number,
   reconnected = false,
 ): boolean {
-  return bodySource === 'feed-excerpt' && (reconnected ||
-    !Number.isFinite(savedAt) || now - savedAt >= FEED_EXCERPT_RECHECK_MS)
+  if (isPublisherPreviewSource(bodySource)) {
+    return Number.isFinite(savedAt) && now - savedAt >= PUBLISHER_PREVIEW_RECHECK_MS
+  }
+  return bodySource === 'feed-excerpt' &&
+    (reconnected || !Number.isFinite(savedAt) || now - savedAt >= FEED_EXCERPT_RECHECK_MS)
 }
 
 export function isExcerptUpgrade(
   priorHtml: string,
   result: { contentHtml: string; bodySource: string },
+  requireAdditionalText = false,
 ): boolean {
   if (!['feed', 'readability', 'netease'].includes(result.bodySource)) return false
-  return stripTags(result.contentHtml).length >= stripTags(priorHtml).length
+  const addedText = stripTags(result.contentHtml).length - stripTags(priorHtml).length
+  return requireAdditionalText ? addedText > 0 : addedText >= 0
 }

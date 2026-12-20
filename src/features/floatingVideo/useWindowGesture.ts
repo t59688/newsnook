@@ -29,8 +29,6 @@ export function useWindowGesture(rootRef: RefObject<HTMLDivElement | null>, slot
   // Viewport constraints affect presentation, not the user's preferred placement.
   // In particular, rotating into fullscreen must not overwrite the floating rect.
   const preferredRect = useRef(rect)
-  const hiddenRef = useRef(hidden)
-  hiddenRef.current = hidden
   const ratioRef = useRef(restoredRatio)
   const boundsRef = useRef(initialBounds)
   const frame = useRef<ReturnType<typeof requestAnimationFrame> | null>(null)
@@ -90,13 +88,15 @@ export function useWindowGesture(rootRef: RefObject<HTMLDivElement | null>, slot
     return () => window.clearTimeout(timer)
   }, [hidden, tip])
   useEffect(() => {
+    // Each inline player owns a dormant floating frame. Never insert a safe-area
+    // probe or force layout for those frames during a viewport transition.
+    if (hidden) return
     const sync = () => {
       boundsRef.current = readWindowBounds()
       const video = slotRef.current?.querySelector('video')
       if (video?.videoWidth && video.videoHeight) ratioRef.current = video.videoWidth / video.videoHeight
-      if (!hiddenRef.current) apply(preferredRect.current, false)
+      apply(preferredRect.current, false)
     }
-    sync()
     const observer = new ResizeObserver(sync)
     if (slotRef.current) observer.observe(slotRef.current)
     const root = rootRef.current
@@ -126,7 +126,7 @@ export function useWindowGesture(rootRef: RefObject<HTMLDivElement | null>, slot
       frame.current = null
       cancel()
     }
-  }, [apply, cancel, forgetPointer, rootRef, slotRef])
+  }, [apply, cancel, forgetPointer, hidden, rootRef, slotRef])
 
   const gesture = (resizing: boolean) => ({
     onPointerDown(event: PointerEvent<HTMLElement>) {

@@ -18,6 +18,7 @@ import { SecureStoreNative } from './native'
 export interface SecureStore {
   /** 是否落盘：内存实现为 false，调用方据此决定要不要做迁移/回填 */
   readonly persistent: boolean
+  getMany?(keys: string[]): Promise<Record<string, string | null>>
   get(key: string): Promise<string | null>
   set(key: string, value: string): Promise<void>
   remove(key: string): Promise<void>
@@ -50,6 +51,7 @@ export function createMemorySecureStore(): SecureStore {
 function createNativeSecureStore(): SecureStore {
   return {
     persistent: true,
+    getMany: async (keys) => (await SecureStoreNative.getMany({ keys })).values,
     get: async (key) => {
       try {
         const result = await SecureStoreNative.get({ key })

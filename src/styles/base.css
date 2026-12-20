@@ -1,3 +1,12 @@
+/* Opt in only when the containing surface or the field's own border indicates focus. */
+[data-field-focus]:focus { outline: none; }
+input[type='search'][data-search-clear='custom'] { -webkit-appearance: none; appearance: none; }
+input[type='search'][data-search-clear='custom']::-webkit-search-cancel-button,
+input[type='search'][data-search-clear='custom']::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
 /* 安全区变量：优先取 Android 原生注入的高度，回退取 CSS env() */
 /* Chrome < 79 不支持 max()，先给 fallback，再用 @supports 覆盖 */
 :root {
@@ -106,7 +115,7 @@
     cursor: pointer;
   }
 
-  :focus-visible {
+  :focus-visible:not([data-field-focus]) {
     outline: 2px solid var(--color-cinnabar-fg);
     outline-offset: 2px;
   }

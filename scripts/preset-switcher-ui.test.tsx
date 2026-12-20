@@ -29,6 +29,7 @@ let selected = ''
 let siteSelected = ''
 let browserOpenedUrl: string | undefined = undefined
 let browserOpenCalls = 0
+let bookshelfOpenCalls = 0
 
 const builtins = [
   { id: 'cn', name: '中国资讯', description: '国内要闻与公共议题', builtin: true, active: true },
@@ -39,7 +40,7 @@ const sites = [
   { id: 'linuxdo', name: 'Linux.do', description: '技术交流与开源分享', active: false },
 ]
 
-async function render(items = builtins, siteItems = sites, withBrowser = false) {
+async function render(items = builtins, siteItems = sites, withBrowser = false, withBookshelf = false) {
   await act(async () => {
     root.render(
       <PresetSwitcher
@@ -51,7 +52,8 @@ async function render(items = builtins, siteItems = sites, withBrowser = false) 
         onOpenBrowser={withBrowser ? (url) => { browserOpenCalls += 1; browserOpenedUrl = url } : undefined}
         siteItems={siteItems}
         onSelectSite={(id) => { siteSelected = id }}
-        variant="pill"
+        onOpenBookshelf={withBookshelf ? () => { bookshelfOpenCalls += 1 } : undefined}
+        variant={withBookshelf ? 'tabbar' : 'pill'}
       />,
     )
   })
@@ -76,7 +78,8 @@ try {
   await render()
   await click(document.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement)
 
-  assert.ok(document.body.textContent?.includes('切换布局'))
+  assert.ok(document.body.textContent?.includes('切换场景'))
+  assert.equal(document.querySelector('[aria-label="书架"]'), null, 'pill variants do not add a duplicate bookshelf')
   assert.ok(document.body.textContent?.includes('内置预设'))
   assert.ok(document.body.textContent?.includes('自定义'))
   assert.ok(document.body.textContent?.includes('社区入口'))
@@ -175,7 +178,9 @@ try {
 
   const searchSubmitBtn = document.querySelector('button[aria-label="进入浏览器搜索"]') as HTMLButtonElement
   assert.ok(searchSubmitBtn, 'search submit button should exist')
-  await click(searchSubmitBtn)
+  await act(async () => {
+    searchSubmitBtn.closest('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+  })
   assert.equal(browserOpenCalls, 1, 'submitting search query should invoke onOpenBrowser')
   assert.ok(browserOpenedUrl && browserOpenedUrl.includes('科技资讯') || browserOpenedUrl?.includes(encodeURIComponent('科技资讯')), 'search query should resolve to search engine URL')
   assert.equal(document.querySelector('[role="dialog"]'), null, 'submitting search should dismiss switcher')
@@ -202,6 +207,14 @@ try {
   })
   assert.equal(browserOpenedUrl, 'https://example.com/site')
 
+  await render(builtins, sites, true, true)
+  await click(document.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement)
+  const tools = document.querySelector('[data-scene-tools]')
+  assert.ok(tools, 'Android browser and books must share one compact tools row')
+  assert.ok(tools.querySelector('[data-scene-tool="browser"] input[aria-label="搜索或输入网址"]'))
+  assert.ok(tools.querySelector('[data-scene-tool="books"][aria-label="书架"]'))
+  await click(document.querySelector('button[aria-label="关闭"]') as HTMLButtonElement)
+
   // A callback can still be supplied by a caller on Web. It must never expose
   // controls for the native-only embedded browser, even in an Android browser.
   platform = 'web'
@@ -216,6 +229,13 @@ try {
   assert.ok(document.body.textContent?.includes('CMS 站点'), 'Web keeps CMS navigation')
   assert.ok(!document.body.textContent?.includes('社区入口'))
 
+  await render(builtins, sites, true, true)
+  await click(document.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement)
+  const presetBeforeBookshelf = selected
+  await click(document.querySelector('button[aria-label="书架"]') as HTMLButtonElement)
+  assert.equal(bookshelfOpenCalls, 1, 'Bookshelf is a direct scene shortcut')
+  assert.equal(selected, presetBeforeBookshelf, 'Bookshelf does not change the current preset')
+  assert.equal(document.querySelector('[role="dialog"]'), null, 'Bookshelf closes the scene sheet')
   console.log('preset-switcher-ui: ok')
 } finally {
   Capacitor.getPlatform = originalGetPlatform

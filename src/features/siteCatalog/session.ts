@@ -1,5 +1,5 @@
 import type { NewsSource } from '../../sources/registry'
-import { loadCatalogPage, type LoadCatalogOptions } from './service'
+import type { LoadCatalogOptions } from './service'
 import { catalogRequestKey } from './abilities/requestPlan'
 import { catalogSearchRequest } from './requests'
 import type { CatalogPage, CatalogRequest } from './types'
@@ -26,7 +26,11 @@ export class CatalogSession {
   private listeners = new Set<() => void>()
   private loader: (request: CatalogRequest, signal: AbortSignal) => Promise<CatalogPage>
   constructor(source: NewsSource, loader?: (request: CatalogRequest, signal: AbortSignal) => Promise<CatalogPage>, options: LoadCatalogOptions = {}) {
-    this.loader = loader ?? ((request, signal) => loadCatalogPage({ ...source, catalogProfile: this.snapshot.page?.profile ?? source.catalogProfile }, request, signal, options))
+    this.loader = loader ?? (async (request, signal) => {
+      const { loadCatalogPage } = await import('./service')
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+      return loadCatalogPage({ ...source, catalogProfile: this.snapshot.page?.profile ?? source.catalogProfile }, request, signal, options)
+    })
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private update(patch: Partial<CatalogSnapshot>) { this.snapshot = { ...this.snapshot, ...patch }; for (const listener of this.listeners) listener() }

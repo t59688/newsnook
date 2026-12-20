@@ -13,7 +13,9 @@ assert.doesNotMatch(app, /import\s+\{\s*resolveArticleBody\s*\}\s+from\s+['"]\.\
 assert.match(app, /import\(['"]\.\/lib\/resolveBody['"]\)/, 'Opening/prefetching a body must still load the real resolver')
 assert.doesNotMatch(app, /import\s+\{\s*WikiSelectionLayer\s*\}\s+from\s+['"]\.\/features\/wiki\/WikiSelectionLayer['"]/, 'Wiki HTML parser must not load as part of the home screen')
 assert.match(app, /const WikiSelectionLayer = lazy\(/, 'Load wiki only after first frame')
-assert.match(app, /wikiReady && \(\s*<Suspense fallback=\{null\}>\s*<WikiSelectionLayer \/>/, 'Wiki must still mount after the first frame')
+assert.match(app, /ordinaryAndroidHome && !backgroundReady/, 'Ordinary Android Home may postpone optional wiki, not the real feed')
+assert.match(app, /wikiReady \|\| wikiSettingsRequest > 0 \|\| Boolean\(reading\) \|\| Boolean\(activeSiteId\)/, 'Reader, community and explicit settings remain on demand')
+assert.match(app, /<WikiSelectionLayer settingsRequest=\{wikiSettingsRequest\}/, 'Explicit settings intent survives loading the lazy module')
 assert.doesNotMatch(usePrestore, /import\s+\{\s*syncPrestore/, 'Prestore syncing must not load the crawler before it starts')
 assert.match(usePrestore, /import\(['"]\.\/service['"]\)/, 'Active prestore sync must still load the real service')
 assert.doesNotMatch(bodyCache, /from\s+['"]\.\/resolveBody['"]/, 'Cached-body display must not pull in every crawler at cold startup')
@@ -24,3 +26,9 @@ assert.doesNotMatch(useFeeds, /^import\s+\{[^}]*parseSourcePayload[^}]*\}\s+from
 assert.match(useFeeds, /import\(['"]\.\.\/lib\/parseFeed['"]\)/, 'Network fetching must still load the actual parsers')
 assert.doesNotMatch(useFeeds, /from\s+['"]\.\.\/lib\/parseFeed['"]/, 'Do not load the entire parseFeed barrel for date/page helpers')
 console.log('Android cold-start import boundaries passed')
+
+const watch = source('src/features/sourceWatch/runtime.ts')
+assert.doesNotMatch(watch, /^import .* from ['"]\.\.\/\.\.\/lib\/sourceArticles['"]/m, 'Background watch must not eagerly pull the parser into home')
+
+const catalog = source('src/features/siteCatalog/session.ts')
+assert.doesNotMatch(catalog, /^import \{[^}]*loadCatalogPage[^}]*\} from ['"]\.\/service['"]/m, 'Creating the home catalog controller must not execute its crawler')

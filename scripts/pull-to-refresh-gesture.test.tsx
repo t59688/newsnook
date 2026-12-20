@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import React, { act, useRef } from 'react'
 import { parseHTML } from 'linkedom'
+import { useAnswerSwipe } from '../src/features/zhihu/content/useAnswerSwipe'
 import { usePullToRefresh } from '../src/hooks/usePullToRefresh'
 
 const { window } = parseHTML('<!doctype html><html><body></body></html>')
@@ -202,9 +203,41 @@ await touch('touchmove', 200, true, listBody)
 flushFrames()
 assert.ok(!scroller.style.transform, 'FeedScreen must not translate its native scroll viewport')
 assert.ok(listBody.style.transform, 'FeedScreen must translate the content layer')
+// Omit terminal event just as an overlay/native interruption can. A new
+// singleton start is not a continuation of the old transform/vertical lock.
+await touch('touchstart', 160, true, listBody)
+assert.equal(await touch('touchmove', 90, true, listBody),false,'orphaned pull cannot swallow the first new upward scroll')
+assert.equal(translateY(listBody),0)
+await touch('touchend', 90, true, listBody)
+assert.equal(refreshes,0)
+await touch('touchstart', 0, true, listBody)
+await touch('touchmove', 200, true, listBody)
 await touch('touchend', 200, true, listBody)
 assert.equal(refreshes, 1)
 console.log('ok: FeedScreen refresh translates content while keeping the native viewport stationary')
+function AnswerFixture(){
+  const ref=useRef<HTMLDivElement>(null)
+  const {phase}=useAnswerSwipe({containerRef:ref,enabled:true,reduced:true,canGo:()=>true,onCommit:()=>{throw Error('orphan committed')}})
+  return <div ref={ref} data-answer={phase}/>
+}
+await act(async()=>root.render(<AnswerFixture/>))
+const answer=host.querySelector('[data-answer]') as HTMLElement
+Object.defineProperties(answer,{scrollHeight:{value:2400},clientHeight:{value:500}})
+async function answerEvent(type:string,y:number){
+  const f={identifier:7,target:answer,clientX:100,clientY:y}
+  const event=new window.Event(type,{bubbles:true,cancelable:true})
+  Object.assign(event,{touches:Object.assign([f],{item:(i:number)=>i===0?f:null})})
+  await act(async()=>{answer.dispatchEvent(event)})
+  return event.defaultPrevented
+}
+answer.scrollTop=0
+await answerEvent('touchstart',90)
+assert.equal(await answerEvent('touchmove',200),true)
+answer.scrollTop=160
+// Reused identifier, no end or cancel; fresh contact now belongs to a scrollable middle.
+await answerEvent('touchstart',240)
+assert.equal(await answerEvent('touchmove',180),false,'a previous answer-edge lock must not swallow middle scroll')
+assert.equal(answer.dataset.answer,'idle')
 await act(async () => { root.unmount() })
 assert.equal(failures, 0, `${failures} gesture regressions failed`)
 console.log('pull-to-refresh-gesture: ok')

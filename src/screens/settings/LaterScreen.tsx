@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Bookmark, X } from 'lucide-react'
 
 import { SettingsShell } from '../../components/SettingsShell'
@@ -7,17 +8,19 @@ import type { Article } from '../../lib/types'
 interface Props {
   later: Article[]
   onOpen: (article: Article) => void
-  onRemoveLater: (id: string) => void
+  onRemoveLater: (id: string) => boolean | void
   onBack: () => void
 }
 
 export function LaterScreen({ later, onOpen, onRemoveLater, onBack }: Props) {
+  const [failed, setFailed] = useState(false)
   return (
     <SettingsShell
       title="稍后读"
       caption={later.length ? `共 ${later.length} 篇` : undefined}
       onBack={onBack}
     >
+      {failed && <p role="alert" className="page-x text-cinnabar-fg">稍后读未能更新，请检查存储或从备份恢复。</p>}
       {later.length === 0 ? (
         <div className="page-x flex flex-col items-center justify-center py-20 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ink-raised/60 text-paper-muted">
@@ -47,7 +50,7 @@ export function LaterScreen({ later, onOpen, onRemoveLater, onBack }: Props) {
               <button
                 type="button"
                 aria-label="移出稍后读"
-                onClick={() => onRemoveLater(article.id)}
+                onClick={() => setFailed(onRemoveLater(article.id) === false)}
                 className="mt-1 p-1.5 text-paper-faint transition-colors hover:text-cinnabar-fg"
               >
                 <X size={15} strokeWidth={1.6} />

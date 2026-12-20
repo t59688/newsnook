@@ -4,7 +4,6 @@ export interface BrowserShortcut { name: string; url: string }
 
 export const DEFAULT_BROWSER_SHORTCUTS: BrowserShortcut[] = [
   { name: 'GitHub 仓库', url: 'https://github.com/t59688/newsnook' },
-  { name: '微信公众号', url: 'https://mp.weixin.qq.com/s/d8fJvLQ4o7wjr_4YBXGgqQ' },
   { name: 'Linux.do', url: 'https://linux.do/' },
   { name: '维基百科', url: 'https://zh.wikipedia.org/' },
   { name: 'ChatGPT', url: 'https://chatgpt.com/' },
@@ -52,17 +51,38 @@ export function normalizeHiddenBrowserHosts(value: unknown): string[] {
   return [...new Set(hosts)].slice(0, 400)
 }
 
+/**
+ * Existing installs can have the old convenience shortcut saved alongside user
+ * items. Match only that canonical URL without including it in the new bundle.
+ */
+export function pruneRetiredBrowserShortcut(value: unknown): unknown {
+  if (!Array.isArray(value)) return value
+  const retained = value.filter(item => {
+    if (!item || typeof item !== 'object') return true
+    const url = browserUrl(item.url)
+    if (url?.origin !== 'https://mp.weixin.qq.com' || url.href.length !== 49) return true
+    // FNV-1a fingerprint of the retired default; not a security hash.
+    let fingerprint = 2166136261
+    for (let index = 0; index < url.href.length; index++) {
+      fingerprint = Math.imul(fingerprint ^ url.href.charCodeAt(index), 16777619)
+    }
+    return (fingerprint >>> 0) !== 1064863425
+  })
+  return retained.length === value.length ? value : retained
+}
+
 const LEGACY_DEFAULT_HOSTS = new Set(['linux.do', 'zhihu.com', 'chatgpt.com', 'bing.com'])
 
 export function normalizeBrowserShortcuts(value: unknown): BrowserShortcut[] {
-  if (!Array.isArray(value)) return DEFAULT_BROWSER_SHORTCUTS.map(item => ({ ...item }))
+  const retained = pruneRetiredBrowserShortcut(value)
+  if (!Array.isArray(retained)) return DEFAULT_BROWSER_SHORTCUTS.map(item => ({ ...item }))
   let shortcuts: BrowserShortcut[] = []
-  for (const item of value) {
+  for (const item of retained) {
     if (!item || typeof item !== 'object' || typeof item.name !== 'string' || typeof item.url !== 'string') continue
     shortcuts = addBrowserShortcut(shortcuts, item)
     if (shortcuts.length === 8) break
   }
-  // 未曾自定义过快捷方式的老用户（刚好命中旧版 4 项默认值）：平滑升级至包含官方渠道与 Google 的新默认项
+  // 未曾自定义过快捷方式的老用户（刚好命中旧版 4 项默认值）：平滑升级至当前默认项
   if (
     shortcuts.length === 4 &&
     shortcuts.every(item => LEGACY_DEFAULT_HOSTS.has(normalizeBrowserHost(item.url)))

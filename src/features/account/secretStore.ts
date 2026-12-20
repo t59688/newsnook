@@ -105,12 +105,26 @@ export async function hydrateRuntimeSecrets(
 
   const prefs = normalizePreferences(loadPreferences())
   const values: Record<string, string> = {}
-  await Promise.all(
-    secretFieldsFor(prefs).map(async (field) => {
-      const value = await store.get(secureSecretKey(field.key))
-      if (value) values[field.key] = value
-    }),
-  )
+  const keys = [...new Set(secretFieldsFor(prefs).map(field => field.key))]
+  let batch: Record<string, string | null> | undefined
+  if (store.getMany) {
+    try {
+      batch = await store.getMany(keys.map(secureSecretKey))
+    } catch {
+      // An older native shell may not expose the batch method yet.
+    }
+  }
+  if (batch) {
+    for (const key of keys) {
+      const value = batch[secureSecretKey(key)]
+      if (typeof value === 'string' && value) values[key] = value
+    }
+  } else {
+    await Promise.all(keys.map(async key => {
+      const value = await store.get(secureSecretKey(key))
+      if (value) values[key] = value
+    }))
+  }
   runtimeSecrets = values
   return values
 }

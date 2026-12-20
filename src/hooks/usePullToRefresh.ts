@@ -319,6 +319,10 @@ export function usePullToRefresh({
         if (gesture) settle(true)
         return
       }
+      // Unlike a legitimately settling pull, an owned gesture still alive at
+      // the next singleton start missed its terminal event. Discard its lock
+      // and painted/queued offset before measuring the new contact.
+      if (gesture) settle(true)
       const touch = event.touches[0]
       begin(touch.clientX, touch.clientY, event.target)
       if (gesture) attachBlockingTouchMove()

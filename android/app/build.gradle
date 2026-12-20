@@ -55,6 +55,14 @@ def enableLocalAbiSplits = providers.gradleProperty("newsnookLocalAbiSplits")
     .map { it.toBoolean() }
     .getOrElse(false)
 
+// Broad shared-storage scanning is a feature of sideloaded APKs, not the Play AAB.
+def ebookSharedInReleaseApk = providers.gradleProperty("newsnookEbookSharedApk")
+    .map { it.toBoolean() }
+    .getOrElse(false)
+if (ebookSharedInReleaseApk && gradle.startParameter.taskNames.any { it.tokenize(':').last().toLowerCase(Locale.ROOT).startsWith('bundle') }) {
+    throw new GradleException("Play AAB must not include the optional ebook shared-storage permission")
+}
+
 android {
     namespace = "com.aizeek.newsnook"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -93,6 +101,7 @@ android {
         versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField 'boolean', 'STARTUP_BENCHMARK', 'false'
+        buildConfigField 'boolean', 'EBOOK_SHARED_SCAN', 'false'
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -123,11 +132,17 @@ android {
             }
         }
     }
+    sourceSets {
+        debug.manifest.srcFile 'src/ebookShared/AndroidManifest.xml'
+        if (ebookSharedInReleaseApk) release.manifest.srcFile 'src/ebookShared/AndroidManifest.xml'
+    }
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
+            buildConfigField 'boolean', 'EBOOK_SHARED_SCAN', 'true'
         }
         release {
+            buildConfigField 'boolean', 'EBOOK_SHARED_SCAN', ebookSharedInReleaseApk.toString()
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.release
             }

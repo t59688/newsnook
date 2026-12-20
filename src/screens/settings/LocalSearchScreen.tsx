@@ -86,6 +86,8 @@ export function LocalSearchScreen({
           <input
             ref={inputRef}
             type="search"
+            data-search-clear="custom"
+            aria-label="搜索标题、摘要或来源"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索标题、摘要或来源"
@@ -94,7 +96,7 @@ export function LocalSearchScreen({
           {query && (
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => { setQuery(''); inputRef.current?.focus() }}
               aria-label="清空搜索"
               className="absolute right-2.5 rounded-full p-1 text-paper-faint transition-colors hover:bg-paper/10 hover:text-paper"
             >

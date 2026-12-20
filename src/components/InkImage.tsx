@@ -6,7 +6,7 @@ import {
   DEFERRED_LOAD_TIMEOUT_MS,
   deferredHostLabel,
   type DeferredHostPhase,
-} from '../lib/deferReaderMedia'
+} from '../lib/deferredMediaState'
 import {
   imageProxyUrl,
   imageReferer,

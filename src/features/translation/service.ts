@@ -16,7 +16,7 @@ import { isLocalTranslationProviderId } from './types'
 
 const SKIP_PARENTS = new Set(['CODE', 'PRE', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG'])
 const COMPARISON_BLOCK_SELECTOR =
-  'p,li,h1,h2,h3,h4,blockquote,figcaption,td,th,div,section,article'
+  'p,li,h1,h2,h3,h4,h5,h6,blockquote,figcaption,caption,dt,dd,td,th,div,section,article'
 
 function shouldTranslate(text: string): boolean {
   const trimmed = text.trim()
@@ -61,6 +61,29 @@ export class TranslationService {
 
   constructor(provider: TranslationProvider) {
     this.provider = provider
+  }
+
+  /** Translate ordered, already extracted reading blocks without synthesizing an article title. */
+  async translateReadingBlocks(
+    texts: string[],
+    prefs: Pick<TranslationPrefs, 'sourceLanguage' | 'targetLanguage'>,
+    options: {signal: AbortSignal; onBatch: (translations:string[],offset:number)=>void},
+    sample = texts.slice(0, 10).join(' '),
+  ): Promise<string[]> {
+    options.signal.throwIfAborted()
+    if (!texts.length) return []
+    const resolved = resolveSourceLanguage(prefs.sourceLanguage, this.provider.id, sample)
+    if (resolved.sourceLanguage === prefs.targetLanguage) return texts
+    const result = await this.provider.translate({
+      texts, sourceLanguage: resolved.sourceLanguage, targetLanguage: prefs.targetLanguage,
+      signal: options.signal,
+      onBatch: (batch, offset) => {
+        if (!options.signal.aborted) options.onBatch(batch.map(text => finalizeTranslatedText(text, prefs.targetLanguage)), offset)
+      },
+    })
+    options.signal.throwIfAborted()
+    if (result.length !== texts.length) throw new Error('翻译服务返回的段落数量不匹配')
+    return result.map(text => finalizeTranslatedText(text, prefs.targetLanguage))
   }
 
   async translateArticle(

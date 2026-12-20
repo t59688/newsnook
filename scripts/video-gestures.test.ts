@@ -121,8 +121,10 @@ assert.equal(zoomedPan.y, -200)
     '旧 Android WebView 的 range 必须显式关闭 WebKit 原生外观',
   )
 
-  const seekStart = player.indexOf('{/* Seek Bar Row */}')
-  const controlsStart = player.indexOf('{/* Controls Row */}', seekStart)
+  // Locate the actual layout hooks, not optional JSX comments. The CDP suite
+  // verifies touch seeking and cancellation on the rendered timeline.
+  const seekStart = player.indexOf('ink-player-timeline ')
+  const controlsStart = player.indexOf('ink-player-control-row ', seekStart)
   assert.ok(seekStart >= 0 && controlsStart > seekStart)
   const seekBar = player.slice(seekStart, controlsStart)
   assert.doesNotMatch(

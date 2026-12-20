@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Film, Globe2, LockKeyhole, Search, Shield } from 'lucide-react'
+import { ChevronRight, Film, Globe2, Search, Shield } from 'lucide-react'
 import { browserHostLabel } from './browserPreferences'
 
 /** An in-memory, tab-scoped announcement. Never stores URLs or private media in persistent storage. */
@@ -91,14 +91,13 @@ export function BrowserAddressBar({
     data-browser-media-count={available} data-browser-media-prompt={announcedNow ? '' : undefined}>
       {active ? <button type="button" aria-label={privateMode ? '隐私模式与网站信息' : '网站信息'} onClick={onOpenSite}
         className="browser-address-site flex h-11 w-10 shrink-0 items-center justify-center rounded-l-xl text-paper-muted">
-        {privateMode ? <Shield size={17}/> : /^https:/i.test(current) ? <LockKeyhole size={15}/> : <Globe2 size={17}/>}
+        {privateMode ? <Shield size={17}/> : <Globe2 size={17}/>}
       </button> : <span className="flex w-10 shrink-0 justify-center text-paper-muted">{privateMode ? <Shield size={17}/> : <Search size={17}/>}</span>}
       <button type="button" aria-label="搜索或输入网址" onClick={onSearch}
         className="browser-address-text flex h-11 min-w-0 flex-1 items-center gap-1.5 pr-1 text-left">
         {privateMode && <span className="shrink-0 text-[12px] font-semibold text-paper-muted">隐私</span>}
         <span className="browser-address-label block min-w-0 truncate text-[14px] font-medium">
-          <span className={announcedNow ? 'browser-address-host-during-hint' : ''}>{active ? browserHostLabel(current) : privateMode ? '搜索或网址' : '搜索或输入网址'}</span>
-          {announcedNow && <span className="browser-media-address-hint">发现 {available} 个视频</span>}
+          <span>{active ? browserHostLabel(current) : privateMode ? '搜索或网址' : '搜索或输入网址'}</span>
         </span>
       </button>
       {available > 0 && <button type="button" onClick={openMedia} aria-label={label + '，查看列表'}

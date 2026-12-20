@@ -24,7 +24,11 @@ export function openBrowserWithUrl(url?: string, options?: Pick<BrowserOpenDetai
 
 export function openContentLink(
   href: string,
-  { baseUrl, returnToReader }: { baseUrl?: string; returnToReader?: boolean } = {},
+  { baseUrl, returnToReader, preferSystemBrowser = false }: {
+    baseUrl?: string
+    returnToReader?: boolean
+    preferSystemBrowser?: boolean
+  } = {},
 ): boolean {
   let url: URL
   try {
@@ -34,7 +38,17 @@ export function openContentLink(
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
 
-  if (Capacitor.getPlatform() === 'android') openBrowserWithUrl(url.href, returnToReader ? { returnToReader } : undefined)
-  else window.open(url.href, '_blank', 'noopener,noreferrer')
+  if (preferSystemBrowser && (url.username || url.password)) return false
+
+  if (Capacitor.getPlatform() === 'android') {
+    const openWorkspace = () => openBrowserWithUrl(url.href, returnToReader ? { returnToReader } : undefined)
+    if (preferSystemBrowser) {
+      // Custom Tabs keeps the browser's existing publisher session separate
+      // from NewsNook's own WebView and anonymous article requests.
+      void import('@capacitor/browser')
+        .then(({ Browser }) => Browser.open({ url: url.href }))
+        .catch(openWorkspace)
+    } else openWorkspace()
+  } else window.open(url.href, '_blank', 'noopener,noreferrer')
   return true
 }

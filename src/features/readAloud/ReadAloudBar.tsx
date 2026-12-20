@@ -15,13 +15,14 @@ import { shouldShowGlobalReadAloudBar } from './visibility'
 
 interface GlobalProps {
   currentReaderArticleId: string | null
+  safeBottom?: boolean
 }
 
 /**
  * Reader 关闭后仍订阅同一个 ReadAloudService。
  * 这是应用级控制面，不创建第二套播放状态，也不会接管 Provider 生命周期。
  */
-export function GlobalReadAloudBar({ currentReaderArticleId }: GlobalProps) {
+export function GlobalReadAloudBar({ currentReaderArticleId, safeBottom = false }: GlobalProps) {
   const service = useMemo(() => getReadAloudService(), [])
   const [snapshot, setSnapshot] = useState<ReadAloudSnapshot>(() =>
     service.getSnapshot(),
@@ -38,6 +39,7 @@ export function GlobalReadAloudBar({ currentReaderArticleId }: GlobalProps) {
     <ReadAloudBar
       snapshot={snapshot}
       activeForArticle={visible}
+      safeBottom={safeBottom}
       onStart={() => {}}
       onPause={() => void service.pause()}
       onResume={() => void service.resume()}
@@ -51,6 +53,7 @@ export function GlobalReadAloudBar({ currentReaderArticleId }: GlobalProps) {
 interface Props {
   snapshot: ReadAloudSnapshot
   activeForArticle: boolean
+  safeBottom?: boolean
   onStart: () => void
   onPause: () => void
   onResume: () => void
@@ -62,6 +65,7 @@ interface Props {
 export function ReadAloudBar({
   snapshot,
   activeForArticle,
+  safeBottom = false,
   onStart,
   onPause,
   onResume,
@@ -81,7 +85,8 @@ export function ReadAloudBar({
     <div
       role="region"
       aria-label="文章朗读控制"
-      className="border-b border-haze/40 bg-ink-raised/72 backdrop-blur-md"
+      className={safeBottom ? 'border-t border-haze/40 bg-ink-raised' : 'border-b border-haze/40 bg-ink-raised/72 backdrop-blur-md'}
+      style={safeBottom ? { paddingBottom: 'var(--sab, env(safe-area-inset-bottom, 0px))' } : undefined}
     >
       <div className="page-x mx-auto flex min-h-12 w-full max-w-4xl items-center gap-2 lg:px-8">
         <Volume2

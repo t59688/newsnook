@@ -103,13 +103,13 @@ const makeArticle = (id: string, title: string): Article => ({
 const article = makeArticle('fresh', 'Scientists discover a new planet far beyond our solar system')
 const cachedArticle = makeArticle('cached', 'A previously translated headline is already available offline')
 let result!: ReturnType<typeof useFeedTranslation>
-function Harness({ articles, enabled = true }: { articles: Article[]; enabled?: boolean }) {
-  result = useFeedTranslation(articles, prefs, { enabled })
+function Harness({ articles, enabled, settings }: { articles: Article[]; enabled: boolean; settings: TranslationPrefs }) {
+  result = useFeedTranslation(articles, settings, { enabled })
   return <output data-translating={String(result.isTranslating)}>{[...result.translations.values()].map(item => item.title).join('|')}</output>
 }
 
-async function render(articles: Article[], enabled = true) {
-  await act(async () => root.render(<Harness articles={articles} enabled={enabled}/>))
+async function render(articles: Article[], enabled = true, settings = prefs) {
+  await act(async () => root.render(<Harness articles={articles} enabled={enabled} settings={settings}/>))
 }
 async function flush() {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
@@ -183,7 +183,51 @@ try {
   await render([article, cachedArticle])
   assert.equal(requests.length, 1, 'finished translations remain reusable after the article list changes')
   assert.equal(result.translations.get(cachedArticle.id)?.title, '离线缓存的中文译文')
-  console.log('Feed translation lazy loading: no-work language/provider import avoidance, cancellation during work/provider loading, normalization and cache reuse passed')
+  // Correct only the selected provider's configuration. Keep the same list and hook instance.
+  const pending = makeArticle('pending', article.title)
+  const items = [cachedArticle, pending]
+  const missingKey = {
+    ...prefs,
+    cloud: { ...prefs.cloud, google: { ...prefs.cloud.google, apiKey: '' } },
+  }
+  const { log } = await import('../src/lib/logger')
+  const warn = mock.method(log.translation, 'warn', () => {})
+  await render(items, true, missingKey)
+  await flush()
+  assert.equal(warn.mock.callCount(), 1, 'the setup error was observed')
+  assert.equal(requests.length, 1, 'no request was sent with missing credentials')
+  assert.equal(loadCachedFeedTranslation(pending.id, 'zh-Hans'), null)
+  assert.equal(result.translations.get(cachedArticle.id)?.title, '离线缓存的中文译文')
+  await render(items, true, prefs)
+  await flush()
+  assert.equal(requests.length, 2, 'the same article retries when the API key is supplied')
+  assert.deepEqual(requests[1].texts, [pending.title])
+  assert.equal(result.translations.get(pending.id)?.title, result.translations.get(article.id)?.title)
+
+  const failed = [makeArticle('failed', article.title)]
+  const offline = mock.method(globalThis, 'fetch', async () => { throw new Error('offline test') })
+  await render(failed)
+  await flush()
+  assert.equal(offline.mock.callCount(), 1)
+  await render(failed, true, { ...prefs, displayMode: 'replace' })
+  await flush()
+  assert.equal(offline.mock.callCount(), 1, 'a real request failure stays suppressed')
+  assert.equal(loadCachedFeedTranslation(failed[0].id, 'zh-Hans'), null)
+  // A synchronous disable between preflight and the first batch must not start a request.
+  const { flushSync } = await import('react-dom')
+  const { GoogleProvider } = await import('../src/features/translation/providers')
+  const cancelled = [makeArticle('cancelled', article.title)]
+  const preflight = mock.method(GoogleProvider.prototype, 'assertConfigured', () => {
+    flushSync(() => root.render(<Harness articles={cancelled} enabled={false} settings={prefs}/>))
+  })
+  await render(cancelled)
+  await flush()
+  preflight.mock.restore()
+  assert.equal(preflight.mock.callCount(), 1)
+  assert.equal(offline.mock.callCount(), 1)
+  assert.equal(result.isTranslating, false)
+  assert.equal(loadCachedFeedTranslation(cancelled[0].id, 'zh-Hans'), null)
+  console.log('Feed translation: deferred imports, cancellation, normalization, cache, setup recovery and request failures passed')
 } finally {
   workGate.resolve()
   providerGate.resolve()

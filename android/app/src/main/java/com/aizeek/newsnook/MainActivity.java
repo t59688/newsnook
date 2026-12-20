@@ -43,9 +43,11 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     /** Splash recovery must never stand in for a committed document. */
     private boolean webContentReady;
     private boolean splashMayExit;
+    private boolean appSurfaceCommitted;
     /** React has committed the initial surface; native drawing is still pending. */
     private boolean webUiFirstFrameReady;
     private boolean fullyDrawnReported;
+    private boolean backgroundDrawRequested;
     /** OS timing belongs to the content draw; the external ready marker follows it. */
     private boolean startupOsReportSent;
     private boolean startupResumed;
@@ -123,8 +125,20 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         fullyDrawnReported = true;
         traceStartup("fully-drawn-real-ui");
         setStartupBenchmarkMarker("newsnook-first-frame-ready");
+        notifyOptionalWorkAfterDraw(webView);
     }
 
+    private void notifyOptionalWorkAfterDraw(WebView webView) {
+        if (!backgroundDrawRequested || !fullyDrawnReported || mainWebViewRetired ||
+                webView == null || webView != getCapacitorWebView()) return;
+        backgroundDrawRequested = false;
+        try {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('newsnook:after-first-draw'))", null);
+        } catch (RuntimeException error) {
+            // A retired renderer cannot invalidate a completed draw. JS has its own fallback.
+            Log.w(STARTUP_TRACE, "Could not notify optional work after the first draw", error);
+        }
+    }
     private void setStartupBenchmarkMarker(String value) {
         if (!BuildConfig.STARTUP_BENCHMARK) return;
         // An active WebView accessibility provider replaces the host node and can
@@ -176,6 +190,11 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     private boolean embeddedFullscreenFallback;
     /** 视频全屏态：系统栏必须持续隐藏。旋转 / 重新获焦后隐藏状态可能被系统复位，需要主动补隐藏 */
     private volatile boolean videoFullscreenActive = false;
+    private boolean readerFullscreenActive, readerKeepAwake, mediaKeepAwake;
+
+    private boolean isImmersiveWindow() {
+        return videoFullscreenActive || readerFullscreenActive;
+    }
     /** 自愈重排标志：同一窗口期内只排一次补隐藏，避免叠加（仅主线程读写） */
     private boolean reHideScheduled = false;
     private int nativeStatusBarDp = 0;
@@ -190,7 +209,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
 
     private final Handler systemBarsHandler = new Handler(Looper.getMainLooper());
     private final Runnable reHideSystemBars = () -> {
-        if (videoFullscreenActive) {
+        if (isImmersiveWindow()) {
             hideSystemBarsSticky();
         }
     };
@@ -221,6 +240,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
             DisplayRefreshPolicy.configureWebView(webView);
             cancelFirstUiDraw();
             webContentReady = false;
+            appSurfaceCommitted = false;
             webUiFirstFrameReady = false;
             setStartupBenchmarkMarker(null);
             traceStartup("webview-page-started");
@@ -235,7 +255,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
             DisplayRefreshPolicy.configureWebView(webView);
             webView.setBackgroundColor(0xFF0E0F12);
             webContentReady = true;
-            splashMayExit = true;
+            if (appSurfaceCommitted) releaseLaunchSplash.run();
             traceStartup("webview-page-commit-visible");
             maybeRequestFirstUiDraw();
             injectNativeInsets();
@@ -258,8 +278,27 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         );
     };
 
+    void onAppSurfaceCommitted() {
+        if (mainWebViewRetired) return;
+        appSurfaceCommitted = true;
+        if (webContentReady) releaseLaunchSplash.run();
+    }
+
     @androidx.annotation.Keep
     public class NativeThemeBridge {
+        @JavascriptInterface
+        public void requestAfterFirstDraw() {
+            runOnUiThread(() -> {
+                if (mainWebViewRetired) return;
+                backgroundDrawRequested = true;
+                notifyOptionalWorkAfterDraw(getCapacitorWebView());
+            });
+        }
+        @JavascriptInterface
+        public void notifyAppCommitted() {
+            runOnUiThread(MainActivity.this::onAppSurfaceCommitted);
+        }
+
         @JavascriptInterface
         public void notifyFirstUiPaint() {
             runOnUiThread(MainActivity.this::notifyFirstUiPaintFromConsole);
@@ -352,7 +391,21 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     @Override public void setVideoFullscreen(boolean fullScreen) {
         if (mainWebViewRetired) return;
         videoFullscreenActive = fullScreen;
-        if (fullScreen) {
+        syncImmersiveWindow();
+    }
+
+    void setReaderWindow(boolean immersive, boolean keepAwake) {
+        if (mainWebViewRetired) return;
+        if (readerFullscreenActive != immersive) {
+            readerFullscreenActive = immersive;
+            syncImmersiveWindow();
+        }
+        readerKeepAwake = keepAwake;
+        syncKeepAwakeFlags();
+    }
+
+    private void syncImmersiveWindow() {
+        if (isImmersiveWindow()) {
             hideSystemBarsSticky();
             scheduleFullscreenReassert();
             return;
@@ -462,7 +515,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     }
 
     /**
-     * 自愈：视频全屏期间若系统栏被任何因素重新显示（旧版 systemUiVisibility 写入、
+     * 自愈：沉浸窗口的系统栏被任何因素重新显示（旧版 systemUiVisibility 写入、
      * OEM 旋转 / 焦点复位等），延迟后重藏。延迟是为了不与「swipe 临时唤回」的
      * 系统自动隐藏互相打架；窗口失焦时不干预。
      */
@@ -471,16 +524,21 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         reHideScheduled = true;
         getWindow().getDecorView().postDelayed(() -> {
             reHideScheduled = false;
-            if (mainWebViewRetired || !videoFullscreenActive) return;
+            if (mainWebViewRetired || !isImmersiveWindow()) return;
             scheduleFullscreenReassert();
         }, 500L);
     }
 
     private void applyKeepScreenOn(boolean keepScreenOn) {
         if (mainWebViewRetired) return;
+        mediaKeepAwake = keepScreenOn;
+        syncKeepAwakeFlags();
+    }
+
+    private void syncKeepAwakeFlags() {
         Window window = getWindow();
         if (window == null) return;
-        if (keepScreenOn) {
+        if (readerKeepAwake || mediaKeepAwake) {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -547,9 +605,13 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         registerPlugin(SyncNotificationPlugin.class);
         registerPlugin(SourceWatchPlugin.class);
         registerPlugin(CatalogSnapshotPlugin.class);
+        registerPlugin(EbookFilesPlugin.class);
+        registerPlugin(EbookPdfPlugin.class);
         bridgeBuilder.addWebViewListener(mainWebViewListener);
         traceStartup("plugins-registered");
         super.onCreate(savedInstanceState);
+        // MuMu WebView 110 does not enable the DevTools socket automatically for debug APKs.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         traceStartup("bridge-onCreate-completed");
 
         // BridgeActivity switches to Capacitor's no-action-bar theme and installs
@@ -575,7 +637,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         ViewCompat.setOnApplyWindowInsetsListener(decorView, (v, insets) -> {
             updateNativeInsets(insets);
             if (
-                videoFullscreenActive
+                isImmersiveWindow()
                     && (insets.isVisible(WindowInsetsCompat.Type.statusBars())
                         || insets.isVisible(WindowInsetsCompat.Type.navigationBars()))
             ) {
@@ -619,7 +681,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         startupResumed = true;
         maybeRequestFirstUiDraw();
 
-        if (videoFullscreenActive) {
+        if (isImmersiveWindow()) {
             scheduleFullscreenReassert();
         }
 
@@ -661,9 +723,12 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) return;
+        // onResume may precede decor attachment on a cold launch.
+        DisplayRefreshPolicy.configureWindow(this);
+        DisplayRefreshPolicy.configureWebView(getCapacitorWebView());
 
-        // 重新获焦时若仍处视频全屏，系统栏隐藏状态可能已被复位，补一次隐藏
-        if (videoFullscreenActive) {
+        // 系统栏隐藏状态可能在窗口重获焦点时被复位。
+        if (isImmersiveWindow()) {
             scheduleFullscreenReassert();
         }
 
@@ -683,8 +748,8 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         DisplayRefreshPolicy.configureWindow(this);
         DisplayRefreshPolicy.configureWebView(getCapacitorWebView());
         // manifest 已声明 orientation 等 configChanges，Activity 不重建；
-        // 但部分机型旋转后 insets controller 的隐藏状态会丢，视频全屏期间必须补隐藏
-        if (videoFullscreenActive) {
+        // 部分机型旋转会丢失 insets controller 的隐藏状态。
+        if (isImmersiveWindow()) {
             configureEdgeToEdgeWindow();
             scheduleFullscreenReassert();
         }
@@ -815,6 +880,8 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         cancelScheduledCompositorWake();
         cancelFullscreenReassert();
         videoFullscreenActive = false;
+        readerFullscreenActive = readerKeepAwake = mediaKeepAwake = false;
+        syncKeepAwakeFlags();
         reHideScheduled = false;
         if (mainWebView != null) mainWebView.removeCallbacks(notifyMainWebViewVisible);
         mainWebView = null;

@@ -318,7 +318,6 @@ html .sw-feed-bleed .editorial-article-item[data-read='true'] .editorial-card-su
   line-height: 1.4;
 }
 .sw-search input::placeholder { color: var(--sw-muted); opacity: 1; }
-.sw-search input::-webkit-search-cancel-button { display: none; }
 .sw-search > button { width: 32px; height: 36px; display: grid; place-items: center; color: var(--sw-soft); flex: none; }
 .sw-groups {
   display: flex;

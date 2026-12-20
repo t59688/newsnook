@@ -12,6 +12,7 @@ interface DeviceMediaControlsPlugin {
   lockOrientation(options: { orientation: VideoScreenOrientation }): Promise<void>
   unlockOrientation(): Promise<void>
   setVideoFullscreen(options: { active: boolean }): Promise<void>
+  setReaderWindow(options: { immersive: boolean; keepAwake: boolean }): Promise<void>
 }
 
 /** portrait / landscape 为锁定方向；sensor 跟随设备横竖屏（覆盖系统自动旋转开关） */
@@ -37,6 +38,14 @@ export async function setVideoFullscreen(active: boolean): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+export async function setReaderWindow(immersive: boolean, keepAwake: boolean): Promise<boolean> {
+  if (!nativeAvailable()) return false
+  try {
+    await DeviceMediaControls.setReaderWindow({ immersive, keepAwake })
+    return true
+  } catch { return false }
 }
 
 interface LockableScreenOrientation {

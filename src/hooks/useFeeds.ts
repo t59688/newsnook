@@ -1,5 +1,5 @@
 import { catalogCacheVersion, migrateCatalogCache } from '../features/siteCatalog/cache'
-import { siteUrl } from '../features/siteCatalog/context'
+import { siteUrl } from '../features/siteCatalog/siteUrl'
 import type { CatalogPage, CatalogRequest } from '../features/siteCatalog/types'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -17,7 +17,6 @@ import {
   type SourcePagingState,
 } from '../lib/feedPagination'
 import { fetchAbsoluteText, fetchSourceText } from '../lib/http'
-import { detectNextPageUrl } from '../features/catalogEngine/pagination'
 import { describeNonFeedPayload } from '../lib/feedPayload'
 import { normalizeLegacyVideoArticle } from '../lib/videoArticle'
 import { withCachedBodyPreview } from '../lib/bodyCache'
@@ -507,8 +506,9 @@ export function useFeeds(
         // Offset pages shift when new headlines arrive. Rewalk from page 1 and
         // dedupe against retained history so a refresh cannot create gaps.
         if (source.kind === 'web-catalog') {
-          catalogTraversalRef.current.set(id, { urls: new Set([source.url, catalogPage?.url ?? source.url]), signatures: new Set([incoming.map((article) => article.id).sort().join('|')]) })
-          const nextUrl = catalogPage?.pagination.nextUrl ?? detectNextPageUrl(payload, source.url)
+          if (!catalogPage) throw new Error('Missing catalog page metadata')
+          catalogTraversalRef.current.set(id, { urls: new Set([source.url, catalogPage.url]), signatures: new Set([incoming.map((article) => article.id).sort().join('|')]) })
+          const nextUrl = catalogPage.pagination.nextUrl
           updatePaging(id, { phase: nextUrl ? 'ready' : 'exhausted', page: 0, nextUrl })
         } else updatePaging(id, { phase: 'ready', page: 0 })
       } else if (source.kind === 'thepaper') {

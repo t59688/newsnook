@@ -95,7 +95,6 @@ newsnook/
 | 主题 / 排版 | `lib/theme.ts`（明暗 + 风格方案注册表） · `lib/customScheme.ts`（自定义配色推导） · `sources/preferences.ts` · `styles/theme.css`（`data-scheme` 方案块） · `styles/reader/`（阅读排版）；`index.css` 仅维护导入顺序 |
 | 侧边栏模式（移动导航抽屉） | `screens/settings/AppearanceScreen.tsx`（开关） · `components/NavDrawer.tsx`（抽屉壳） · `components/DesktopSidebar.tsx`（`variant="drawer"` 复用导航模型 + `sourceFilter` 信源筛选区） · `hooks/useMediaQuery.ts`（`useIsWide`，1024px chrome 断点）；设备本地偏好 `sidebarMode`，不进云同步 |
 | 应用更新 | `features/appUpdate/` |
-| 打赏 / 支持渠道 | `features/support/channels.ts`（渠道与文案配置，换码只改这里或 `public/tip/`；`launchUrl` 由 `scripts/decode-tip-qrs.mjs` 解码） · `features/support/SupportSheet.tsx`（底部卡片，z-[80]） · `features/support/launch.ts`（平台判别直达）；入口在关于页「支持」与侧边栏 / 桌面侧栏底部 chip |
 | 日志 / 调试输出 | `lib/logger.ts`（`log.*` 命名空间；禁止 `src/` 直接 `console.*`） |
 | Android 构建 / 签名 | `docs/android-build.md` · `scripts/android-*.mjs` |
 | 产品设计背景 | `docs/superpowers/specs/` |
@@ -118,6 +117,8 @@ newsnook/
 ## 5. AI 工作规范
 
 ### 5.1 改动原则
+
+- Android 用户可见功能、交互、原生桥接或 WebView 兼容改动，交付前必须安装实际构建的调试 APK，在 **MuMu** 中验证变更路径，记录 Android/WebView 版本、APK SHA-256、结果和截图。桌面 Chromium 触屏仿真、Gradle 编译与验签不能替代此步骤。电子书须执行 `npm run test:ebook-mumu -- <APK>`；操作见 [`docs/ebook-reader.md`](./docs/ebook-reader.md)。
 
 - **最小必要改动**：只改完成当前任务所需的文件；不顺手重构、不批量格式化无关代码。
 - **保护调试数据**：有用户数据的设备/模拟器只用 `adb install -r` 覆盖安装；禁止对该目标运行 `connectedAndroidTest`（UTP 可能卸载目标包）、`adb uninstall` 或 `pm clear`。设备测试使用独立空白 AVD 或隔离包名；更新前先做私有数据备份。

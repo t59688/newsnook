@@ -6,7 +6,7 @@ import { parseGenericFeed } from '../src/lib/parseFeed/generic'
 import { resolveArticleBody } from '../src/lib/resolveBody'
 import { recoverFeedContent } from '../src/lib/resolveBody/feedContent'
 import { normalizeFeedLayout } from '../src/lib/resolveBody/feedLayout'
-import { classifyFeedBody, FEED_EXCERPT_RECHECK_MS, isExcerptUpgrade, isLegacyLooseFeedBody, isPreferredFeedBody, shouldRecheckCachedExcerpt, shouldReplaceCachedBody } from '../src/lib/feedBodyEvidence'
+import { classifyFeedBody, FEED_EXCERPT_RECHECK_MS, PUBLISHER_PREVIEW_RECHECK_MS, isExcerptUpgrade, isLegacyLooseFeedBody, isPreferredFeedBody, shouldRecheckCachedExcerpt, shouldReplaceCachedBody } from '../src/lib/feedBodyEvidence'
 import { shouldRenderStandaloneCover } from '../src/lib/articlePreview'
 import type { NewsSource } from '../src/sources/registry'
 
@@ -142,9 +142,65 @@ const unsafePost = { ...posts[0], contentHtml: '<script>alert(1)</script>短文<
 const safe = await resolveArticleBody(unsafePost, undefined, [source])
 assert.doesNotMatch(safe.contentHtml, /<script\b|onerror=|javascript:/i, 'normalization must not bypass the normal sanitization pipeline')
 
+const originalFetch = globalThis.fetch
+
+// #99: the publisher ends the public article mid-sentence, before a separate
+// login panel. The menu and recommendations can also contain sign-in links.
+try {
+  const url = 'https://www.infzm.com/contents/347241'
+  const story = { ...posts[0], sourceId: 'infzm-depth', originUrl: url, contentHtml: undefined, image: undefined }
+  const photo = 'https://images.infzm.com/cms/illustration.png'
+  const wall = '<div class="nfzm-article-jumbotron nfzm-article-jumbotron--unauth"><h3>登录后获取更多权限</h3><a href="//passport.infzm.com/login">立即登录</a></div><aside><a href="//passport.infzm.com/payment">立即开通会员</a></aside>'
+  const paid = '<div class="nfzm-article-jumbotron"><h3>订阅后阅读全文</h3><a href="//passport.infzm.com/payment">立即订阅</a></div>'
+  const restricted = '<div class="nfzm-article-jumbotron nfzm-article-jumbotron--unauth"><h3>原站限制阅读</h3></div>'
+  const lead = '<p>这是公开的导语。</p>'
+  const prose = '<p>完整新闻报道提供了背景和细节，文中提到登录后获取更多权限。</p>'.repeat(33)
+  const page = (content: string, notice: string) => `<html><head><title>一篇报道 | 南方周末</title></head>
+    <body><nav><a href="//passport.infzm.com/login">立即登录</a></nav>
+    <article class="nfzm-content__content"><blockquote class="nfzm-bq">${lead}</blockquote>
+      <div class="nfzm-content__fulltext "><p><img src="${photo}"><span>首图说明</span></p>${content}</div>
+      <!-- article boundary -->${notice}<aside>站外推广</aside>
+    </article></body></html>`
+  let reads = 0
+  let html = page(prose + '<blockquote class="nfzm-bq">正文引语</blockquote><p>专业，“单</p>', wall)
+  globalThis.fetch = async () => { reads++; return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }) }
+  const preview = await resolveArticleBody(story)
+  assert.equal(preview.bodySource, 'publisher-login-preview', 'a login prompt never becomes a paywall just because a payment ad follows it')
+  assert.equal(reads, 1)
+  assert.match(preview.contentHtml, /这是公开的导语/)
+  assert.equal(preview.contentHtml.split('正文引语').length - 1, 1)
+  assert.match(preview.contentHtml, /首图说明/)
+  assert.match(stripTags(preview.contentHtml), /专业，“单$/)
+  assert.doesNotMatch(preview.contentHtml, /立即登录|站外推广/)
+  assert.equal(shouldRenderStandaloneCover(photo, preview.contentHtml, url), false)
+
+  html = page('<p>短预览</p>', wall)
+  const short = await resolveArticleBody(story)
+  assert.equal(short.bodySource, 'publisher-login-preview')
+  assert.match(short.contentHtml, /短预览/)
+  assert.equal(reads, 2, 'a deliberate access boundary must not trigger crawler retries')
+
+  html = page(prose, paid)
+  const paidPreview = await resolveArticleBody(story)
+  assert.equal(paidPreview.bodySource, 'publisher-paid-preview')
+  assert.doesNotMatch(paidPreview.contentHtml, /立即订阅/)
+  html = page(prose, restricted)
+  assert.equal((await resolveArticleBody(story)).bodySource, 'publisher-preview')
+  html = page(prose + '<p>完整结尾。</p>', '<div class="nfzm-article-jumbotron"><h3>会员活动</h3><a href="//passport.infzm.com/payment">了解会员</a></div>')
+  assert.equal((await resolveArticleBody(story)).bodySource, 'readability', 'a generic subscription ad is not a restriction')
+  html = page(prose, wall)
+  assert.equal((await resolveArticleBody({ ...story, originUrl: 'https://www.infzm.com.example.org/contents/1' })).bodySource, 'readability')
+
+  let failedReads = 0
+  globalThis.fetch = async () => { failedReads++; return new Response('Denied', { status: 403 }) }
+  await assert.rejects(resolveArticleBody(story, undefined, undefined, undefined, { directPublisherOnly: true }), /403/)
+  assert.equal(failedReads, 1, 'a public recheck never switches UA or mirrors after denial')
+} finally {
+  globalThis.fetch = originalFetch
+}
+
 // An ordinary RSS description is not evidence of completeness: when the
 // publisher provides an actual long article, Readability remains authoritative.
-const originalFetch = globalThis.fetch
 try {
   const articleText = '<p>' + '完整新闻正文包含新信息、背景与数据，且由原站按标准段落完整呈现。'.repeat(25) + '</p>'
   const publisherHtml = `<html><head><title>真实长文章</title></head><body><main><article><h1>真实长文章</h1>${articleText}${articleText}${articleText}</article></main></body></html>`
@@ -215,6 +271,10 @@ assert.equal(shouldRecheckCachedExcerpt('feed', currentTime - 4 * FEED_EXCERPT_R
 assert.equal(shouldRecheckCachedExcerpt('feed-excerpt', currentTime, currentTime), false)
 assert.equal(shouldRecheckCachedExcerpt('feed-excerpt', currentTime - FEED_EXCERPT_RECHECK_MS - 1, currentTime), true)
 assert.equal(shouldRecheckCachedExcerpt('feed-excerpt', currentTime, currentTime, true), true)
+assert.equal(shouldRecheckCachedExcerpt('publisher-preview', currentTime, currentTime, true), false)
+for (const source of ['publisher-preview', 'publisher-login-preview', 'publisher-paid-preview']) {
+  assert.equal(shouldRecheckCachedExcerpt(source, currentTime - PUBLISHER_PREVIEW_RECHECK_MS, currentTime), true)
+}
 assert.equal(isExcerptUpgrade('<p>Existing excerpt text</p>', { contentHtml: '<p>Short</p>', bodySource: 'readability' }), false)
 assert.equal(isExcerptUpgrade('<p>Existing excerpt text</p>', { contentHtml: '<p>' + 'Full publisher text '.repeat(45) + '</p>', bodySource: 'readability' }), true)
 assert.equal(isExcerptUpgrade('<p>Existing excerpt text</p>', { contentHtml: '<p>Existing excerpt text</p>', bodySource: 'feed-excerpt' }), false)
