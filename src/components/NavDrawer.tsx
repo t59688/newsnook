@@ -193,7 +193,6 @@ export function NavDrawer({ edgeEnabled = true, open, onClose, onOpen, onExitSid
                 : undefined
             }
             onExitSidebarMode={closeThen(onExitSidebarMode)}
-            onOpenSupport={sidebar.onOpenSupport ? closeThen(sidebar.onOpenSupport) : undefined}
             onCategoryChange={(id) => {
               onClose()
               sidebar.onCategoryChange(id)

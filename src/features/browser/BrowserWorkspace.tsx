@@ -20,7 +20,7 @@ import type { MediaResourceDescriptor } from '../mediaSniffer/types'
 import { ScriptManager } from './ScriptManager'
 import {
   addBrowserShortcut, compactRecentSites, moveBrowserShortcut, normalizeBrowserHost,
-  normalizeBrowserShortcuts, normalizeBrowserVisits, normalizeHiddenBrowserHosts,
+  normalizeBrowserShortcuts, normalizeBrowserVisits, normalizeHiddenBrowserHosts, pruneRetiredBrowserShortcut,
   removeSiteHistory, saveBrowserVisit, type BrowserShortcut, type BrowserVisit,
 } from './browserHistory'
 import { browserMediaResources, browserResourceTitle, browserResourceDetails, browserResourceTracks } from './browserMedia'
@@ -155,6 +155,14 @@ export function BrowserWorkspace({
   const registerBookmarkBack = useCallback((handler: () => boolean) => {bookmarkBackRef.current = handler}, [])
   const [hiddenHosts, setHiddenHosts] = useState(() => normalizeHiddenBrowserHosts(readBrowserList(BROWSER_KEYS.hiddenHosts)))
   const [shortcuts, setShortcuts] = useState(() => normalizeBrowserShortcuts(readBrowserList(BROWSER_KEYS.shortcuts)))
+  useEffect(() => {
+    const persisted = readBrowserList(BROWSER_KEYS.shortcuts)
+    const retained = pruneRetiredBrowserShortcut(persisted)
+    if (retained === persisted) return
+    try { writeBrowserPreference(BROWSER_KEYS.shortcuts, retained) } catch {
+      // A read-only store still receives the filtered list in this browser.
+    }
+  }, [])
   const [hideRecent, setHideRecent] = useState(() => readBrowserPreference(BROWSER_KEYS.hideRecent) === 'true')
   const [bottomAddress, setBottomAddress] = useState(() => readBrowserPreference(BROWSER_KEYS.addressPosition) !== 'top')
   const [search, setSearch] = useState<BrowserSearchChoice>(loadBrowserSearchEngine)

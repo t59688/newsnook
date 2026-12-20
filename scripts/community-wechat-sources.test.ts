@@ -457,7 +457,7 @@ assert.deepEqual(parseSourcePayload(albumSource, '{ not json'), [])
 console.log('✓ wechat album JSON listing & custom album source detection verified')
 
 // —— 7. 公众号文章页正文抽取 ——
-assert.equal(isWechatArticleUrl('https://mp.weixin.qq.com/s/d8fJvLQ4o7wjr_4YBXGgqQ'), true)
+assert.equal(isWechatArticleUrl('https://mp.weixin.qq.com/s/NewsNookSyntheticFixtureArticle'), true)
 assert.equal(
   isWechatArticleUrl('https://mp.weixin.qq.com/s?__biz=MzIwNzc2NTk0NQ==&mid=1&idx=1&sn=x'),
   true,

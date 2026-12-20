@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import {
-  BookOpen,
   Check,
-  Coffee,
   Compass,
   Copy,
   ExternalLink,
@@ -34,8 +32,6 @@ interface Props {
   onOpenUpdateTrack?: () => void
   onOpenChangelog?: () => void
   onOpenLicenses?: () => void
-  /** 打开打赏卡片（支持渠道见 features/support/channels.ts） */
-  onOpenSupport?: () => void
   /** 重新播放功能引导（回到「速闻」页开播，不清「看过」标记） */
   onReplayTour?: () => void
   flavorSwitchSupported?: boolean
@@ -52,8 +48,6 @@ const ABOUT_CONFIG = {
   build: __APP_BUILD__,
   subtitle: '静态源新闻阅读客户端',
   repoUrl: 'https://github.com/t59688/newsnook',
-  wechatArticleUrl: 'https://mp.weixin.qq.com/s/d8fJvLQ4o7wjr_4YBXGgqQ',
-  wechatArticleTitle: '[有所闻]',
 }
 
 
@@ -69,7 +63,6 @@ export function AboutScreen({
   onOpenUpdateTrack,
   onOpenChangelog,
   onOpenLicenses,
-  onOpenSupport,
   onReplayTour,
   flavorSwitchSupported = false,
   currentFlavorLabel,
@@ -239,30 +232,6 @@ export function AboutScreen({
         </SettingsSection>
       ) : null}
 
-      {onOpenSupport ? (
-        <SettingsSection variant="plain" title="支持">
-          <ul className="divide-y divide-haze border-y border-haze bg-ink">
-            <li className="transition-colors hover:bg-ink-raised/30 active:bg-ink-raised/50">
-              <button
-                type="button"
-                onClick={onOpenSupport}
-                className="page-x flex w-full items-center gap-3.5 py-4 text-left"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
-                  <Coffee size={18} strokeWidth={1.75} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="text-[14px] font-medium text-paper">打赏</span>
-                  <p className="mt-0.5 truncate font-mono text-[11px] text-paper-faint">
-                    请我喝杯茶 · 支付宝 / 微信 / 公众号
-                  </p>
-                </div>
-              </button>
-            </li>
-          </ul>
-        </SettingsSection>
-      ) : null}
-
       <SettingsSection variant="plain" title="项目与文档">
         <ul className="divide-y divide-haze border-y border-haze bg-ink">
           {/* 开源仓库 */}
@@ -281,13 +250,13 @@ export function AboutScreen({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-medium text-paper">Github仓库</span>
+                  <span className="text-[14px] font-medium text-paper">GitHub 仓库</span>
                   <span className="inline-flex items-center rounded bg-ink-raised px-1.5 py-0.5 font-mono text-[9px] text-paper-muted">
                     GitHub
                   </span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[11px] text-paper-faint">
-                  {ABOUT_CONFIG.repoUrl.replace(/^https?:\/\//, '')}
+                  查看项目源码、版本和公开问题
                 </p>
               </div>
 
@@ -308,31 +277,6 @@ export function AboutScreen({
 
               <ExternalLink size={14} strokeWidth={1.5} className="shrink-0 text-paper-faint" />
             </div>
-          </li>
-
-          {/* 公众号 */}
-          <li className="transition-colors hover:bg-ink-raised/30 active:bg-ink-raised/50">
-            <button
-              type="button"
-              onClick={() => openContentLink(ABOUT_CONFIG.wechatArticleUrl)}
-              className="page-x flex w-full items-center gap-3.5 py-4 text-left"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink-raised/60 text-paper">
-                <BookOpen size={18} strokeWidth={1.75} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-medium text-paper">公众号</span>
-                  <span className="inline-flex items-center rounded bg-cinnabar/10 px-1.5 py-0.5 font-mono text-[9px] text-cinnabar-fg">
-                    专栏
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate text-[11px] text-paper-faint">
-                  {ABOUT_CONFIG.wechatArticleTitle}
-                </p>
-              </div>
-              <ExternalLink size={14} strokeWidth={1.5} className="shrink-0 text-paper-faint" />
-            </button>
           </li>
 
           {/* 开源许可 */}

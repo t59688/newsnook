@@ -4,7 +4,6 @@ import {
   Bookmark,
   BookOpen,
   ChevronDown,
-  Coffee,
   History,
   Info,
   Newspaper,
@@ -63,8 +62,6 @@ interface Props {
   /** 信源区折叠态；配合 onToggleSourcesCollapsed 提供折叠开关。 */
   sourcesCollapsed?: boolean
   onToggleSourcesCollapsed?: () => void
-  /** 提供时底部工具条插入「打赏」快捷 chip（抽屉与桌面侧栏同构）。 */
-  onOpenSupport?: () => void
 }
 
 export const DesktopSidebar = memo(function DesktopSidebar({
@@ -96,7 +93,6 @@ export const DesktopSidebar = memo(function DesktopSidebar({
   sourceFilter,
   sourcesCollapsed = false,
   onToggleSourcesCollapsed,
-  onOpenSupport,
 }: Props) {
   const isHomeActive = activeTab === 'today' && !settingsRouteName
   const isBooksActive = activeTab === 'books' && !settingsRouteName
@@ -483,18 +479,6 @@ export const DesktopSidebar = memo(function DesktopSidebar({
               {schemeLabel}·{resolvedTheme === 'dark' ? '墨' : '纸'}
             </span>
           </button>
-
-          {/* 快捷打赏：朱砂 chip 在全中性工具行里标识「支持」动作 */}
-          {onOpenSupport && (
-            <button
-              type="button"
-              onClick={onOpenSupport}
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-cinnabar/40 bg-cinnabar/10 px-2.5 py-1.5 font-mono text-[10.5px] text-cinnabar-fg transition-colors hover:bg-cinnabar/20 active:scale-[0.97]"
-            >
-              <Coffee size={12} strokeWidth={1.8} aria-hidden />
-              打赏
-            </button>
-          )}
 
           {/* 关于有所闻 */}
           <button

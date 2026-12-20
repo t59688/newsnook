@@ -178,7 +178,9 @@ try {
 
   const searchSubmitBtn = document.querySelector('button[aria-label="进入浏览器搜索"]') as HTMLButtonElement
   assert.ok(searchSubmitBtn, 'search submit button should exist')
-  await click(searchSubmitBtn)
+  await act(async () => {
+    searchSubmitBtn.closest('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+  })
   assert.equal(browserOpenCalls, 1, 'submitting search query should invoke onOpenBrowser')
   assert.ok(browserOpenedUrl && browserOpenedUrl.includes('科技资讯') || browserOpenedUrl?.includes(encodeURIComponent('科技资讯')), 'search query should resolve to search engine URL')
   assert.equal(document.querySelector('[role="dialog"]'), null, 'submitting search should dismiss switcher')
@@ -204,6 +206,14 @@ try {
     form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
   })
   assert.equal(browserOpenedUrl, 'https://example.com/site')
+
+  await render(builtins, sites, true, true)
+  await click(document.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement)
+  const tools = document.querySelector('[data-scene-tools]')
+  assert.ok(tools, 'Android browser and books must share one compact tools row')
+  assert.ok(tools.querySelector('[data-scene-tool="browser"] input[aria-label="搜索或输入网址"]'))
+  assert.ok(tools.querySelector('[data-scene-tool="books"][aria-label="书架"]'))
+  await click(document.querySelector('button[aria-label="关闭"]') as HTMLButtonElement)
 
   // A callback can still be supplied by a caller on Web. It must never expose
   // controls for the native-only embedded browser, even in an Android browser.

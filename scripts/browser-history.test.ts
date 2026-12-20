@@ -9,6 +9,7 @@ import {
   shortcutFaviconUrl,
   normalizeBrowserVisits,
   normalizeBrowserShortcuts,
+  pruneRetiredBrowserShortcut,
   normalizeHiddenBrowserHosts,
   DEFAULT_BROWSER_SHORTCUTS,
 } from '../src/features/browser/browserHistory'
@@ -43,8 +44,8 @@ assert.deepEqual(normalizeBrowserVisits([
 assert.deepEqual(normalizeHiddenBrowserHosts({}), [])
 assert.deepEqual(normalizeHiddenBrowserHosts([' WWW.Example.COM ', null, 'example.com', 'linux.do', 'bad host']), ['example.com', 'linux.do'])
 assert.deepEqual(normalizeBrowserShortcuts({}), DEFAULT_BROWSER_SHORTCUTS, 'invalid shortcut container falls back to the default start page')
-assert.equal(DEFAULT_BROWSER_SHORTCUTS.length, 6, 'start page reserves 6 default shortcuts leaving 2 customizable slots')
-assert.deepEqual(DEFAULT_BROWSER_SHORTCUTS.map(x => x.name), ['GitHub 仓库', '微信公众号', 'Linux.do', '维基百科', 'ChatGPT', 'Google'])
+assert.equal(DEFAULT_BROWSER_SHORTCUTS.length, 5, 'start page keeps 5 default shortcuts and leaves 3 customizable slots')
+assert.deepEqual(DEFAULT_BROWSER_SHORTCUTS.map(x => x.name), ['GitHub 仓库', 'Linux.do', '维基百科', 'ChatGPT', 'Google'])
 assert.deepEqual(
   normalizeBrowserShortcuts([
     { name: 'Linux.do', url: 'https://linux.do/' },
@@ -53,7 +54,7 @@ assert.deepEqual(
     { name: 'Bing', url: 'https://www.bing.com/' },
   ]),
   DEFAULT_BROWSER_SHORTCUTS,
-  'legacy 4 default shortcuts smoothly upgrade to the new 6 curated items',
+  'legacy 4 default shortcuts smoothly upgrade to the current defaults',
 )
 assert.deepEqual(
   normalizeBrowserShortcuts([
@@ -67,6 +68,10 @@ assert.deepEqual(
   'custom shortcuts are strictly preserved without unwanted upgrades',
 )
 assert.deepEqual(normalizeBrowserShortcuts([]), [], 'an intentionally empty shortcut list stays empty')
+const customWechat = [{ name: '我的文章', url: 'https://mp.weixin.qq.com/s/1234567890123456789012' }]
+assert.equal(customWechat[0].url.length, 49, 'the fixture shares the old shortcut format and length')
+assert.equal(pruneRetiredBrowserShortcut(customWechat), customWechat, 'different article on the same host is not a migration')
+assert.deepEqual(normalizeBrowserShortcuts(customWechat), customWechat)
 assert.deepEqual(normalizeBrowserShortcuts([
   null, { name: 1, url: 'https://invalid.example/' },
   { name: ' Example ', url: 'https://EXAMPLE.com' },
