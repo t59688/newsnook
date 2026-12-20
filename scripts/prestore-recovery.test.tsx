@@ -155,4 +155,3 @@ assert.equal(withCachedBodyPreview({ ...article, image: undefined }).image, unde
 assert.equal(cache.get(key), wrong)
 assert.equal(files.get(file), wrong)
 console.log('Prestore recovery: real Home buttons, legacy and healthy fields, missing caches and body identity passed')
-

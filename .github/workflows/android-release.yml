@@ -52,6 +52,8 @@ jobs:
 
       - name: Resolve and validate release contract
         id: release_contract
+        env:
+          NEWSNOOK_R2_KEEP_HISTORY_TAGS: ${{ vars.NEWSNOOK_R2_KEEP_HISTORY_TAGS }}
         run: |
           set -euo pipefail
           TAG_VERSION="${GITHUB_REF_NAME#v}"
@@ -63,6 +65,8 @@ jobs:
           RELEASE_TRACK="$(jq -r '.track' "$RUNNER_TEMP/release-contract.json")"
           RELEASE_BRANCH="$(jq -r '.branch' "$RUNNER_TEMP/release-contract.json")"
           VERSION_CODE="$(jq -r '.versionCode' "$RUNNER_TEMP/release-contract.json")"
+          KEEP_R2_HISTORY="$(node scripts/release-cdn-history.mjs keep "$GITHUB_REF_NAME")"
+          node --test scripts/release-cdn-history.test.mjs
 
           echo "tag=${GITHUB_REF_NAME}"
           echo "package.json=${PKG_VERSION}"
@@ -94,6 +98,8 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "R2_TRACK_PREFIX=newsnook/$RELEASE_TRACK" >> "$GITHUB_ENV"
 
+          echo "KEEP_R2_HISTORY=$KEEP_R2_HISTORY" >> "$GITHUB_ENV"
+          echo "keep_cdn_history=$KEEP_R2_HISTORY" >> "$GITHUB_OUTPUT"
           echo "track=$RELEASE_TRACK" >> "$GITHUB_OUTPUT"
           echo "branch=$RELEASE_BRANCH" >> "$GITHUB_OUTPUT"
           echo "version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
@@ -531,6 +537,7 @@ jobs:
           curl --fail --silent --show-error --location --head             "${UPDATE_BASE_URL}/newsnook/latest-cloud.apk" > /dev/null
 
       - name: Remove previous objects from this release channel
+        if: steps.release_contract.outputs.keep_cdn_history == 'false'
         run: |
           set -euo pipefail
           OBJECTS="${RUNNER_TEMP}/r2-track-objects.json"
@@ -557,7 +564,7 @@ jobs:
           done < <(jq -r '.Contents[]?.Key' "$OBJECTS")
 
       - name: Remove previous legacy stable root objects
-        if: steps.release_contract.outputs.track == 'stable'
+        if: steps.release_contract.outputs.track == 'stable' && steps.release_contract.outputs.keep_cdn_history == 'false'
         run: |
           set -euo pipefail
           OBJECTS="${RUNNER_TEMP}/r2-root-objects.json"
@@ -585,26 +592,5 @@ jobs:
           PREFIX="${R2_TRACK_PREFIX}/"
           aws s3api list-objects-v2             --bucket "$R2_BUCKET"             --prefix "$PREFIX"             --endpoint-url "$R2_ENDPOINT"             --output json > "$FINAL"
 
-          COUNT="$(jq '[.Contents[]?] | length' "$FINAL")"
-          DELTA_COUNT="$(jq '[.[] | .[]] | length' "$R2_DELTA_INDEX")"
-          EXPECTED_COUNT=$((9 + DELTA_COUNT))
-          if [ "$COUNT" -ne "$EXPECTED_COUNT" ]; then
-            echo "::error::Expected ${EXPECTED_COUNT} objects under ${PREFIX}, got ${COUNT}."
-            jq -r '.Contents[]?.Key' "$FINAL"
-            exit 1
-          fi
-
-          jq -e \
-            --arg manifest "${PREFIX}latest.json" \
-            --arg latestCloud "${PREFIX}latest-cloud.apk" \
-            --arg latestLocal "${PREFIX}latest-local.apk" \
-            --arg cloud "${PREFIX}${CLOUD_NAME}" \
-            --arg local "${PREFIX}${LOCAL_NAME}" \
-            --arg arm64 "${PREFIX}${LOCAL_ARM64_NAME}" \
-            --arg arm32 "${PREFIX}${LOCAL_ARM32_NAME}" \
-            --arg x86 "${PREFIX}${LOCAL_X86_NAME}" \
-            --arg x64 "${PREFIX}${LOCAL_X64_NAME}" \
-            --arg deltaPrefix "${PREFIX}deltas/" \
-            --slurpfile index "$R2_DELTA_INDEX" \
-            '[.Contents[]?.Key] | sort == ([$manifest, $latestCloud, $latestLocal, $cloud, $local, $arm64, $arm32, $x86, $x64] + [$index[0][][] | $deltaPrefix + .fileName] | sort)' \
-            "$FINAL" > /dev/null
+          node scripts/release-cdn-history.mjs verify "$KEEP_R2_HISTORY" "$FINAL" "$R2_DELTA_INDEX" "$PREFIX" \
+            "$CLOUD_NAME" "$LOCAL_NAME" "$LOCAL_ARM64_NAME" "$LOCAL_ARM32_NAME" "$LOCAL_X86_NAME" "$LOCAL_X64_NAME"

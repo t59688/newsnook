@@ -70,4 +70,3 @@ export function classifyLoadedImage(naturalWidth: number, naturalHeight: number)
   if (max <= LOADED_SQUARE_BADGE_MAX && min > 0 && max / min <= 1.25) return 'badge'
   return 'content'
 }
-

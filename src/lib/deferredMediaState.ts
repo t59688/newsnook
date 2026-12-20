@@ -29,4 +29,3 @@ export function applyDeferredHostPhase(host: Element, phase: DeferredHostPhase):
   const label = host.querySelector('.reader-deferred-label')
   if (label) label.textContent = deferredHostLabel(phase)
 }
-
