@@ -474,6 +474,26 @@ NewsNook 是一个免费、开源的个人项目。
 - 贡献代码
 - 向其他需要本地优先阅读工具的人推荐它
 
+### 捐赠（USDC / USDT）
+
+如果你愿意，也可以通过以下地址自愿捐赠，支持 NewsNook 的开发与维护。感谢支持！
+
+**Base / Arbitrum One**（共用收款地址）
+
+- **Base**：USDC / USDT（Base 标准桥接版）
+- **Arbitrum One**：USDC / USDT（USDT0）
+
+```text
+0x081a72d5c3c96427cf14bc8ed95fa46f6d544a55
+```
+
+**Solana**：USDC / USDT（SPL）
+
+```text
+FPQvYSuoKXLVrhLx5oe4W8eKLDsxK9rQ1rVas3pd2JHS
+```
+
+> 请只使用上面列出的主网和币种。转账前核对网络、币种和完整收款地址，首次转账建议先小额测试。转错网络或地址可能无法找回。
 
 ### 开源协议
 
