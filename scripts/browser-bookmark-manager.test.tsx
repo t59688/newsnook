@@ -33,6 +33,10 @@ const old=[
 storage.set(BROWSER_KEYS.bookmarks,JSON.stringify(old))
 storage.set(BROWSER_KEYS.privateBookmarks,JSON.stringify([{url:'https://secret.example/hidden',title:'私密',time:1200}]))
 const opened:string[]=[]
+const titleReads: string[] = []
+let titleLoader = async (url: string, _signal: AbortSignal): Promise<string | undefined> =>
+  url.endsWith('/technology') ? '网站最新科技新闻' : url.endsWith('/hidden') ? '隐私标题更新' : undefined
+const readTitle = (url: string, signal: AbortSignal) => { titleReads.push(url); return titleLoader(url, signal) }
 let backHandler=()=>false
 let nextConfirm: {title:string;message:string;confirm:()=>boolean}|null=null
 function Harness({privateMode=false}:{privateMode?:boolean}){
@@ -48,7 +52,7 @@ function Harness({privateMode=false}:{privateMode?:boolean}){
     }catch{return false}
   }
   return <><BrowserBookmarkManager normal={normal} privateLibrary={priv} privateMode={privateMode}
-    onBack={()=>{}} onOpen={url=>opened.push(url)} onChange={onChange}
+    onBack={()=>{}} onOpen={url=>opened.push(url)} onChange={onChange} readTitle={readTitle}
     onClear={scope=>setConfirm({title:'清空',message:'确认清空',confirm:()=>onChange(scope,{...(scope==='normal'?normal:priv),bookmarks:[]})})}
     onConfirm={value=>{nextConfirm=value;setConfirm(value)}}
     onRegisterBack={handler=>{backHandler=handler}}/>
@@ -145,6 +149,28 @@ assert.ok(button('打开：科技新闻'),'search covers nested folder bookmarks
 await type('搜索书签','不存在')
 assert.ok(present('没有找到相关书签'))
 await type('搜索书签','')
+await click(button('管理书签'))
+await click(button('刷新全部标题'))
+assert.equal(titleReads.length,0,'bulk origins are not contacted before confirmation')
+await click(button('确认删除'))
+assert.equal(titleReads.length,2,'batch refresh also covers nested folders')
+assert.ok(present('更新 1 条 · 未读取 1 条'))
+assert.equal(loadBookmarkLibrary('normal').bookmarks.find(b=>b.url.endsWith('/technology'))?.title,'网站最新科技新闻')
+assert.equal(loadBookmarkLibrary('normal').bookmarks.find(b=>b.url.endsWith('/blog'))?.title,'技术博客')
+assert.equal(loadBookmarkLibrary('private').bookmarks[0].title,'私密','normal refresh never includes private bookmarks')
+await type('搜索书签','example.com/technology')
+await click(button('更多操作：网站最新科技新闻'))
+titleLoader=async (url,signal)=>new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error(url)),{once:true}))
+await click(button('刷新标题'))
+assert.ok(window.document.querySelector('[role="progressbar"]'),'single refresh publishes accessible progress')
+await click(button('取消'))
+assert.ok(present('已取消，标题保持不变。'))
+assert.equal(loadBookmarkLibrary('normal').bookmarks.find(b=>b.url.endsWith('/technology'))?.title,'网站最新科技新闻')
+titleLoader=async (url) => url.endsWith('/technology') ? '单个刷新后的科技标题' : url.endsWith('/hidden') ? '隐私标题更新' : undefined
+await click(button('更多操作：网站最新科技新闻'))
+await click(button('刷新标题'))
+assert.ok(button('打开：单个刷新后的科技标题'),'the updated single title is visible')
+await type('搜索书签','')
 await click(button('管理文件夹：开发收藏'))
 await click(button('删除'))
 assert.ok(nextConfirm?.message.includes('2 个书签'),'folder delete confirmation counts descendants')
@@ -160,10 +186,16 @@ assert.ok(!window.document.documentElement.outerHTML.includes('secret.example'))
 await click(window.document.querySelector('section[aria-label="书签"] h2 button')!)
 assert.ok(button('打开：私密'))
 await click(button('更多操作：私密'))
+await click(button('刷新标题'))
+assert.equal(titleReads.filter(url=>url.includes('secret.example')).length,0,'private refresh first asks for explicit consent')
+await click(button('确认删除'))
+assert.ok(button('打开：隐私标题更新'))
+assert.equal(titleReads.filter(url=>url.includes('secret.example')).length,1)
+await click(button('更多操作：隐私标题更新'))
 await click(button('删除'))
 assert.equal(loadBookmarkLibrary('private').bookmarks.length,1,'private deletion awaits explicit confirmation')
 await click(button('确认删除'))
 assert.equal(loadBookmarkLibrary('private').bookmarks.length,0)
 assert.equal(loadBookmarkLibrary('normal').bookmarks.length,0)
 await act(async()=>root.render(null))
-console.log('Browser bookmark manager UI: folder CRUD, nested browse, batch move, edit URL, search, confirmation, reload, private gate and failures passed')
+console.log('Browser bookmark manager UI: folder CRUD, nested browse, batch move, edit URL, search, confirmation, reload, private gate, single/batch title refresh, consent, stop and failures passed')

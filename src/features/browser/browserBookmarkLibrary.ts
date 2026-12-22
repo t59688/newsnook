@@ -5,6 +5,7 @@ import { BOOKMARK_LIMIT, BULK_BOOKMARK_TEXT_LIMIT, parseBookmarkAddress, splitBo
 import { normalizeBrowserVisits, type BrowserVisit } from './browserHistory'
 import { BROWSER_KEYS, readBrowserList, writeBrowserPreference } from './browserPreferences'
 import type { BookmarkScope } from './browserBookmarks'
+import type { BookmarkTitleResult } from './browserBookmarkTitles'
 
 export interface BrowserBookmark extends BrowserVisit { folderId: string | null }
 export interface BrowserBookmarkFolder { id: string; name: string; parentId: string | null; createdAt: number }
@@ -259,4 +260,20 @@ export function bookmarkFolderPath(library: BrowserBookmarkLibrary, folderId: st
 export function newBookmarkFolderId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return 'f_' + crypto.randomUUID().replace(/-/g, '')
   return 'f_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12)
+}
+
+/** Merge only title changes; a manual title edit, deletion or re-add always wins. */
+export function applyBookmarkTitleChanges(
+  library: BrowserBookmarkLibrary, results: readonly BookmarkTitleResult[],
+): BrowserBookmarkLibrary {
+  const byUrl = new Map(results.filter(result => result.status === 'updated').map(result => [result.url, result]))
+  if (!byUrl.size) return library
+  let changed = false
+  const bookmarks = library.bookmarks.map(bookmark => {
+    const item = byUrl.get(bookmark.url)
+    if (!item || item.status !== 'updated' || item.time !== bookmark.time || item.title !== bookmark.title) return bookmark
+    changed = true
+    return { ...bookmark, title: item.newTitle }
+  })
+  return changed ? { ...library, bookmarks } : library
 }

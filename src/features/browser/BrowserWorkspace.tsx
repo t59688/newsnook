@@ -846,7 +846,11 @@ export function BrowserWorkspace({
           const request = confirmation
           setConfirming(true)
           void Promise.resolve().then(request.confirm).then(ok => {
-            if (ok) {setConfirmation(current => current === request ? null : current); setNotice({message:request.successMessage || '已清除'})}
+            if (ok) {
+              setConfirmation(current => current === request ? null : current)
+              const message = request.successMessage ?? '已清除'
+              if (message) setNotice({ message })
+            }
           }).catch(error => {setNotice({message:error instanceof Error ? error.message : '操作失败，请重试', error:true})}).finally(() => setConfirming(false))
         }} className="min-h-12 rounded-xl bg-cinnabar text-[14px] font-semibold text-white shadow-xs transition-opacity hover:opacity-90 active:scale-95 disabled:opacity-50">{confirming ? '正在处理' : confirmation.actionLabel || '确认删除'}</button>
       </div>

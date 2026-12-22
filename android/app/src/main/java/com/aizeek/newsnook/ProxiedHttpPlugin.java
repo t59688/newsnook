@@ -9,6 +9,12 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.concurrent.ConcurrentHashMap;
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.util.Iterator;
@@ -39,6 +45,76 @@ public class ProxiedHttpPlugin extends Plugin {
     private final OkHttpClient sharedClient = new OkHttpClient.Builder()
         .retryOnConnectionFailure(true)
         .build();
+
+    private static final int BOOKMARK_HEAD_BYTES = 96 * 1024;
+    private final ConcurrentHashMap<String, Call> bookmarkHeadCalls = new ConcurrentHashMap<>();
+    private final OkHttpClient bookmarkHeadClient = sharedClient.newBuilder()
+        .callTimeout(8, TimeUnit.SECONDS).connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS).followRedirects(true).followSslRedirects(false).build();
+
+    @PluginMethod
+    public void bookmarkTitleHead(PluginCall call) {
+        String id = call.getString("requestId", "");
+        String address = call.getString("url", "");
+        HttpUrl httpUrl = address == null ? null : HttpUrl.parse(address);
+        if (httpUrl == null || !httpUrl.username().isEmpty() || !httpUrl.password().isEmpty()
+            || id == null || !id.matches("[a-zA-Z0-9-]{1,80}")) {
+            call.reject("无效的书签网址");
+            return;
+        }
+        // Separate anonymous HTTP from browser tabs: no WebView cookies or referrer,
+        // never load scripts or subresources, and bound both bytes and wall time.
+        Request request = new Request.Builder().url(httpUrl).header("Accept", "text/html,application/xhtml+xml;q=0.9").get().build();
+        Call network = bookmarkHeadClient.newCall(request);
+        if (bookmarkHeadCalls.putIfAbsent(id, network) != null) {
+            call.reject("标题请求已存在");
+            return;
+        }
+        network.enqueue(new Callback() {
+            @Override public void onFailure(Call requested, IOException error) {
+                bookmarkHeadCalls.remove(id, requested);
+                call.reject("无法读取网页标题");
+            }
+
+            @Override public void onResponse(Call requested, Response response) {
+                try (Response resource = response) {
+                    String type = resource.header("Content-Type", "");
+                    ResponseBody body = resource.body();
+                    JSObject result = new JSObject();
+                    if (!resource.isSuccessful() || body == null || (type != null && !type.isEmpty()
+                        && !type.matches("(?i)^(text/html|application/xhtml\\+xml)(;.*)?$"))) {
+                        call.resolve(result);
+                        return;
+                    }
+                    try (InputStream stream = body.byteStream(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                        byte[] block = new byte[4096];
+                        int left = BOOKMARK_HEAD_BYTES;
+                        while (left > 0) {
+                            int n = stream.read(block, 0, Math.min(block.length, left));
+                            if (n < 0) break;
+                            bytes.write(block, 0, n);
+                            left -= n;
+                        }
+                        result.put("data", Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP));
+                        result.put("contentType", type);
+                        call.resolve(result);
+                    }
+                } catch (IOException error) {
+                    call.reject("无法读取网页标题");
+                } finally {
+                    bookmarkHeadCalls.remove(id, requested);
+                }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancelBookmarkTitleHead(PluginCall call) {
+        String id = call.getString("requestId");
+        Call current = id == null ? null : bookmarkHeadCalls.get(id);
+        if (current != null) current.cancel();
+        call.resolve();
+    }
 
     @PluginMethod
     public void request(PluginCall call) {

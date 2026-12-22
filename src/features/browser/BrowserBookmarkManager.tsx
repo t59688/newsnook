@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Bookmark, Check, CheckSquare, ChevronRight, Folder, FolderInput,
-  ClipboardList, FolderPlus, ListChecks, MoreHorizontal, Pencil, Plus, Search, ShieldCheck, Trash2, X,
+  ClipboardList, FolderPlus, ListChecks, MoreHorizontal, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X,
 } from 'lucide-react'
 import {
   BrowserEmptyState, BrowserIconButton, BrowserPageHeader, BrowserSheet, BrowserSiteIcon, BrowserStatusBanner,
 } from './BrowserPrimitives'
 import { advancePrivateBookmarkTap, EMPTY_PRIVATE_BOOKMARK_TAP, type BookmarkScope, type PrivateBookmarkTap } from './browserBookmarks'
 import {
-  addBookmark, addBulkBookmarks, bookmarkFolderDescendants, bookmarkFolderOptions, bookmarkFolderPath, createBookmarkFolder,
+  addBookmark, addBulkBookmarks, applyBookmarkTitleChanges, bookmarkFolderDescendants, bookmarkFolderOptions, bookmarkFolderPath, createBookmarkFolder,
   deleteBookmarkFolder, deleteBookmarks, editBookmark, moveBookmarkFolder, moveBookmarks,
   newBookmarkFolderId, renameBookmarkFolder, type BrowserBookmark, type BrowserBookmarkFolder,
   type BrowserBookmarkLibrary,
@@ -16,6 +16,7 @@ import {
 
 import { BrowserBookmarkBulkForm } from './BrowserBookmarkBulkForm'
 import { parseBookmarkAddress } from './browserBookmarkInput'
+import { readBookmarkTitle, refreshBookmarkTitles } from './browserBookmarkTitles'
 
 type Confirm = {title:string; message:string; actionLabel?:string; confirm:()=>boolean; successMessage?:string}
 type Dialog =
@@ -33,6 +34,7 @@ interface Props {
   normal: BrowserBookmarkLibrary
   privateLibrary: BrowserBookmarkLibrary
   privateMode: boolean
+  readTitle?: typeof readBookmarkTitle
   onBack: () => void
   onOpen: (url:string) => void
   onChange: (scope:BookmarkScope, next:BrowserBookmarkLibrary) => boolean
@@ -52,6 +54,7 @@ interface CollectionProps {
   onConfirm: (config:Confirm) => void
   registerBack: (handler:()=>boolean) => void
   onExitSearch: () => void
+  readTitle: typeof readBookmarkTitle
 }
 function containsQuery(bookmark: BrowserBookmark, query: string): boolean {
   return bookmark.title.toLocaleLowerCase().includes(query) || bookmark.url.toLocaleLowerCase().includes(query)
@@ -71,7 +74,7 @@ function folderCount(library: BrowserBookmarkLibrary): Map<string,number> {
   return counts
 }
 function BookmarkCollection({
-  scope, library, privateMode, query, onOpen, onChange, onClear, onConfirm, registerBack, onExitSearch,
+  scope, library, privateMode, query, onOpen, onChange, onClear, onConfirm, registerBack, onExitSearch, readTitle,
 }: CollectionProps) {
   const isPrivate = scope === 'private'
   const [folderId, setFolderId] = useState<string | null>(null)
@@ -84,6 +87,17 @@ function BookmarkCollection({
   const [bulk, setBulk] = useState(false)
   const [bulkText, setBulkText] = useState('')
   const [success, setSuccess] = useState('')
+  const [titleProgress, setTitleProgress] = useState<{ done: number; total: number } | null>(null)
+  const [titleReceipt, setTitleReceipt] = useState<{ text: string; error?: boolean } | null>(null)
+  const titleJob = useRef<AbortController | null>(null)
+  const latestLibrary = useRef(library)
+  // Results merge into the current library, not the snapshot from before the network request.
+  useEffect(() => { latestLibrary.current = library }, [library])
+  useEffect(() => () => {
+    const job = titleJob.current
+    titleJob.current = null
+    job?.abort()
+  }, [])
   const currentFolder = folderId && library.folders.some(folder => folder.id === folderId) ? folderId : null
   const hasQuery = query.length > 0
   const folderById = useMemo(() => new Map(library.folders.map(folder => [folder.id,folder])), [library.folders])
@@ -141,6 +155,7 @@ function BookmarkCollection({
 
   const commit = (next: BrowserBookmarkLibrary, after?:()=>void) => {
     if (onChange(scope, next)) {
+      latestLibrary.current = next
       setDialog(null)
       setFormError('')
       after?.()
@@ -219,6 +234,56 @@ function BookmarkCollection({
       }
     } catch (error) {setFormError(error instanceof Error ? error.message : '移动失败')}
   }
+  const runTitleRefresh = async (items: BrowserBookmark[]) => {
+    if (!items.length || titleJob.current) return
+    const job = new AbortController()
+    titleJob.current = job
+    setTitleReceipt(null)
+    setSuccess('')
+    setDialog(null)
+    setTitleProgress({ done: 0, total: items.length })
+    try {
+      const results = await refreshBookmarkTitles(items, (url, signal) => readTitle(url, signal), job.signal,
+        (done, total) => { if (titleJob.current === job) setTitleProgress({ done, total }) })
+      if (job.signal.aborted || titleJob.current !== job) return
+      const current = latestLibrary.current
+      const next = applyBookmarkTitleChanges(current, results)
+      if (next !== current && !onChange(scope, next)) {
+        setTitleReceipt({ text: '标题未保存，请重试。', error: true })
+        return
+      }
+      latestLibrary.current = next
+      const actual = next.bookmarks.reduce((count, bookmark, index) => count + Number(bookmark !== current.bookmarks[index]), 0)
+      const unavailable = results.filter(item => item.status === 'unavailable').length
+      const unchanged = results.length - actual - unavailable
+      setTitleReceipt({ text: ['更新 ' + actual + ' 条', unchanged ? '保留 ' + unchanged + ' 条' : '',
+        unavailable ? '未读取 ' + unavailable + ' 条' : ''].filter(Boolean).join(' · ') })
+    } catch {
+      if (titleJob.current === job) setTitleReceipt(job.signal.aborted
+        ? { text: '已取消，标题保持不变。' }
+        : { text: '无法刷新标题，请重试。', error: true })
+    } finally {
+      if (titleJob.current === job) { titleJob.current = null; setTitleProgress(null) }
+    }
+  }
+
+  const askTitleRefresh = (urls: readonly string[], wholeLibrary = false) => {
+    const targets = new Set(urls)
+    const items = latestLibrary.current.bookmarks.filter(bookmark => targets.has(bookmark.url))
+    if (!items.length || titleJob.current) return
+    setDialog(null)
+    if (items.length === 1 && !wholeLibrary && !isPrivate) {
+      void runTitleRefresh(items)
+      return
+    }
+    onConfirm({
+      title: wholeLibrary ? '刷新全部书签标题' : '刷新书签标题',
+      message: '访问 ' + items.length + ' 个书签对应的网站以读取最新标题。网址和文件夹保持不变，无法读取时保留原名。',
+      actionLabel: '刷新标题',
+      successMessage: '',
+      confirm: () => { void runTitleRefresh(items); return true },
+    })
+  }
   const selectedVisible = visibleBookmarks.filter(bookmark => selectedSet.has(bookmark.url)).length
   const allSelected = visibleBookmarks.length > 0 && selectedVisible === visibleBookmarks.length
   return <div className={'browser-bookmark-collection'+(isPrivate?' browser-bookmark-private':'')} aria-label={isPrivate?'隐私书签':'普通书签'}>
@@ -249,18 +314,40 @@ function BookmarkCollection({
       </div>
     </div>
     {success && <p className="browser-bookmark-saved" role="status"><Check size={16} aria-hidden="true"/>{success}</p>}
+    {titleProgress && <div className="browser-title-refresh" role="group" aria-label="标题刷新进度">
+      <div className="browser-title-refresh-top">
+        <RefreshCw size={17} strokeWidth={1.8} aria-hidden="true"/>
+        <div className="browser-title-refresh-copy">
+          <strong>刷新网页标题</strong>
+          <span aria-live="polite">已检查 {titleProgress.done} / {titleProgress.total}</span>
+        </div>
+        <button type="button" className="browser-text-button" onClick={() => titleJob.current?.abort()}>取消</button>
+      </div>
+      <div className="browser-title-refresh-track" role="progressbar" aria-label="网页标题检查"
+        aria-valuemin={0} aria-valuemax={titleProgress.total} aria-valuenow={titleProgress.done}>
+        <span style={{ width: (100 * titleProgress.done / titleProgress.total) + '%' }}/>
+      </div>
+    </div>}
+    {titleReceipt && (titleReceipt.error ? <BrowserStatusBanner error>{titleReceipt.text}</BrowserStatusBanner>
+      : <p className="browser-bookmark-saved" role="status"><Check size={16} aria-hidden="true"/>{titleReceipt.text}</p>)}
     {selecting && <div className="browser-bookmark-selection" role="toolbar" aria-label="批量操作">
-      <button type="button" onClick={()=>setSelected(allSelected?[]:visibleBookmarks.map(item=>item.url))}>
-        {allSelected?<CheckSquare size={17}/>:<span className="browser-bookmark-checkbox" aria-hidden="true"/>}
-        {allSelected?'取消全选':'全选当前列表'}
-      </button>
-      <span className="browser-bookmark-selection-count">已选 {selected.length} 项</span>
-      <button type="button" disabled={!selected.length} onClick={()=>openDialog({type:'move-bookmarks',urls:selected})}>
-        <FolderInput size={17}/>移动
-      </button>
-      <button type="button" disabled={!selected.length} onClick={()=>askDeleteBookmark(selected)}>
-        <Trash2 size={17}/>删除
-      </button>
+      <div className="browser-bookmark-selection-top">
+        <button type="button" onClick={()=>setSelected(allSelected?[]:visibleBookmarks.map(item=>item.url))}>
+          {allSelected?<CheckSquare size={17}/>:<span className="browser-bookmark-checkbox" aria-hidden="true"/>}
+          {allSelected?'取消全选':'全选当前列表'}
+        </button>
+        <span className="browser-bookmark-selection-count">已选 {selected.length} 项</span>
+      </div>
+      <div className="browser-bookmark-batch-actions">
+        <button type="button" aria-label="刷新所选书签标题" disabled={!selected.length || Boolean(titleProgress)}
+          onClick={() => askTitleRefresh(selected)}><RefreshCw size={16}/>刷新标题</button>
+        <button type="button" disabled={!selected.length} onClick={()=>openDialog({type:'move-bookmarks',urls:selected})}>
+          <FolderInput size={17}/>移动
+        </button>
+        <button type="button" disabled={!selected.length} onClick={()=>askDeleteBookmark(selected)}>
+          <Trash2 size={17}/>删除
+        </button>
+      </div>
     </div>}
     {visibleFolders.length > 0 && <section className="browser-bookmark-folders" aria-label="文件夹">
       <h4 className="browser-bookmark-section-label">文件夹</h4>
@@ -333,11 +420,16 @@ function BookmarkCollection({
           <button type="submit" className="browser-action-button browser-action-primary">保存</button>
         </form>}
       {dialog.type === 'library-actions' && <div className="browser-bookmark-action-list">
+        <button type="button" disabled={Boolean(titleProgress)} onClick={() => askTitleRefresh(library.bookmarks.map(item => item.url), true)}>
+          <RefreshCw size={19}/>刷新全部标题
+        </button>
         <button type="button" className="browser-bookmark-danger" onClick={() => { setDialog(null); onClear(scope) }}>
           <Trash2 size={19}/>{isPrivate ? '清空隐私书签' : '清空书签'}
         </button>
       </div>}
       {(dialog.type==='folder-actions'||dialog.type==='bookmark-actions') && <div className="browser-bookmark-action-list">
+        {dialog.type === 'bookmark-actions' && <button type="button" disabled={Boolean(titleProgress)}
+          onClick={() => askTitleRefresh([dialog.url])}><RefreshCw size={19}/>刷新标题</button>}
         <button type="button" onClick={()=>openDialog(dialog.type==='folder-actions'
           ? {type:'rename-folder',id:dialog.id}:{type:'edit-bookmark',url:dialog.url})}>
           <Pencil size={19}/>{dialog.type==='folder-actions'?'重命名文件夹':'编辑名称和网址'}
@@ -365,7 +457,7 @@ function BookmarkCollection({
 }
 
 export function BrowserBookmarkManager({
-  normal, privateLibrary, privateMode, onBack, onOpen, onChange, onClear, onConfirm, onRegisterBack,
+  normal, privateLibrary, privateMode, onBack, onOpen, onChange, onClear, onConfirm, onRegisterBack, readTitle = readBookmarkTitle,
 }: Props) {
   const [query,setQuery] = useState('')
   const exitSearch = useCallback(() => setQuery(''), [])
@@ -409,9 +501,9 @@ export function BrowserBookmarkManager({
     <div className="browser-panel-scroll">
       <div className="browser-places-content browser-bookmark-content">
         <BookmarkCollection scope="normal" library={normal} privateMode={privateMode} query={needle} onOpen={onOpen}
-          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerNormal} onExitSearch={exitSearch}/>
+          onChange={onChange} onClear={onClear} onConfirm={onConfirm} readTitle={readTitle} registerBack={registerNormal} onExitSearch={exitSearch}/>
         {privateVisible && <BookmarkCollection scope="private" library={privateLibrary} privateMode={privateMode} query={needle} onOpen={onOpen}
-          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerPrivate} onExitSearch={exitSearch}/>}
+          onChange={onChange} onClear={onClear} onConfirm={onConfirm} readTitle={readTitle} registerBack={registerPrivate} onExitSearch={exitSearch}/>}
       </div>
     </div>
   </section>
