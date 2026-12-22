@@ -108,8 +108,10 @@ final class BrowserPageProfile {
                 } catch (RuntimeException ignored) { /* onPageStarted/Finished supports older providers. */ }
             } else view.evaluateJavascript(RESTORE_VIEWPORT, null);
         }
-        settings.setUseWideViewPort(true);
-        settings.setLoadWithOverviewMode(true);
+        // 移动模式跟随页面 viewport meta / 设备宽度：没有 meta 的老站点若仍按 1000px
+        // 宽视口排版再 overview 缩放，桌面版式会塞满手机屏幕；桌面模式保持宽视口。
+        settings.setUseWideViewPort(nextDesktop);
+        settings.setLoadWithOverviewMode(nextDesktop);
         settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
