@@ -8,7 +8,7 @@ export type SettingsRoute =
   | { name: 'categories'; returnTo?: CategoryReturnTo }
   | { name: 'category-sources'; categoryId: CategoryId; returnTo?: CategoryReturnTo }
   | { name: 'category-edit'; categoryId?: CategoryId; returnTo?: CategoryReturnTo }
-  | { name: 'custom-sources' }
+  | { name: 'custom-sources'; intent?: 'add-cms' }
   | { name: 'feed-store'; returnTo?: 'custom-sources' }
   | { name: 'channels'; returnTo?: CategoryReturnTo }
   | { name: 'typography' }

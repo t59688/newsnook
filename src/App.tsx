@@ -89,6 +89,9 @@ import { shouldShowSchemeOnboarding } from './lib/schemeOnboarding'
 import { THEME_MODES, THEME_SCHEMES, schemeSeedColors, type ThemeMode, type ThemeScheme } from './lib/theme'
 import { FeedScreen } from './screens/FeedScreen'
 import { formatSiteBrandName, formatSiteDisplayName, getSiteCleanDomain } from './features/siteCatalog/uiUtils'
+import { buildCmsShelf } from './features/siteCatalog/starterSelection'
+import { cmsOfficialPlaybackUrl } from './features/siteCatalog/curatedVideoCatalog'
+import { useCmsStarterSelection } from './features/siteCatalog/useCmsStarterSelection'
 import { clearReadingHistory, listReadingHistory, migrateCachedReadingHistory, recordArticleRead, removeReadingHistory, removeReadingHistories, restoreReadingHistories, type ReadingHistoryEntry } from './features/readingHistory/store'
 import type { LinuxDoTopicSummary } from './features/linuxdo/types'
 import type { ZhihuEntityRef } from './features/zhihu/types'
@@ -1338,9 +1341,10 @@ export default function App() {
     ]
   }, [activeSiteId, presets.builtins, presets.state])
 
-  const cmsSources = useMemo(
-    () => (prefs.customSources ?? []).filter((s) => s.kind === 'web-catalog'),
-    [prefs.customSources],
+  const [cmsStarterIds, setCmsStarter] = useCmsStarterSelection()
+  const { sources: cmsSources, starters: cmsStarters } = useMemo(
+    () => buildCmsShelf(prefs.customSources ?? [], cmsStarterIds),
+    [prefs.customSources, cmsStarterIds],
   )
   const frameworkSiteCount = cmsSources.length
   const [selectedCmsId, setSelectedCmsId] = useState<string | null>(null)
@@ -1409,6 +1413,12 @@ export default function App() {
     } : undefined,
     cmsActive: tab === 'sites',
     activeCmsId: tab === 'sites' ? selectedCmsId : null,
+    cmsStarters,
+    onToggleCmsStarter: (id: string, enabled: boolean) => {
+      const saved = setCmsStarter(id, enabled)
+      if (saved && !enabled && selectedCmsId === id) setSelectedCmsId(null)
+      return saved
+    },
     cmsSites: cmsSources.map((source) => ({
       id: source.id,
       // A source label is a short category tag (often auto-cut to 8 characters),
@@ -1417,6 +1427,7 @@ export default function App() {
       description: getSiteCleanDomain(source.url),
       framework: source.frameworkHint?.framework ?? source.catalogProfile?.engine,
       url: source.url,
+      managed: !source.workspaceOnly,
     })),
     onSelectCms: (id: string) => {
       if (!cmsSources.some((source) => source.id === id)) return
@@ -1428,9 +1439,9 @@ export default function App() {
     onAddCms: () => {
       if (activeSiteId) leaveActiveSite()
       setTab('me')
-      setSettingsRoute({ name: 'custom-sources' })
+      setSettingsRoute({ name: 'custom-sources', intent: 'add-cms' })
     },
-  }), [activeSiteId, cmsSources, frameworkSiteCount, handleRenameSource, leaveActiveSite, presetSwitcherItems, presets, selectedCmsId, setSettingsRoute, siteSwitcherItems, tab, update])
+  }), [activeSiteId, cmsSources, cmsStarters, frameworkSiteCount, handleRenameSource, leaveActiveSite, presetSwitcherItems, presets, selectedCmsId, setCmsStarter, setSettingsRoute, siteSwitcherItems, tab, update])
 
   const cachedHistory = useMemo(
     () => readingHistory.filter((entry): entry is Extract<ReadingHistoryEntry, { kind: 'article' }> => entry.kind === 'article').map((entry) => entry.article),
@@ -1792,6 +1803,7 @@ export default function App() {
       return (
         <CustomSourcesScreen
           prefs={prefs}
+          initialCmsAdd={settingsRoute.intent === 'add-cms'}
           onAddCustomSource={(source, targetCatId) =>
             update((prev) => addCustomSource(prev, source, targetCatId).nextPrefs)
           }
@@ -2098,7 +2110,12 @@ export default function App() {
           sites={allFrameworkSites}
           activeSiteId={selectedCmsId ?? allFrameworkSites[0]?.source.id}
           readIds={readIds}
-          onOpen={openArticle}
+          onOpen={(article) => {
+            const official = cmsOfficialPlaybackUrl(article.sourceId, article.originUrl)
+            if (!official) { openArticle(article); return }
+            if (Capacitor.getPlatform() === 'android') openBrowserWithUrl(official)
+            else window.open(official, '_blank', 'noopener,noreferrer')
+          }}
           onSelectSite={(id) => {
             setSelectedCmsId(id)
           }}

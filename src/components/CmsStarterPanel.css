@@ -1,0 +1,107 @@
+/* A compact directory index, with a single clear opt-in control per site. */
+.cms-starter {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-haze);
+  border-radius: 15px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.cms-starter [hidden] { display: none !important; }
+.cms-starter .cms-starter-header { min-height: 0; padding: 0; border: 0; background: transparent; }
+.cms-starter-overview {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 53px;
+  padding: 9px 12px;
+  text-align: left;
+  transition: background-color 140ms ease;
+}
+.cms-starter-overview:hover { background: var(--color-ink-raised); }
+.cms-starter-mark, .cms-starter-site-mark {
+  display: inline-flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 9px;
+  border: 1px solid var(--color-haze);
+  border-radius: 8px;
+  background: var(--color-ink-raised);
+  color: var(--color-paper-muted);
+}
+.cms-starter-mark { color: var(--color-cinnabar-fg); }
+.cms-starter-overview strong { flex: 1; min-width: 0; font-size: 14px; font-weight: 650; }
+.cms-starter-count { margin-left: 8px; color: var(--color-paper-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cms-starter-chevron { flex: 0 0 16px; margin-left: 8px; color: var(--color-paper-muted); transition: transform 150ms ease; }
+.cms-starter-overview[aria-expanded='true'] .cms-starter-chevron { transform: rotate(180deg); }
+.cms-starter .cms-starter-intro { margin: 0; padding: 1px 12px 10px; color: var(--color-paper-muted); font-size: 12px; line-height: 1.55; }
+.cms-starter .cms-starter-list { display: block; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-haze); }
+.cms-starter .cms-starter-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 58px;
+  padding: 5px 10px 5px 12px;
+}
+.cms-starter-row + .cms-starter-row { border-top: 1px solid var(--color-haze); }
+.cms-starter-row[data-state='on'] .cms-starter-site-mark { color: var(--color-cinnabar-fg); }
+.cms-starter-copy { flex: 1; min-width: 0; }
+.cms-starter-title { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; color: var(--color-paper); }
+.cms-starter-title strong,
+.cms-starter-title button { min-width: 0; color: var(--color-paper); font-size: 13px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.cms-starter-title button { display: inline-flex; align-items: center; text-align: left; border-radius: 4px; }
+.cms-starter-title button span { min-width: 0; }
+.cms-starter-title button svg { flex: 0 0 13px; margin-left: 3px; color: var(--color-cinnabar-fg); }
+.cms-starter-title button:hover { color: var(--color-cinnabar-fg); }
+.cms-starter-category { margin-left: 5px; padding: 0 3px; border-radius: 3px; color: var(--color-paper-muted); font-size: 10px; white-space: nowrap; }
+.cms-starter-copy p { margin: 3px 0 0; color: var(--color-paper-muted); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.cms-starter-existing { flex: 0 0 auto; margin-left: 6px; color: var(--color-paper-muted); font-size: 10px; white-space: nowrap; }
+.cms-starter .cms-starter-toggle {
+  display: inline-flex;
+  flex: 0 0 46px;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 44px;
+  margin-left: 4px;
+  padding: 0;
+  border-radius: 9px;
+}
+.cms-starter-toggle > span {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  border: 1px solid var(--color-paper-muted);
+  border-radius: 12px;
+  background: var(--color-ink-raised);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.cms-starter-toggle > span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-paper-muted);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+.cms-starter-toggle[aria-checked='true'] > span {
+  border-color: var(--color-paper);
+  background: var(--color-paper);
+}
+.cms-starter-toggle[aria-checked='true'] > span::after {
+  transform: translateX(14px);
+  background: var(--color-ink);
+}
+.cms-starter .cms-starter-error { margin: 0; padding: 7px 12px; color: var(--color-cinnabar-fg); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .cms-starter *, .cms-starter *::after { transition: none; }
+}

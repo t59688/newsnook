@@ -31,3 +31,11 @@ assert.equal(
 )
 
 console.log('native-http-response: ok')
+
+// The OkHttp bridge returns ArrayBuffer/typed data even for JSON content types.
+const jsonBody = '{"data":[{"title":"片库"}],"total":1}'
+const bytes = new TextEncoder().encode(jsonBody)
+assert.equal(decodeNativeResponse(bytes.buffer, 'application/json; charset=utf-8'), jsonBody)
+const padded = new Uint8Array(bytes.length + 4)
+padded.set(bytes, 2)
+assert.equal(decodeNativeResponse(padded.subarray(2, 2 + bytes.length), 'application/problem+json'), jsonBody)

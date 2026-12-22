@@ -17,6 +17,7 @@
 @import './styles/player/chrome.css';
 @import './styles/player/floating.css';
 @import './styles/controls.css';
+@import './components/CmsStarterPanel.css';
 @import './styles/player/media.css';
 @import './styles/reader/overflow.css';
 @import './styles/player/seek.css';

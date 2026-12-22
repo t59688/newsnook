@@ -107,6 +107,7 @@
     "test:layout-presets": "npx tsx scripts/layout-presets.test.ts",
     "test:preset-switcher-ui": "npx tsx scripts/preset-switcher-ui.test.tsx && npx tsx scripts/preset-switcher-actions.test.tsx",
     "test:cms-switcher-ui": "npx tsx scripts/cms-switcher-ui.test.tsx",
+    "test:cms-starters": "npx tsx scripts/cms-starter-selection.test.ts && npx tsx scripts/cms-starter-ui.test.tsx && npx tsx scripts/cms-starter-video.test.ts",
     "test:preset-navigation": "npx tsx scripts/preset-navigation.test.ts",
     "test:google-news-decode": "npx tsx scripts/google-news-decode.test.ts",
     "test:native-http": "npx tsx scripts/native-http-response.test.ts",

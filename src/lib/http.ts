@@ -561,6 +561,15 @@ async function decodeBrowserResponse(response: Response, maxBytes?: number): Pro
 }
 
 export function decodeNativeResponse(data: unknown, contentType?: string): string {
+  // OkHttp always supplies bytes; Capacitor may supply already-decoded JSON.
+  if (data instanceof ArrayBuffer) return decodeResponseBytes(data, contentType)
+  if (ArrayBuffer.isView(data)) {
+    return decodeResponseBytes(
+      new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+      contentType,
+    )
+  }
+
   if (contentType?.toLowerCase().includes('json')) {
     return typeof data === 'string' ? data : JSON.stringify(data)
   }
@@ -572,13 +581,6 @@ export function decodeNativeResponse(data: unknown, contentType?: string): strin
       bytes[index] = binary.charCodeAt(index)
     }
     return decodeResponseBytes(bytes, contentType)
-  }
-  if (data instanceof ArrayBuffer) return decodeResponseBytes(data, contentType)
-  if (ArrayBuffer.isView(data)) {
-    return decodeResponseBytes(
-      new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-      contentType,
-    )
   }
 
   return JSON.stringify(data)

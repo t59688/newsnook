@@ -2,7 +2,7 @@
 export function isCatalogContentUrl(value: string): boolean {
   try {
     const url = new URL(value)
-    return /^https?:$/.test(url.protocol) && !/\.(?:avif|webp|png|jpe?g|gif|svg|ico|bmp|tiff?|mp4|m4v|webm|mov|mkv|flv|m3u8|mpd|m4s|ts|mp3|m4a|aac|ogg|opus|css|js|woff2?)(?:$)/i.test(url.pathname)
+    return /^https?:$/.test(url.protocol) && !/\.(?:avif|webp|png|jpe?g|gif|svg|ico|bmp|tiff?|mp4|m4v|webm|mov|mkv|flv|m3u8|mpd|m4s|ts|mp3|m4a|aac|ogg|ogv|ogm|opus|css|js|woff2?)(?:$)/i.test(url.pathname)
   } catch { return false }
 }
 

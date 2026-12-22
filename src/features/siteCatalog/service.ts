@@ -5,6 +5,8 @@ import { fetchAbsoluteText, fetchAbsoluteFormPost } from '../../lib/http'
 import { catalogItemsToArticles } from '../catalogEngine/toArticles'
 import { extractCatalog } from '../catalogEngine/engine'
 import type { NewsSource } from '../../sources/registry'
+import { getCmsVideoCatalog } from '../../sources/registry/cmsStarters'
+import { curatedCinemaCategories, curatedCinemaItems, curatedCinemaMore, curatedCinemaNextUrl } from './curatedVideoCatalog'
 import { catalogRequestOptions, catalogUserAgent } from './requestIdentity'
 import type { CatalogSnapshotReader } from './renderedPage'
 import { discoverCatalogPagination, discoverCatalogProfile } from './capabilities'
@@ -38,7 +40,9 @@ export function parseCatalogPage(source: NewsSource, request: CatalogRequest, ht
     capabilities.search = search
     capabilities.searchEvidence = { confidence: 'direct', signals: ['previously-observed-site-search'] }
   }
-  const catalog = extractCatalog(html, finalUrl, { minItems: 1, document: ctx.document })
+  const provider = getCmsVideoCatalog(source)
+  const filmItems = provider ? curatedCinemaItems(provider, ctx.document, finalUrl, source.url) : undefined
+  const catalog = filmItems ? { items: filmItems, truncated: false } : extractCatalog(html, finalUrl, { minItems: 1, document: ctx.document })
   const canonical = siteUrl(ctx.document.querySelector('link[rel~="canonical"][href]')?.getAttribute('href') || '', ctx.baseUrl)
   let kind: CatalogPageKind = 'catalog'
   const title = ctx.document.querySelector('title')?.textContent || ''
@@ -54,16 +58,31 @@ export function parseCatalogPage(source: NewsSource, request: CatalogRequest, ht
   else if (catalog.items.length === 1 && canonical && sameContentUrl(catalog.items[0].originUrl, canonical) && ctx.document.querySelector('main h1, article h1, [role="main"] h1')) kind = 'detail'
   const articles = kind === 'catalog' ? catalogItemsToArticles({ ...source, catalogProfile: profile }, catalog.items, Date.now()) : []
   const exclude = new Set([...profile.categories.map(category => category.url), ...navigation.groups.flatMap(group => group.links.map(link => link.url))])
-  const filtered = articles.filter((article) => !exclude.has(article.originUrl))
+  const filtered = provider ? articles : articles.filter((article) => !exclude.has(article.originUrl))
   if (kind === 'catalog' && !filtered.length) kind = navigation.groups.length ? 'navigation' : 'unsupported'
-  const pagination = discoverCatalogPagination(html, finalUrl, ctx.document)
-  if (!pagination.nextUrl && capabilities.nextRequest) pagination.nextRequest = capabilities.nextRequest
+  const discoveredPagination = discoverCatalogPagination(html, finalUrl, ctx.document)
+  const curatedNext = provider
+    ? curatedCinemaNextUrl(provider, finalUrl, discoveredPagination.nextUrl) ?? curatedCinemaMore(provider, ctx.document, finalUrl)
+    : undefined
+  const pagination = provider
+    ? (curatedNext ? { kind: 'next-link' as const, nextUrl: curatedNext } : { kind: 'none' as const })
+    : discoveredPagination
+  if (!provider && !pagination.nextUrl && capabilities.nextRequest) pagination.nextRequest = capabilities.nextRequest
   const itemMetadata: NonNullable<CatalogPage['itemMetadata']> = {}
   for (const item of catalog.items) {
     if (!filtered.some(article => article.originUrl === item.originUrl)) continue
     itemMetadata[item.originUrl] = { entityType: item.entityType ?? item.contentType ?? 'unknown', rank: item.rank, score: item.score }
   }
-  return { request, url: finalUrl, profile, capabilities, itemMetadata, navigation: { activePrimaryUrl: navigation.activePrimaryUrl, groups: navigation.groups }, articles: filtered, pagination, kind, truncated: catalog.truncated === true }
+  const inCatalog = (url: string) => !provider || Boolean(curatedCinemaNextUrl(provider, finalUrl, url))
+  const groups = provider ? navigation.groups.flatMap(group => {
+    const links = group.links.filter(link => inCatalog(link.url))
+    return links.length ? [{ ...group, links }] : []
+  }) : navigation.groups
+  const curatedCategories = provider ? curatedCinemaCategories(provider, ctx.document, finalUrl) : []
+  const currentProfile = provider
+    ? { ...profile, categories: curatedCategories.length ? curatedCategories : profile.categories.filter(link => inCatalog(link.url)), search: undefined, sorts: undefined, filters: undefined }
+    : profile
+  return { request, url: finalUrl, profile: currentProfile, capabilities: provider ? undefined : capabilities, itemMetadata, navigation: { activePrimaryUrl: navigation.activePrimaryUrl, groups }, articles: filtered, pagination, kind, truncated: catalog.truncated === true }
 }
 
 export interface LoadCatalogOptions {

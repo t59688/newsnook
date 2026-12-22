@@ -40,6 +40,9 @@ import { PromptDialog } from './ConfirmDialog'
 import { ContextActionMenu, type ContextActionItem } from './ContextActionMenu'
 import { CmsHelpDialog } from './CmsHelpDialog'
 import { CmsGridCard } from './CmsGridCard'
+import { CmsStarterPanel } from './CmsStarterPanel'
+import { CmsSiteMenu } from './CmsSiteMenu'
+import type { CmsStarterOption } from '../features/siteCatalog/starterSelection'
 
 export interface PresetSwitcherItem {
   id: string
@@ -82,7 +85,10 @@ export interface PresetSwitcherProps {
     description?: string
     framework?: string
     url?: string
+    managed?: boolean
   }[]
+  cmsStarters?: readonly CmsStarterOption[]
+  onToggleCmsStarter?: (id: string, enabled: boolean) => boolean
   onSelectCms?: (id: string) => void
   onRenameCms?: (id: string, name: string) => void
   onMoveCms?: (id: string, direction: -1 | 1) => void
@@ -118,6 +124,8 @@ export function PresetSwitcher({
   onSites,
   onAddCms,
   cmsSites = [],
+  cmsStarters,
+  onToggleCmsStarter,
   onSelectCms,
   onRenameCms,
   onMoveCms,
@@ -136,6 +144,7 @@ export function PresetSwitcher({
   // The embedded WebView has an Android implementation only. User agent
   // detection would incorrectly expose it in Android's ordinary web browsers.
   const canOpenBrowser = Capacitor.getPlatform() === 'android'
+  const hasCmsGuide = Boolean(cmsStarters?.length && onToggleCmsStarter)
 
   useEffect(() => {
     if (!open) {
@@ -443,25 +452,41 @@ export function PresetSwitcher({
                   </div>
                 )
               ) : presetTab === 'cms' ? (
-                cmsSites.length > 0 && onSelectCms ? (
-                  <div className="space-y-2.5">
-                    <ul className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                      {cmsSites.map((site) => (
-                        <CmsGridCard
-                          key={site.id}
-                          site={site}
-                          active={Boolean(cmsActive && activeCmsId === site.id)}
-                          onPick={() => {
-                            setOpen(false)
-                            onSelectCms(site.id)
-                          }}
-                          onManage={onRenameCms || onMoveCms ? (anchor) => {
-                            setActionMenu({ kind: 'cms', id: site.id, anchor })
-                          } : undefined}
-                        />
-                      ))}
-                    </ul>
-                      <div className="flex items-center gap-2 pt-0.5">
+                <div className="space-y-2.5">
+                  {hasCmsGuide && <header className="flex min-h-11 items-center justify-between px-0.5">
+                    <h3 className="text-[13px] font-semibold text-paper">影视站点</h3>
+                    <CmsSiteMenu
+                      onAdd={onAddCms && (() => { setOpen(false); onAddCms() })}
+                      onHelp={() => setHelpOpen(true)}
+                    />
+                  </header>}
+                  {cmsStarters?.length && onToggleCmsStarter ? (
+                    <CmsStarterPanel
+                      items={cmsStarters}
+                      defaultExpanded={cmsSites.length === 0}
+                      onToggle={onToggleCmsStarter}
+                      onOpenSite={onSelectCms && ((id) => { setOpen(false); onSelectCms(id) })}
+                    />
+                  ) : null}
+                  {cmsSites.length > 0 && onSelectCms ? (
+                    <>
+                      <ul className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                        {cmsSites.map((site) => (
+                          <CmsGridCard
+                            key={site.id}
+                            site={site}
+                            active={Boolean(cmsActive && activeCmsId === site.id)}
+                            onPick={() => {
+                              setOpen(false)
+                              onSelectCms(site.id)
+                            }}
+                            onManage={site.managed !== false && (onRenameCms || onMoveCms) ? (anchor) => {
+                              setActionMenu({ kind: 'cms', id: site.id, anchor })
+                            } : undefined}
+                          />
+                        ))}
+                      </ul>
+                      {(onSites && cmsSites.length > 1 || !hasCmsGuide) && <div className="flex items-center gap-2 pt-0.5">
                         {onSites && cmsSites.length > 1 && (
                           <button
                             type="button"
@@ -475,7 +500,7 @@ export function PresetSwitcher({
                             全部站点
                           </button>
                         )}
-                        {onAddCms && (
+                        {!hasCmsGuide && onAddCms && (
                           <button
                             type="button"
                             onClick={() => {
@@ -488,7 +513,7 @@ export function PresetSwitcher({
                             添加更多 CMS 站点
                           </button>
                         )}
-                        <button
+                        {!hasCmsGuide && <button
                           type="button"
                           onClick={() => setHelpOpen(true)}
                           aria-label="查看 CMS 站点说明"
@@ -496,10 +521,10 @@ export function PresetSwitcher({
                           className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl border border-haze/90 bg-ink/30 text-paper-muted transition-colors hover:border-cinnabar/50 hover:text-cinnabar-fg active:scale-95"
                         >
                           <CircleAlert size={14} strokeWidth={1.8} />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
+                        </button>}
+                      </div>}
+                    </>
+                  ) : !hasCmsGuide ? (
                     <CmsPresetEmptyState
                       onAdd={() => {
                         setOpen(false)
@@ -507,7 +532,8 @@ export function PresetSwitcher({
                       }}
                       onOpenHelp={() => setHelpOpen(true)}
                     />
-                  )
+                  ) : null}
+                </div>
               ) : mine.length > 0 ? (
                 <ul className="grid grid-cols-2 gap-1.5 sm:gap-2">
                   {mine.map((item) => (

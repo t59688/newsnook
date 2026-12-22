@@ -11,10 +11,10 @@
 
 .drawer-scenes-page{height:100%;width:84vw;max-width:320px;display:flex;flex-direction:column;background:var(--color-ink);color:var(--color-paper)}
 /* 锚线三条：页边 16 / 印面列 25 / 文本列 57（含头部与检索行） */
-.drawer-scenes-page header{display:flex;align-items:center;margin:0 16px;padding:8px 0;border-bottom:1px solid var(--color-haze)}
+.drawer-scenes-page>header{display:flex;align-items:center;margin:0 16px;padding:8px 0;border-bottom:1px solid var(--color-haze)}
 /* 返回键视觉 40 宽，伪元素扩热区到 44×44，不改布局 */
-.drawer-scenes-page header button{position:relative;display:grid;place-items:center;width:40px;height:44px}
-.drawer-scenes-page header button::after{content:"";position:absolute;inset:0 -2px}
+.drawer-scenes-page>header button{position:relative;display:grid;place-items:center;width:40px;height:44px}
+.drawer-scenes-page>header button::after{content:"";position:absolute;inset:0 -2px}
 .drawer-scenes-page h2{flex:1;margin-left:1px;font:600 21px var(--font-display);line-height:1.2}
 .scene-panel-title{min-width:0;flex:1}
 .scene-panel-title small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 0 1px;color:var(--color-paper-muted);font-size:11px}
@@ -94,3 +94,4 @@
 .scene-empty-inline button{display:flex;align-items:center;gap:6px;margin-top:8px;min-height:40px;font-size:12px;color: var(--color-cinnabar-fg)}
 
 .drawer-scenes-page button:disabled{opacity:.4}
+.scene-box .cms-starter + ul { margin-top: 6px; }

@@ -23,6 +23,7 @@ import type { NewsSource } from '../sources/registry'
 import type { Article } from '../lib/types'
 import { useCatalogSession } from '../features/siteCatalog/useCatalogSession'
 import { catalogProfileFor } from '../features/siteCatalog/profile'
+import { cmsOfficialPlaybackUrl } from '../features/siteCatalog/curatedVideoCatalog'
 import { catalogSearchRequest } from '../features/siteCatalog/requests'
 import { CatalogControls } from '../features/siteCatalog/CatalogControls'
 import {
@@ -506,7 +507,8 @@ export const SiteScreen = memo(function SiteScreen({
               const isVideo = isLikelyVideoArticle(article, fwInfo.isVideo)
               const posterMeta = parseArticlePosterMeta(article.title)
               const itemMeta = state.page?.itemMetadata?.[article.originUrl]
-              const itemBadge = itemMeta?.entityType === 'person' ? '人物' : isVideo ? '影视' : '文章'
+              const itemBadge = cmsOfficialPlaybackUrl(article.sourceId, article.originUrl) ? '原站播放'
+                : itemMeta?.entityType === 'person' ? '人物' : isVideo ? '影视' : '文章'
 
               if (viewMode === 'list') {
                 return (

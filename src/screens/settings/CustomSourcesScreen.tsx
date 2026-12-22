@@ -62,6 +62,7 @@ const EMPTY_CUSTOM_SOURCES: NewsSource[] = []
 
 interface Props {
   prefs: Preferences
+  initialCmsAdd?: boolean
   onAddCustomSource: (
     source: {
       name: string
@@ -91,6 +92,7 @@ interface Props {
 
 export function CustomSourcesScreen({
   prefs,
+  initialCmsAdd = false,
   onAddCustomSource,
   onUpdateCustomSource,
   onDeleteCustomSource,
@@ -106,7 +108,8 @@ export function CustomSourcesScreen({
   const categories = useMemo(() => allRegisteredCategories(prefs), [prefs])
 
   // 新建/编辑自定义订阅弹窗状态
-  const [showAddModal, setShowAddModal] = useState(false)
+  const [showAddModal, setShowAddModal] = useState(initialCmsAdd)
+  const [cmsAdd, setCmsAdd] = useState(initialCmsAdd)
   const [editingSourceId, setEditingSourceId] = useState<string | null>(null)
   const [inputUrl, setInputUrl] = useState('')
   const [inputName, setInputName] = useState('')
@@ -272,6 +275,7 @@ export function CustomSourcesScreen({
     setProbedRssHub(null)
     setEditingSourceId(null)
     setShowAddModal(false)
+    setCmsAdd(false)
   }
 
   const enterSelectionMode = () => {
@@ -1094,7 +1098,7 @@ export function CustomSourcesScreen({
           >
             <div className="flex items-center justify-between border-b border-haze pb-4">
               <h2 className="font-display text-[18px] font-medium text-paper">
-                {editingSourceId ? '编辑自定义订阅' : '添加订阅源'}
+                {editingSourceId ? '编辑自定义订阅' : cmsAdd ? '添加影视站点' : '添加订阅源'}
               </h2>
               <button
                 type="button"
@@ -1109,7 +1113,7 @@ export function CustomSourcesScreen({
               {/* URL 输入框与探测按钮 */}
               <div>
                 <label htmlFor={urlInputId} className="block text-[13px] font-medium text-paper">
-                  Feed 链接、视频站列表页或博客主页
+                  {cmsAdd ? '影视站点列表页' : 'Feed 链接、视频站列表页或博客主页'}
                 </label>
                 <div className="mt-1.5 flex gap-2">
                   <input
@@ -1119,7 +1123,7 @@ export function CustomSourcesScreen({
                     required
                     value={inputUrl}
                     onChange={(e) => { probeController.current?.abort(); probeController.current = null; setProbing(false); setInputUrl(e.target.value); setProbedRssHub(null); setProbeError(null); setProbeCatalogHit(null); setProbeDiscoveredFeeds([]) }}
-                    placeholder="https://example.com/feed.xml 或 rsshub://站点/路由"
+                    placeholder={cmsAdd ? "https://example.com/movies" : "https://example.com/feed.xml 或 rsshub://站点/路由"}
                     className="min-w-0 flex-1 rounded-xl border border-haze bg-ink-raised px-3.5 py-2.5 text-[14px] text-paper placeholder-paper-faint/45 transition-colors focus:border-cinnabar-fg focus:outline-none"
                   />
                   <button
