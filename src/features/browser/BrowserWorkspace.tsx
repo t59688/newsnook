@@ -409,6 +409,12 @@ export function BrowserWorkspace({
     setPanel(next)
     // BrowserTabsPanel refreshes thumbnails on mount; avoid a second capture here.
   }
+  const selectSheetAction = (action: () => void) => {
+    // Let navigation replace the sheet in the same render; run native/clipboard
+    // actions inside the initiating tap instead of waiting for a bridge reply.
+    setPanel(null)
+    action()
+  }
   const runCommand = (command: BrowserCommand) => {
     setPanel(null)
     void session.command(command).then(ok => {
@@ -424,7 +430,12 @@ export function BrowserWorkspace({
   }
   const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(value)
+      if (Capacitor.getPlatform() === 'android') {
+        const {systemFeedback} = await nativeBrowser.copyPageAddress({url: value, sensitive: historyHidden})
+        if (systemFeedback) return
+      } else {
+        await navigator.clipboard.writeText(value)
+      }
       setNotice({message: '网址已复制'})
     } catch {setNotice({message: '复制失败，请重试', error: true})}
   }
@@ -592,12 +603,12 @@ export function BrowserWorkspace({
     {label:'下载管理', icon:Download, action:() => runCommand('downloads')},
     {label:'主页', icon:Home, action:goHome, disabled:session.pending},
     {label:'媒体资源', icon:Film, action:openMediaPanel, disabled:!active, badge:currentResources.length ? String(currentResources.length) : undefined},
-    {label:'AI 浏览助手', icon:BotMessageSquare, action:()=>{setPanel(null);setAgentMinimized(false);setAgentOpen(true)}},
+    {label:'AI 浏览助手', icon:BotMessageSquare, action:()=>{setAgentMinimized(false);setAgentOpen(true)}},
     {label:'用户脚本', icon:ShieldCheck, action:() => openPanel('scripts'), badge:active ? String(session.state.activeScriptCount ?? 0) : undefined},
     {label:'脚本菜单', icon:Settings2, action:() => runCommand('scriptMenu'), disabled:!active},
     {label:'新建标签', icon:Plus, action:() => runCommand('new'), disabled:session.tabs.length >= 6},
     {label:'桌面网页', icon:Laptop, action:toggleDesktop, disabled:!active || session.pending, selected:preferences.userAgentMode === 'desktop'},
-    {label:'添加到主页', icon:Home, action:() => {setPanel(null); editShortcut({name:title, url:current})}, disabled:!active || shortcuts.length >= 8},
+    {label:'添加到主页', icon:Home, action:() => editShortcut({name:title, url:current}), disabled:!active || shortcuts.length >= 8},
     {label:'看图模式', icon:Images, action:showImages, disabled:!active},
     {label:'页内查找', icon:ScanText, action:openFind, disabled:!active},
     {label:'分享网页', icon:Share2, action:() => {void sharePage()}, disabled:!active},
@@ -712,13 +723,13 @@ export function BrowserWorkspace({
           {label:'后退', icon:ArrowLeft, command:'back', disabled:!session.state.back},
           {label:'前进', icon:ArrowRight, command:'forward', disabled:!session.state.forward},
           {label:session.state.loading ? '停止' : '刷新', icon:session.state.loading ? BrowserLoadingStopIcon : RefreshCw, command:session.state.loading ? 'stop' : 'reload', disabled:!active},
-        ] as const).map(item => <button type="button" key={item.label} disabled={item.disabled || (session.pending && item.command !== 'stop')} onClick={() => runCommand(item.command)}
+        ] as const).map(item => <button type="button" key={item.label} disabled={item.disabled || (session.pending && item.command !== 'stop')} onClick={() => selectSheetAction(() => runCommand(item.command))}
           className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] text-paper-muted disabled:opacity-30 active:bg-haze"><item.icon size={20}/>{item.label}</button>)}
-        <button type="button" disabled={!active} onClick={() => {void copy(current)}} className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] text-paper-muted disabled:opacity-30 active:bg-haze"><Copy size={19}/>复制网址</button>
+        <button type="button" disabled={!active} onClick={() => selectSheetAction(() => {void copy(current)})} className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] text-paper-muted disabled:opacity-30 active:bg-haze"><Copy size={19}/>复制网址</button>
       </div>
       <div className="browser-tools-grid grid grid-cols-4 gap-x-1 gap-y-1.5">
         {menuItems.map(item => <button key={item.label} type="button" disabled={item.disabled || (session.pending && item.label !== '返回有所闻')}
-          aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={item.action}
+          aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={() => selectSheetAction(item.action)}
           className={'relative flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl px-1 py-2 text-center transition-colors active:bg-haze disabled:opacity-30 ' + (item.selected ? 'bg-haze text-paper' : 'text-paper')}>
           <span className="relative"><item.icon size={23} strokeWidth={1.65}/>{item.badge && <span className="absolute -top-2 -right-3 flex min-w-4 items-center justify-center rounded-full bg-paper px-1 text-[10px] font-semibold text-ink">{item.badge}</span>}</span>
           <span className="w-full text-[13px] leading-snug">{item.label}</span>
@@ -768,9 +779,9 @@ export function BrowserWorkspace({
       </div>
       <p className="mb-4 break-all text-[13px] leading-relaxed text-paper-muted">{current}</p>
       <div className="divide-y divide-haze">
-        <ActionRow icon={Copy} label="复制网址" onClick={() => {void copy(current)}}/>
-        <ActionRow icon={Share2} label="分享网页" onClick={() => {void sharePage()}}/>
-        {effectiveCapabilities.clearSiteData && <ActionRow icon={Trash2} label="清除此网站数据" onClick={clearSite}/>}
+        <ActionRow icon={Copy} label="复制网址" onClick={() => selectSheetAction(() => {void copy(current)})}/>
+        <ActionRow icon={Share2} label="分享网页" onClick={() => selectSheetAction(() => {void sharePage()})}/>
+        {effectiveCapabilities.clearSiteData && <ActionRow icon={Trash2} label="清除此网站数据" onClick={() => selectSheetAction(clearSite)}/>}
       </div>
     </BrowserSheet>}
 

@@ -78,6 +78,13 @@ let privateLaunches = 0
 const findCalls: string[] = []
 const clearedSites: string[] = []
 let scanGate: ReturnType<typeof deferred> | null = null
+let settingsGate: ReturnType<typeof deferred> | null = null
+let copyGate: Promise<void> | null = null
+let clipboardSystemFeedback = false
+let clipboardWritesDenied = false
+let shareGate: Promise<void> | null = null
+const copiedUrls: {url: string; sensitive: boolean}[] = []
+const sharedUrls: string[] = []
 const imageCancels: unknown[] = []
 
 function deferred() {
@@ -218,13 +225,22 @@ const native = {
     scriptUpdates.push(scripts)
   },
   getBrowserContext: async () => ({privateMode: false, privacyCapabilities: {privateMode: true, clearSiteData: true, sharedSiteData: true}}),
-  updateSettings: async ({settings}: {settings: Record<string, unknown>}) => {appliedSettings.push({...settings})},
+  updateSettings: async ({settings}: {settings: Record<string, unknown>}) => {
+    appliedSettings.push({...settings})
+    if (settingsGate) await settingsGate.promise
+  },
   openPrivate: async () => {privateLaunches++},
   closePrivate: async () => {},
   findInPage: async ({query}: {query: string}) => {findCalls.push(query); listeners.get('findResult')?.({tabId:current.tabId, activeMatch:0, count:query ? 2 : 0, done:true})},
   findNext: async () => {},
   clearFind: async () => {findCalls.push('')},
   clearSiteData: async ({url}: {url: string}) => {clearedSites.push(url)},
+  copyPageAddress: async (params: {url: string; sensitive: boolean}) => {
+    copiedUrls.push(params)
+    if (copyGate) await copyGate
+    if (clipboardWritesDenied) throw new Error('Clipboard unavailable')
+    return {systemFeedback: clipboardSystemFeedback}
+  },
   scanImages: async (request: {tabId:number;requestId:string}) => {
     const pageUrl = current.url!
     const gate = scanGate
@@ -234,6 +250,13 @@ const native = {
   },
   cancelImageRequests: async (request: unknown) => {imageCancels.push(request)},
 }
+Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: {
+  writeText: async () => {throw new Error('WebView clipboard access denied')},
+} })
+mock.module('@capacitor/share', { namedExports: { Share: {
+  share: async ({url}: {url: string}) => {sharedUrls.push(url); if (shareGate) await shareGate},
+} } })
+
 mock.module('@capacitor/core', { namedExports: {
   WebPlugin: class {}, CapacitorHttp: {}, Capacitor: { getPlatform: () => 'android', isNativePlatform: () => true },
   SystemBars: { setStyle: async () => {} }, SystemBarsStyle: { Light: 'LIGHT', Dark: 'DARK' },
@@ -263,6 +286,13 @@ async function mount(preserveStorage = false, recoverySession?: BrowserRecoveryS
     storage.set(SHORTCUTS, JSON.stringify([{ name: 'Linux.do', url: 'https://linux.do/' }]))
   }
   failedStorageKey = null
+  settingsGate = null
+  copyGate = null
+  clipboardSystemFeedback = false
+  clipboardWritesDenied = false
+  shareGate = null
+  copiedUrls.length = 0
+  sharedUrls.length = 0
   current = blank()
   tabList = []
   nextTabId = 1
@@ -323,9 +353,12 @@ async function escape() {
     window.dispatchEvent(event)
   })
 }
+const toolsSelector = '[role="dialog"][aria-label="网页工具"]'
+const siteSelector = '[role="dialog"][aria-label="网站信息"]'
 async function menu(label: string) {
   await click(button('网页工具'))
-  await click(button(label, select('[role="dialog"][aria-label="网页工具"]')))
+  await click(button(label, select(toolsSelector)))
+  assert.ok(!document.querySelector(toolsSelector), 'activating ' + label + ' dismisses the origin menu')
 }
 async function visit(url = 'https://linux.do/') {
   await click(button('搜索或输入网址'))
@@ -374,12 +407,96 @@ try {
   assert.equal(browserRoot.dataset.focusInput, 'keyboard', 'Tab enables visible legacy keyboard focus')
   await act(async () => addressButton.dispatchEvent(new window.Event('pointerdown', { bubbles: true })))
   assert.equal(browserRoot.dataset.focusInput, 'pointer', 'touch/pen/mouse must clear the keyboard focus flag')
+  await visit('https://tools.example/fixture')
+  const toolUrl = current.url!
+  const copyPending = deferred()
+  copyGate = copyPending.promise
+  await menu('复制网址')
+  assert.deepEqual(copiedUrls, [{url: toolUrl, sensitive: false}], 'the tap writes the current URL through the Android clipboard even when WebView denies access')
+  assert.equal(bounds.at(-1)?.visible, true, 'the native page is visible while clipboard is pending')
+  await click(button('网页工具'))
+  await act(async () => copyPending.resolve())
+  assert.ok(document.querySelector(toolsSelector), 'a late clipboard result does not close a reopened menu')
+  assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /网址已复制/)
+  await back()
+  await click(button('关闭提示'))
+  clipboardSystemFeedback = true
+  await menu('复制网址')
+  assert.equal(document.querySelector('[aria-label="关闭提示"]'), null, 'system clipboard feedback is not duplicated')
+  clipboardSystemFeedback = false
+  clipboardWritesDenied = true
+  await menu('复制网址')
+  assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /复制失败/)
+  clipboardWritesDenied = false
+  await click(button('关闭提示'))
+
+  const sharePending = deferred()
+  shareGate = sharePending.promise
+  await menu('分享网页')
+  assert.deepEqual(sharedUrls, [toolUrl], 'share starts with the original activation, not after a deferred close')
+  assert.equal(bounds.at(-1)?.visible, true)
+  await act(async () => sharePending.resolve())
+  assert.equal(document.querySelector(toolsSelector), null)
+
+  await menu('添加书签')
+  assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /已添加书签/)
+  await menu('已加书签')
+  assert.match(document.querySelector('[role="status"]')?.textContent ?? '', /已移除书签/)
+  await menu('书签')
+  assert.ok(document.querySelector('[role="dialog"][aria-label="书签"]'))
+  assert.equal(bounds.at(-1)?.visible, false, 'navigating to the next sheet does not uncover the web page')
+  await back()
+  assert.equal(document.querySelector('[role="dialog"][aria-label="书签"]'), null)
+  assert.equal(document.querySelector(toolsSelector), null, 'Back returns to the page, not the tools menu')
+  await menu('页内查找')
+  assert.ok(document.querySelector('[aria-label="在网页中查找"]'))
+  await back()
+  await menu('添加到主页')
+  assert.ok(document.querySelector('[role="dialog"][aria-label="添加快捷方式"]'))
+  await back()
+  assert.equal(document.querySelector(toolsSelector), null)
+
+  await click(button('网站信息'))
+  await click(button('复制网址', select(siteSelector)))
+  assert.equal(document.querySelector(siteSelector), null, 'website info copy returns to the page')
+  assert.equal(copiedUrls.length, 4)
+  await click(button('网站信息'))
+  await click(button('分享网页', select(siteSelector)))
+  assert.equal(document.querySelector(siteSelector), null, 'website info share returns to the page')
+  assert.equal(sharedUrls.length, 2)
+  await click(button('网站信息'))
+  const clearCount = clearedSites.length
+  await click(button('清除此网站数据', select(siteSelector)))
+  assert.equal(document.querySelector(siteSelector), null)
+  assert.ok(document.querySelector('[role="dialog"][aria-label="清除此网站数据"]'))
+  assert.equal(clearedSites.length, clearCount, 'destructive action still requires explicit confirmation')
+  await back()
+  assert.equal(document.querySelector('[role="dialog"][aria-label="清除此网站数据"]'), null)
+  assert.equal(document.querySelector(siteSelector), null, 'cancelling confirmation does not restore the origin menu')
+  assert.equal(clearedSites.length, clearCount)
+
+  const settingsPending = deferred()
+  settingsGate = settingsPending
+  await menu('隐私模式')
+  assert.equal(appliedSettings.at(-1)?.privateMode, true, 'native settings begin while the menu dismisses')
+  const historyBeforePrivateAck = storage.get(HISTORY)
+  await act(async () => changeUrl('https://tools.example/in-flight-privacy'))
+  assert.equal(storage.get(HISTORY), historyBeforePrivateAck, 'waiting for the native switch cannot record private history')
+  settingsGate = null
+  await act(async () => settingsPending.resolve())
+  assert.equal(current.url, 'https://tools.example/in-flight-privacy')
+  await menu('复制网址')
+  assert.deepEqual(copiedUrls.at(-1), {url: current.url, sensitive: true}, 'hide private URLs from the system clipboard preview')
+  console.log('Browser action sheets dismiss immediately, preserve next surfaces and destructive confirmation, and keep privacy guarded during native acknowledgement OK')
+
+  await mount()
   await visit('https://historical.example/regular-search')
   const normalHistoryBeforeIncognito = storage.get(HISTORY)
   await menu('主页')
   await menu('无痕模式')
   assert.equal(JSON.parse(storage.get('newsnook:browser:preferences:v1') || '{}').incognitoMode, true)
-  assert.equal(button('无痕模式', select('[role="dialog"][aria-label="网页工具"]')).getAttribute('aria-pressed'), 'true')
+  await click(button('网页工具'))
+  assert.equal(button('无痕模式', select(toolsSelector)).getAttribute('aria-pressed'), 'true')
   assert.ok(button('浏览历史', select('[role="dialog"][aria-label="网页工具"]')).hasAttribute('disabled'), 'incognito cannot expose previously saved normal history')
   await back()
   assert.equal(document.querySelector('.browser-start-brand h1')?.textContent, '无痕模式')
@@ -397,7 +514,7 @@ try {
   await menu('添加书签')
   assert.equal(storage.get(MARKS), normalBookmarksBefore, 'incognito saves leave normal bookmarks untouched')
   assert.ok(JSON.parse(storage.get(PRIVATE_MARKS) || '[]').some((item: {url: string}) => item.url.includes('incognito.example')))
-  await click(button('书签', select('[role="dialog"][aria-label="网页工具"]')))
+  await menu('书签')
   assert.ok(!document.querySelector('section[aria-label="书签"]')?.textContent?.includes('incognito.example'))
   for (let i = 0; i < 4; i++) await click(select('section[aria-label="书签"] h2 button'))
   assert.ok(!document.querySelector('section[aria-label="书签"]')?.textContent?.includes('incognito.example'), 'four taps do not reveal incognito bookmarks')
@@ -410,17 +527,14 @@ try {
   await menu('已加书签')
   assert.equal(JSON.parse(storage.get(PRIVATE_MARKS) || '[]').length, 0, 'incognito unbookmark removes only the private save')
   assert.equal(storage.get(MARKS), normalBookmarksBefore)
-  await back()
   await menu('主页')
   await menu('无痕模式')
-  await back()
   assert.equal(document.querySelector('.browser-start-brand h1')?.textContent, '浏览器')
   console.log('Incognito shortcut, selected state, persistent start title and removed top banner OK')
 
   await mount()
   await visit('https://public.example/before-private')
   await menu('添加书签')
-  await back()
   const publicMarks = storage.get(MARKS)
   const publicHistory = storage.get(HISTORY)
   const sameTab = current.tabId
@@ -430,19 +544,18 @@ try {
   assert.equal(JSON.parse(storage.get('newsnook:browser:preferences:v1') || '{}').privateMode, true, 'privacy switch persists immediately')
   assert.equal(current.tabId, sameTab, 'privacy switch retains the current tab')
   assert.equal(openCalls.length, sameOpenCalls, 'privacy switch never recreates the browser')
-  await back()
   await visit('https://private.example/never-record')
   assert.equal(storage.get(HISTORY), publicHistory, 'private navigation preserves old history without adding a new visit')
   failedStorageKey = PRIVATE_MARKS
   await menu('添加书签')
   assert.equal(storage.has(PRIVATE_MARKS), false, 'failed private-bookmark writes must never claim success')
-  assert.ok(button('添加书签', select('[role="dialog"][aria-label="网页工具"]')))
+  assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /保存失败/)
   failedStorageKey = null
-  await click(button('添加书签', select('[role="dialog"][aria-label="网页工具"]')))
+  await menu('添加书签')
   assert.equal(storage.get(MARKS), publicMarks, 'private-mode bookmark saves must not change public bookmarks')
   assert.ok(JSON.parse(storage.get(PRIVATE_MARKS) || '[]').some((item: {url: string}) => item.url.includes('never-record')),
     'private-mode bookmarks persist separately after an explicit save')
-  await click(button('书签', select('[role="dialog"][aria-label="网页工具"]')))
+  await menu('书签')
   const bookmarksPanel = () => select('section[aria-label="书签"]')
   assert.ok(bookmarksPanel().textContent?.includes('public.example'), 'public bookmarks remain accessible in private mode')
   assert.ok(!bookmarksPanel().textContent?.includes('private.example'), 'bookmarks are locked by default')
@@ -458,7 +571,6 @@ try {
   assert.equal(storage.get(HISTORY), publicHistory, 'privacy preference remains effective after reopening the browser')
   await menu('隐私模式')
   assert.equal(JSON.parse(storage.get('newsnook:browser:preferences:v1') || '{}').privateMode, false)
-  await back()
   await menu('书签')
   assert.ok(bookmarksPanel().textContent?.includes('public.example'), 'normal mode keeps public bookmarks visible')
   assert.ok(!bookmarksPanel().textContent?.includes('never-record'), 'normal mode does not reveal private bookmarks')
@@ -473,7 +585,6 @@ try {
 
   // End-to-end scoped deletion and confirmation: neither path can mutate normal bookmarks.
   await menu('隐私模式')
-  await back()
   await menu('书签')
   for (let i = 0; i < 5; i++) await click(select('section[aria-label="书签"] h2 button'))
   await click(button('更多操作：private.example'))
@@ -485,7 +596,7 @@ try {
   await back()
   await visit('https://private.example/second-bookmark')
   await menu('添加书签')
-  await click(button('书签', select('[role="dialog"][aria-label="网页工具"]')))
+  await menu('书签')
   for (let i = 0; i < 5; i++) await click(select('section[aria-label="书签"] h2 button'))
   assert.ok(button('打开：private.example'))
   await click(button('管理隐私书签'))
@@ -918,9 +1029,9 @@ try {
     failedStorageKey = MARKS
     await menu('添加书签')
     assert.equal(storage.has(MARKS), false, 'bookmark write failures cannot report a saved bookmark')
-    assert.ok(button('添加书签', select('[role="dialog"][aria-label="网页工具"]')))
+    assert.match(document.querySelector('[role="alert"]')?.textContent ?? '', /保存失败/)
     failedStorageKey = null
-    await click(button('添加书签', select('[role="dialog"][aria-label="网页工具"]')))
+    await menu('添加书签')
     assert.equal(JSON.parse(storage.get(MARKS)!).length, 1)
     await mount(true)
     await click(button('书签'))

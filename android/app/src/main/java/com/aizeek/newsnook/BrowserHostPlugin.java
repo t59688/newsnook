@@ -23,6 +23,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -31,6 +32,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.PersistableBundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.PixelCopy;
@@ -685,6 +687,23 @@ public class BrowserHostPlugin extends Plugin {
         if (closing || current != tab) return;
         notifyListeners("findResult", new JSObject().put("tabId", tab.id)
             .put("activeMatch", tab.findMatch).put("count", tab.findCount).put("done", done));
+    }
+
+    @PluginMethod public void copyPageAddress(PluginCall call) {
+        String url = call.getString("url");
+        if (!isHttpUrl(url) || httpHost(url) == null) {
+            call.reject("请输入有效的 HTTP 或 HTTPS 网址");
+            return;
+        }
+        onUi(call, () -> {
+            if (!writeClipboard(url, call.getBoolean("sensitive", false) || temporaryProfileName != null)) {
+                call.reject("复制失败，请重试");
+                return;
+            }
+            JSObject result = new JSObject();
+            result.put("systemFeedback", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU);
+            call.resolve(result);
+        });
     }
 
     @PluginMethod public void clearSiteData(PluginCall call) {
@@ -2619,16 +2638,28 @@ public class BrowserHostPlugin extends Plugin {
         };
     }
 
-    private void copyToClipboard(String target, String successMessage) {
-        if (getActivity() == null) return;
+    private boolean writeClipboard(String target, boolean sensitive) {
+        if (getActivity() == null) return false;
         try {
             ClipboardManager clipboard = (ClipboardManager) getActivity().getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                ClipData clip = ClipData.newPlainText("URL", target);
-                clipboard.setPrimaryClip(clip);
-                Toast.makeText(getActivity(), successMessage, Toast.LENGTH_SHORT).show();
+            if (clipboard == null) return false;
+            ClipData clip = ClipData.newPlainText("URL", target);
+            if (sensitive) {
+                PersistableBundle extras = new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
             }
-        } catch (Throwable ignored) {}
+            clipboard.setPrimaryClip(clip);
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private void copyToClipboard(String target, String successMessage) {
+        if (writeClipboard(target, temporaryProfileName != null) && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Toast.makeText(getActivity(), successMessage, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void shareLink(String target, String chooserTitle) {

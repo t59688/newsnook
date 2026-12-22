@@ -60,6 +60,7 @@ interface NativeBrowser {
   findNext(args: {forward: boolean; tabId?: number}): Promise<void>
   clearFind(): Promise<void>
   clearSiteData(args: {url: string}): Promise<void>
+  copyPageAddress(args: {url: string; sensitive: boolean}): Promise<{systemFeedback: boolean}>
   scanImages(args: {tabId: number; requestId: string}): Promise<BrowserImageSnapshot>
   loadImage(args: BrowserImageLoadRequest): Promise<BrowserImageData>
   cancelImageRequests(args: BrowserImageCancelRequest): Promise<void>
