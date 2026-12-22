@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { parseHTML } from 'linkedom'
 import React, { act } from 'react'
-import { CMS_STARTERS } from '../src/sources/registry/cmsStarters'
+import { CMS_STARTER_PRESETS } from '../src/sources/registry/cmsStarters'
 import { buildCmsShelf, CMS_STARTER_SELECTION_KEY } from '../src/features/siteCatalog/starterSelection'
 import { useCmsStarterSelection } from '../src/features/siteCatalog/useCmsStarterSelection'
 import type { NewsSource } from '../src/sources/registry/model'
@@ -35,7 +35,7 @@ const { createRoot } = await import('react-dom/client')
 const { PresetSwitcher } = await import('../src/components/PresetSwitcher')
 const { DrawerScenes } = await import('../src/components/DrawerScenes')
 const root = createRoot(document.getElementById('root')!)
-const articleSite = CMS_STARTERS[0].source
+const articleSite = CMS_STARTER_PRESETS[0].source
 const custom = { ...articleSite, id: 'custom-film-archive', name: '自定义片库' }
 const selected: string[] = []
 let adds = 0, drawerCloses = 0, newsSelections = 0
@@ -74,7 +74,7 @@ try {
   await act(async () => root.render(<Fixture mode="tabbar" />))
   await showTabbarCms()
   assert.equal(cmsGuide().getAttribute('aria-expanded'), 'true', 'first-time guide should be visible automatically')
-  assert.equal(document.querySelectorAll('[role="switch"][aria-checked="false"]').length, CMS_STARTERS.length)
+  assert.equal(document.querySelectorAll('[role="switch"][aria-checked="false"]').length, CMS_STARTER_PRESETS.length)
   assert.equal(document.querySelector('.cms-starter [aria-label^="打开 "]'), null)
   assert.equal(cache.get(CMS_STARTER_SELECTION_KEY), undefined)
 
@@ -107,7 +107,7 @@ try {
   assert.equal(document.querySelector('[role="dialog"]'), null)
 
   await act(async () => root.render(<Fixture key="drawer" mode="drawer" />))
-  assert.equal(document.querySelectorAll('[role="switch"][aria-checked="false"]').length, CMS_STARTERS.length)
+  assert.equal(document.querySelectorAll('[role="switch"][aria-checked="false"]').length, CMS_STARTER_PRESETS.length)
   await click(cmsSwitch())
   assert.equal(drawerCloses, 0)
   assert.deepEqual(selected, [articleSite.id])
@@ -118,7 +118,7 @@ try {
   await act(async () => root.render(<Fixture key="drawer-custom" mode="drawer" customSources={[custom]} />))
   assert.equal(cmsGuide().getAttribute('aria-expanded'), 'false')
   await click(cmsGuide())
-  assert.equal(document.querySelectorAll('[role="switch"]').length, CMS_STARTERS.length - 1)
+  assert.equal(document.querySelectorAll('[role="switch"]').length, CMS_STARTER_PRESETS.length - 1)
   assert.match(document.querySelector('.cms-starter [data-state="custom"]')?.textContent ?? '', /已自定义/)
   assert.match(document.querySelector('.scene-choice')?.textContent ?? '', /自定义片库/)
   await click(el('button[aria-label="CMS 站点菜单"]'))

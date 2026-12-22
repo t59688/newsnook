@@ -1,8 +1,8 @@
-import { CMS_STARTERS, type CmsStarterTopic } from '../../sources/registry/cmsStarters'
+import { CMS_STARTER_PRESETS, type CmsStarterTopic } from '../../sources/registry/cmsStarters'
 import type { NewsSource } from '../../sources/registry/model'
 
 export const CMS_STARTER_SELECTION_KEY = 'newsnook:cms-starter-sites:v1'
-const knownIds = new Set(CMS_STARTERS.map(item => item.source.id))
+const knownIds = new Set(CMS_STARTER_PRESETS.map(item => item.source.id))
 type LocalStorageAccess = Pick<Storage, 'getItem' | 'setItem'>
 
 export interface CmsStarterOption {
@@ -18,7 +18,7 @@ export interface CmsStarterOption {
 function knownSelection(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   const ids = new Set(value)
-  return CMS_STARTERS.flatMap(({ source }) => ids.has(source.id) ? [source.id] : [])
+  return CMS_STARTER_PRESETS.flatMap(({ source }) => ids.has(source.id) ? [source.id] : [])
 }
 
 export function readCmsStarterIds(storage?: LocalStorageAccess): string[] {
@@ -61,7 +61,7 @@ export function buildCmsShelf(customSources: readonly NewsSource[], optedIn: rea
   const sources = customSources.filter(source => source.kind === 'web-catalog')
   const enabled = new Set(optedIn)
   const customUrls = new Set(sources.map(source => catalogKey(source.url)))
-  const starters = CMS_STARTERS.map(({ source, description, topic, category }): CmsStarterOption => {
+  const starters = CMS_STARTER_PRESETS.map(({ source, description, topic, category }): CmsStarterOption => {
     const duplicate = customUrls.has(catalogKey(source.url))
     const active = enabled.has(source.id) && !duplicate
     if (active) sources.push(source)
