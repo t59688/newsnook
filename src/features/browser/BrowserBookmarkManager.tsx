@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Bookmark, Check, CheckSquare, ChevronRight, Folder, FolderInput,
-  FolderPlus, MoreHorizontal, Pencil, Plus, Search, ShieldCheck, Trash2, X,
+  ClipboardList, FolderPlus, ListChecks, MoreHorizontal, Pencil, Plus, Search, ShieldCheck, Trash2, X,
 } from 'lucide-react'
 import {
   BrowserEmptyState, BrowserIconButton, BrowserPageHeader, BrowserSheet, BrowserSiteIcon, BrowserStatusBanner,
 } from './BrowserPrimitives'
 import { advancePrivateBookmarkTap, EMPTY_PRIVATE_BOOKMARK_TAP, type BookmarkScope, type PrivateBookmarkTap } from './browserBookmarks'
 import {
-  addBookmark, bookmarkFolderDescendants, bookmarkFolderOptions, bookmarkFolderPath, createBookmarkFolder,
+  addBookmark, addBulkBookmarks, bookmarkFolderDescendants, bookmarkFolderOptions, bookmarkFolderPath, createBookmarkFolder,
   deleteBookmarkFolder, deleteBookmarks, editBookmark, moveBookmarkFolder, moveBookmarks,
   newBookmarkFolderId, renameBookmarkFolder, type BrowserBookmark, type BrowserBookmarkFolder,
   type BrowserBookmarkLibrary,
 } from './browserBookmarkLibrary'
+
+import { BrowserBookmarkBulkForm } from './BrowserBookmarkBulkForm'
+import { parseBookmarkAddress } from './browserBookmarkInput'
 
 type Confirm = {title:string; message:string; actionLabel?:string; confirm:()=>boolean; successMessage?:string}
 type Dialog =
@@ -22,6 +25,7 @@ type Dialog =
   | {type:'new-bookmark'}
   | {type:'edit-bookmark'; url:string}
   | {type:'move-bookmarks'; urls:string[]}
+  | {type:'library-actions'}
   | {type:'folder-actions'; id:string}
   | {type:'bookmark-actions'; url:string}
 
@@ -47,6 +51,7 @@ interface CollectionProps {
   onClear: (scope:BookmarkScope) => void
   onConfirm: (config:Confirm) => void
   registerBack: (handler:()=>boolean) => void
+  onExitSearch: () => void
 }
 function containsQuery(bookmark: BrowserBookmark, query: string): boolean {
   return bookmark.title.toLocaleLowerCase().includes(query) || bookmark.url.toLocaleLowerCase().includes(query)
@@ -66,7 +71,7 @@ function folderCount(library: BrowserBookmarkLibrary): Map<string,number> {
   return counts
 }
 function BookmarkCollection({
-  scope, library, privateMode, query, onOpen, onChange, onClear, onConfirm, registerBack,
+  scope, library, privateMode, query, onOpen, onChange, onClear, onConfirm, registerBack, onExitSearch,
 }: CollectionProps) {
   const isPrivate = scope === 'private'
   const [folderId, setFolderId] = useState<string | null>(null)
@@ -76,6 +81,9 @@ function BookmarkCollection({
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
   const [formError, setFormError] = useState('')
+  const [bulk, setBulk] = useState(false)
+  const [bulkText, setBulkText] = useState('')
+  const [success, setSuccess] = useState('')
   const currentFolder = folderId && library.folders.some(folder => folder.id === folderId) ? folderId : null
   const hasQuery = query.length > 0
   const folderById = useMemo(() => new Map(library.folders.map(folder => [folder.id,folder])), [library.folders])
@@ -86,6 +94,9 @@ function BookmarkCollection({
   const visibleBookmarks = useMemo(() => library.bookmarks.filter(bookmark => hasQuery
     ? containsQuery(bookmark,query) : bookmark.folderId === currentFolder), [library.bookmarks,hasQuery,query,currentFolder])
   const path = bookmarkFolderPath(library,currentFolder)
+  const currentLabel = currentFolder ? folderById.get(currentFolder)?.name ?? '文件夹' : isPrivate ? '隐私书签' : '全部书签'
+  const currentCount = hasQuery ? visibleBookmarks.length : currentFolder ? (counts.get(currentFolder) ?? 0) : library.bookmarks.length
+  const destination = path.length ? path.map(folder => folder.name).join(' / ') : isPrivate ? '隐私书签根目录' : '书签根目录'
   const selectedSet = useMemo(() => new Set(selected), [selected])
 
   useEffect(() => { setSelected([]); setSelecting(false) }, [query, currentFolder])
@@ -103,14 +114,17 @@ function BookmarkCollection({
     registerBack(() => {
       if (dialog) {setDialog(null); return true}
       if (selecting) {setSelecting(false);setSelected([]);return true}
+      if (hasQuery) {onExitSearch();return true}
       if (currentFolder) {setFolderId(folderById.get(currentFolder)?.parentId ?? null);return true}
       return false
     })
     return () => registerBack(() => false)
-  }, [dialog, selecting, currentFolder, folderById, registerBack])
+  }, [dialog, selecting, currentFolder, folderById, hasQuery, registerBack, onExitSearch])
 
   const openDialog = (next:Dialog) => {
     setFormError('')
+    setSuccess('')
+    if (next.type === 'new-bookmark') { setBulk(false); setBulkText('') }
     setDialog(next)
     if (next.type === 'rename-folder' || next.type === 'folder-actions') {
       setName(folderById.get(next.id)?.name ?? '')
@@ -141,14 +155,31 @@ function BookmarkCollection({
       } else if (dialog.type === 'rename-folder') {
         commit(renameBookmarkFolder(library,dialog.id,name))
       } else if (dialog.type === 'new-bookmark') {
-        const url = /^(https?:\/\/)/i.test(address.trim()) ? address.trim() : 'https://' + address.trim()
-        commit(addBookmark(library,name,url,currentFolder))
+        const url = parseBookmarkAddress(address)?.url
+        if (!url) throw new Error('请输入有效的 HTTP 或 HTTPS 网址')
+        commit(addBookmark(library,name,url,currentFolder), () => {
+          setSuccess('已添加 1 条书签')
+          if (hasQuery) onExitSearch()
+        })
       } else if (dialog.type === 'edit-bookmark') {
-        const url = /^(https?:\/\/)/i.test(address.trim()) ? address.trim() : 'https://' + address.trim()
+        const url = parseBookmarkAddress(address)?.url
+        if (!url) throw new Error('请输入有效的 HTTP 或 HTTPS 网址')
         commit(editBookmark(library,dialog.url,name,url))
       }
     } catch (error) {
       setFormError(error instanceof Error ? error.message : '操作失败')
+    }
+  }
+  const saveBulk = (readyCount: number, skippedCount: number) => {
+    try {
+      const next = addBulkBookmarks(library, bulkText, currentFolder)
+      if (next === library) return
+      commit(next, () => {
+        setSuccess('已添加 ' + readyCount + ' 条书签' + (skippedCount ? ' · 跳过 ' + skippedCount + ' 条' : ''))
+        if (hasQuery) onExitSearch()
+      })
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : '保存失败，请重试')
     }
   }
   const askDeleteBookmark = (urls: string[]) => onConfirm({
@@ -191,30 +222,33 @@ function BookmarkCollection({
   const selectedVisible = visibleBookmarks.filter(bookmark => selectedSet.has(bookmark.url)).length
   const allSelected = visibleBookmarks.length > 0 && selectedVisible === visibleBookmarks.length
   return <div className={'browser-bookmark-collection'+(isPrivate?' browser-bookmark-private':'')} aria-label={isPrivate?'隐私书签':'普通书签'}>
-    {isPrivate && <div className="browser-bookmark-private-heading">
-      <h3><ShieldCheck size={17} strokeWidth={1.8}/>隐私书签</h3>
-      {library.bookmarks.length > 0 && <button type="button" className="browser-text-button" onClick={()=>onClear(scope)} aria-label="清空隐私书签">清空</button>}
-    </div>}
-    {!hasQuery && currentFolder && <nav className="browser-bookmark-breadcrumb" aria-label={isPrivate?'隐私书签目录':'书签目录'}>
-      <button type="button" onClick={()=>setFolderId(null)}>全部书签</button>
+    {isPrivate && <div className="browser-bookmark-private-heading"><ShieldCheck size={16} aria-hidden="true"/>隐私收藏</div>}
+    {!hasQuery && currentFolder && <nav className="browser-bookmark-breadcrumb" aria-label={isPrivate ? '隐私书签目录' : '书签目录'}>
+      <button type="button" onClick={() => setFolderId(null)}>{isPrivate ? '隐私书签' : '全部书签'}</button>
       {path.map(folder => <span key={folder.id} className="browser-bookmark-crumb">
-        <ChevronRight size={13}/>
-        <button type="button" onClick={()=>setFolderId(folder.id)} aria-current={folder.id===currentFolder?'page':undefined}>{folder.name}</button>
+        <ChevronRight size={13} aria-hidden="true"/>
+        {folder.id === currentFolder ? <span aria-current="page">{folder.name}</span>
+          : <button type="button" onClick={() => setFolderId(folder.id)}>{folder.name}</button>}
       </span>)}
     </nav>}
     <div className="browser-bookmark-toolbar">
-      <span className="browser-bookmark-location">
-        {hasQuery ? '搜索结果' : currentFolder ? folderById.get(currentFolder)?.name : isPrivate ? '隐私收藏' : '全部收藏'}
-        <small>{hasQuery ? visibleBookmarks.length : library.bookmarks.length} 个书签</small>
-      </span>
+      <div className="browser-bookmark-location">
+        <h3>{hasQuery ? '搜索结果' : currentLabel}</h3>
+        <p><span>{currentCount} 个书签</span>{visibleFolders.length > 0 && <><span>&nbsp;·&nbsp;</span><span>{visibleFolders.length} 个文件夹</span></>}</p>
+      </div>
       <div className="browser-bookmark-toolbar-actions">
-        {selecting ? <button type="button" className="browser-text-button" onClick={()=>{setSelecting(false);setSelected([])}}>完成</button> : <>
-          <BrowserIconButton label="新建文件夹" onClick={()=>openDialog({type:'new-folder'})}><FolderPlus size={20} strokeWidth={1.8}/></BrowserIconButton>
-          <BrowserIconButton label="新建书签" onClick={()=>openDialog({type:'new-bookmark'})}><Plus size={20} strokeWidth={1.8}/></BrowserIconButton>
-          <button type="button" className="browser-text-button" disabled={!visibleBookmarks.length} onClick={()=>setSelecting(true)}>多选</button>
+        {selecting ? <button type="button" className="browser-text-button" onClick={() => { setSelecting(false); setSelected([]) }}>完成</button> : <>
+          <BrowserIconButton label="新建文件夹" onClick={() => openDialog({type:'new-folder'})}><FolderPlus size={19} strokeWidth={1.7}/></BrowserIconButton>
+          <BrowserIconButton label="多选" disabled={!visibleBookmarks.length} onClick={() => setSelecting(true)}><ListChecks size={19} strokeWidth={1.7}/></BrowserIconButton>
+          {!currentFolder && !hasQuery && library.bookmarks.length > 0
+            && <BrowserIconButton label={isPrivate ? '管理隐私书签' : '管理书签'} onClick={() => openDialog({type:'library-actions'})}><MoreHorizontal size={19} strokeWidth={1.8}/></BrowserIconButton>}
+          <button type="button" className="browser-bookmark-add" aria-label="新建书签" onClick={() => openDialog({type:'new-bookmark'})}>
+            <Plus size={17} aria-hidden="true"/>添加
+          </button>
         </>}
       </div>
     </div>
+    {success && <p className="browser-bookmark-saved" role="status"><Check size={16} aria-hidden="true"/>{success}</p>}
     {selecting && <div className="browser-bookmark-selection" role="toolbar" aria-label="批量操作">
       <button type="button" onClick={()=>setSelected(allSelected?[]:visibleBookmarks.map(item=>item.url))}>
         {allSelected?<CheckSquare size={17}/>:<span className="browser-bookmark-checkbox" aria-hidden="true"/>}
@@ -228,21 +262,26 @@ function BookmarkCollection({
         <Trash2 size={17}/>删除
       </button>
     </div>}
-    {visibleFolders.length > 0 && <div className="browser-bookmark-folders">
+    {visibleFolders.length > 0 && <section className="browser-bookmark-folders" aria-label="文件夹">
+      <h4 className="browser-bookmark-section-label">文件夹</h4>
+      <div className="browser-bookmark-group">
       {visibleFolders.map(folder => <div className="browser-bookmark-folder-row" key={folder.id}>
-        <button type="button" className="browser-bookmark-folder-open" onClick={()=>{setFolderId(folder.id);setSelected([]);setSelecting(false)}}
+        <button type="button" className="browser-bookmark-folder-open" onClick={() => { setFolderId(folder.id); setSelected([]); setSelecting(false); if (hasQuery) onExitSearch() }}
           aria-label={'打开文件夹：'+folder.name}>
           <span className="browser-bookmark-folder-icon"><Folder size={22} strokeWidth={1.6}/></span>
           <span className="browser-bookmark-folder-copy"><strong>{folder.name}</strong>
             <small>{hasQuery ? bookmarkFolderPath(library,folder.parentId).map(item=>item.name).join(' / ') || '根目录' : (counts.get(folder.id)??0)+' 个书签'}</small>
           </span>
-          <ChevronRight size={17} strokeWidth={1.7} className="browser-bookmark-chevron"/>
+
         </button>
         <BrowserIconButton label={'管理文件夹：'+folder.name} onClick={()=>openDialog({type:'folder-actions',id:folder.id})}>
           <MoreHorizontal size={19}/></BrowserIconButton>
       </div>)}
-    </div>}
-    {visibleBookmarks.length > 0 && <ul className="browser-place-list browser-bookmark-items">
+      </div>
+    </section>}
+    {visibleBookmarks.length > 0 && <section className="browser-bookmark-bookmarks" aria-label="已收藏的书签">
+      <h4 className="browser-bookmark-section-label">书签</h4>
+      <ul className="browser-place-list browser-bookmark-items browser-bookmark-group">
       {visibleBookmarks.map(bookmark => <li key={bookmark.url} className="browser-bookmark-item">
         {selecting && <button type="button" className="browser-bookmark-select" aria-label={'选择：'+bookmark.title}
           aria-pressed={selectedSet.has(bookmark.url)} onClick={()=>setSelected(current => current.includes(bookmark.url)
@@ -258,32 +297,46 @@ function BookmarkCollection({
             <span className="browser-place-meta"><span>{hasQuery ? bookmarkFolderPath(library,bookmark.folderId).map(item=>item.name).join(' / ') || bookmark.url : bookmark.url}</span></span>
           </span>
         </button>
-        {!selecting && <><BrowserIconButton label={'更多操作：'+bookmark.title}
-          onClick={()=>openDialog({type:'bookmark-actions',url:bookmark.url})}><MoreHorizontal size={19} strokeWidth={1.8}/></BrowserIconButton>
-          <BrowserIconButton label={'删除：'+bookmark.title} className="browser-bookmark-direct-delete"
-            onClick={()=>commit(deleteBookmarks(library,[bookmark.url]))}><Trash2 size={17} strokeWidth={1.8}/></BrowserIconButton></>}
+        {!selecting && <BrowserIconButton label={'更多操作：'+bookmark.title}
+          onClick={()=>openDialog({type:'bookmark-actions',url:bookmark.url})}><MoreHorizontal size={19} strokeWidth={1.8}/></BrowserIconButton>}
       </li>)}
-    </ul>}
+      </ul>
+    </section>}
     {!visibleBookmarks.length && !visibleFolders.length && <BrowserEmptyState icon={hasQuery?Search:Bookmark}
       title={hasQuery?'没有找到相关书签':'这里还没有书签'}
       description={hasQuery?'试试其他关键词':currentFolder?'可以把书签移动到这个文件夹':'从网页菜单添加书签，或在这里新建'}/>}
     {dialog && <BrowserSheet title={dialog.type === 'new-folder'?'新建文件夹':dialog.type === 'rename-folder'?'重命名文件夹':
       dialog.type === 'new-bookmark'?'新建书签':dialog.type === 'edit-bookmark'?'编辑书签':
-      dialog.type === 'move-folder'?'移动文件夹':dialog.type === 'move-bookmarks'?'移动书签':'更多操作'} onClose={()=>setDialog(null)}>
+      dialog.type === 'move-folder'?'移动文件夹':dialog.type === 'move-bookmarks'?'移动书签':
+      dialog.type === 'library-actions'?'书签管理':'更多操作'} onClose={()=>setDialog(null)}>
       {formError && <BrowserStatusBanner error>{formError}</BrowserStatusBanner>}
-      {(dialog.type==='new-folder'||dialog.type==='rename-folder'||dialog.type==='new-bookmark'||dialog.type==='edit-bookmark') &&
+      {dialog.type === 'new-bookmark' && <>
+        <div className="browser-bookmark-target"><Folder size={16} aria-hidden="true"/>存入<span>{destination}</span></div>
+        <div className="browser-bookmark-modes" role="group" aria-label="添加方式">
+          <button type="button" aria-pressed={!bulk} onClick={() => { setBulk(false); setFormError('') }}>单个网址</button>
+          <button type="button" aria-pressed={bulk} onClick={() => { setBulk(true); setFormError('') }}><ClipboardList size={16} aria-hidden="true"/>批量粘贴</button>
+        </div>
+        {bulk && <BrowserBookmarkBulkForm value={bulkText} library={library}
+          onChange={value => { setBulkText(value); setFormError('') }} onSave={saveBulk} />}
+      </>}
+      {(dialog.type==='new-folder'||dialog.type==='rename-folder'||(dialog.type==='new-bookmark' && !bulk)||dialog.type==='edit-bookmark') &&
         <form className="browser-bookmark-form" onSubmit={submit}>
           <label htmlFor={'browser-bookmark-name-'+scope}>{dialog.type.includes('folder')?'文件夹名称':'书签名称'}</label>
-          <input autoFocus id={'browser-bookmark-name-'+scope} aria-label={dialog.type.includes('folder')?'文件夹名称':'书签名称'}
+          <input autoFocus data-field-focus id={'browser-bookmark-name-'+scope} aria-label={dialog.type.includes('folder')?'文件夹名称':'书签名称'}
             value={name} maxLength={dialog.type.includes('folder')?80:160} onChange={event=>setName(event.currentTarget.value)}
             placeholder={dialog.type.includes('folder')?'输入文件夹名称':'输入书签标题'}/>
           {(dialog.type==='new-bookmark'||dialog.type==='edit-bookmark') && <>
             <label htmlFor={'browser-bookmark-url-'+scope}>网址</label>
-            <input id={'browser-bookmark-url-'+scope} aria-label="书签网址" inputMode="url" value={address}
+            <input data-field-focus id={'browser-bookmark-url-'+scope} aria-label="书签网址" inputMode="url" value={address}
               onChange={event=>setAddress(event.currentTarget.value)} placeholder="https://example.com" autoCapitalize="off" autoCorrect="off"/>
           </>}
           <button type="submit" className="browser-action-button browser-action-primary">保存</button>
         </form>}
+      {dialog.type === 'library-actions' && <div className="browser-bookmark-action-list">
+        <button type="button" className="browser-bookmark-danger" onClick={() => { setDialog(null); onClear(scope) }}>
+          <Trash2 size={19}/>{isPrivate ? '清空隐私书签' : '清空书签'}
+        </button>
+      </div>}
       {(dialog.type==='folder-actions'||dialog.type==='bookmark-actions') && <div className="browser-bookmark-action-list">
         <button type="button" onClick={()=>openDialog(dialog.type==='folder-actions'
           ? {type:'rename-folder',id:dialog.id}:{type:'edit-bookmark',url:dialog.url})}>
@@ -315,6 +368,7 @@ export function BrowserBookmarkManager({
   normal, privateLibrary, privateMode, onBack, onOpen, onChange, onClear, onConfirm, onRegisterBack,
 }: Props) {
   const [query,setQuery] = useState('')
+  const exitSearch = useCallback(() => setQuery(''), [])
   const input = useRef<HTMLInputElement>(null)
   const [privateUnlocked,setPrivateUnlocked] = useState(false)
   const taps = useRef<PrivateBookmarkTap>(EMPTY_PRIVATE_BOOKMARK_TAP)
@@ -342,27 +396,22 @@ export function BrowserBookmarkManager({
         taps.current=EMPTY_PRIVATE_BOOKMARK_TAP
       }
     }}>
-    <BrowserPageHeader title="书签" onBack={onBack} onTitleActivate={privateMode?unlockPrivate:undefined}>
-      {normal.bookmarks.length > 0 && <button type="button" aria-label="清空书签" className="browser-text-button"
-        onClick={()=>onClear('normal')}>清空</button>}
-    </BrowserPageHeader>
+    <BrowserPageHeader title="书签" onBack={() => { if (!scopeBacks.private() && !scopeBacks.normal()) onBack() }}
+      onTitleActivate={privateMode ? unlockPrivate : undefined}/>
     <div className="browser-places-filter browser-bookmark-filter">
       <div className="browser-input-field">
         <Search size={19} strokeWidth={1.8}/>
-        <input type="search" aria-label="搜索书签" placeholder="搜索书签、文件夹或网址" ref={input}
+        <input type="search" data-field-focus aria-label="搜索书签" placeholder="搜索书签、文件夹或网址" ref={input}
           value={query} autoComplete="off" onChange={event=>setQuery(event.currentTarget.value)}/>
         {query && <BrowserIconButton label="清空搜索" onClick={()=>{setQuery('');input.current?.focus()}}><X size={18}/></BrowserIconButton>}
       </div>
-      <p className="browser-results-count">
-        {needle ? '正在搜索全部文件夹' : '共 '+normal.bookmarks.length+' 个普通书签 · '+normal.folders.length+' 个文件夹'}
-      </p>
     </div>
     <div className="browser-panel-scroll">
       <div className="browser-places-content browser-bookmark-content">
         <BookmarkCollection scope="normal" library={normal} privateMode={privateMode} query={needle} onOpen={onOpen}
-          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerNormal}/>
+          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerNormal} onExitSearch={exitSearch}/>
         {privateVisible && <BookmarkCollection scope="private" library={privateLibrary} privateMode={privateMode} query={needle} onOpen={onOpen}
-          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerPrivate}/>}
+          onChange={onChange} onClear={onClear} onConfirm={onConfirm} registerBack={registerPrivate} onExitSearch={exitSearch}/>}
       </div>
     </div>
   </section>

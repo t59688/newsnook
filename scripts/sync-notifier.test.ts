@@ -8,6 +8,7 @@ import {
   mapSyncEventToNotification,
   SYNC_NOTIFICATION_IDS,
   toastForSyncEvent,
+  syncStatusCaption,
   type AppVisibility,
 } from '../src/features/sync/notifier'
 import type { SyncConflict } from '@newsnook/contracts'
@@ -116,6 +117,12 @@ const revoked = mapSyncEventToNotification(
   BACKGROUND,
 )
 assert.match(revoked!.body, /本地数据不受影响/)
+
+const invalidRequest: SyncEvent = { type: 'failed', code: 'REQUEST_INVALID', requestId: null, attempt: 1 }
+assert.match(toastForSyncEvent(invalidRequest)?.text ?? '', /请求无法创建/)
+assert.match(mapSyncEventToNotification(invalidRequest, BACKGROUND)?.body ?? '', /请求无法创建/)
+assert.match(syncStatusCaption({ ...STATUS, phase: 'paused',
+  lastError: { code: invalidRequest.code, requestId: null, message: '' } }, { authenticated: true }), /请求无法创建/)
 
 console.log('sync-notifier actionable notifications: ok')
 

@@ -450,7 +450,6 @@ export function BrowserWorkspace({
       const saved = saveBookmarkLibrary(scope, next)
       if (scope === 'private') setPrivateLibrary(saved)
       else setNormalLibrary(saved)
-      setNotice({message:'书签已更新'})
       return true
     } catch (error) {
       setNotice({message:error instanceof Error ? error.message : '保存失败，请重试',error:true})

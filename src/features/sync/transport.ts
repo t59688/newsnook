@@ -10,7 +10,6 @@ import { isFatalErrorCode, isRetryableErrorCode, type ApiErrorCode } from '@news
 import { SYNC_LIMITS, SYNC_PROTOCOL_VERSION } from '@newsnook/contracts/protocol'
 import type {
   BootstrapEntity,
-  DevicePlatform,
   SyncBootstrapReplaceResponse,
   SyncBootstrapResponse,
   SyncConflict,
@@ -20,21 +19,23 @@ import type {
   SyncPushResponse,
 } from '@newsnook/contracts'
 
-export const DEVICE_HEADER = 'x-newsnook-device'
-export const DEVICE_NAME_HEADER = 'x-newsnook-device-name'
-export const DEVICE_PLATFORM_HEADER = 'x-newsnook-device-platform'
-export const APP_VERSION_HEADER = 'x-newsnook-app-version'
+import { deviceRequestHeaders, type DeviceIdentity } from './deviceRequestHeaders'
+
+export { APP_VERSION_HEADER, DEVICE_HEADER, DEVICE_NAME_HEADER, DEVICE_PLATFORM_HEADER } from './deviceRequestHeaders'
+export type { DeviceIdentity } from './deviceRequestHeaders'
+
+type SyncErrorCode = ApiErrorCode | 'NETWORK_ERROR' | 'REQUEST_INVALID'
 
 /** 网络层失败与业务错误码统一成这一个类型，引擎据此决定重试还是暂停 */
 export class SyncTransportError extends Error {
-  readonly code: ApiErrorCode | 'NETWORK_ERROR'
+  readonly code: SyncErrorCode
   readonly status: number
   /** 服务端 request id；出错提示里给用户看的短编号 */
   readonly requestId: string | null
   readonly retryAfterMs: number | null
 
   constructor(params: {
-    code: ApiErrorCode | 'NETWORK_ERROR'
+    code: SyncErrorCode
     message: string
     status?: number
     requestId?: string | null
@@ -50,11 +51,11 @@ export class SyncTransportError extends Error {
 
   /** 需要用户处理（重新登录 / 升级 / 设备被撤销）：自动重试没有意义 */
   get fatal(): boolean {
-    return this.code !== 'NETWORK_ERROR' && isFatalErrorCode(this.code)
+    return this.code === 'REQUEST_INVALID' || (this.code !== 'NETWORK_ERROR' && isFatalErrorCode(this.code))
   }
 
   get retryable(): boolean {
-    return this.code === 'NETWORK_ERROR' || isRetryableErrorCode(this.code)
+    return this.code !== 'REQUEST_INVALID' && (this.code === 'NETWORK_ERROR' || isRetryableErrorCode(this.code))
   }
 }
 
@@ -77,13 +78,6 @@ export interface SyncTransport {
   resolveConflicts(
     decisions: ReadonlyArray<{ conflictId: string; resolution: SyncConflictResolution }>,
   ): Promise<void>
-}
-
-export interface DeviceIdentity {
-  deviceId: string
-  deviceName?: string
-  platform?: DevicePlatform
-  appVersion?: string
 }
 
 function parseRetryAfter(header: string | null): number | null {
@@ -130,24 +124,19 @@ export function createHttpSyncTransport(options: {
    * `deviceId` 只解析一次：服务端要求请求头与请求体里的设备标识一致，
    * 两处各读一次状态的话，正好赶上换 id 的那一刻就会自相矛盾。
    */
-  function deviceHeaders(deviceId?: string): Record<string, string> {
-    const device = identity()
-    const headers: Record<string, string> = {
-      [DEVICE_HEADER]: deviceId ?? device.deviceId,
-    }
-    if (device.deviceName) headers[DEVICE_NAME_HEADER] = device.deviceName
-    if (device.platform) headers[DEVICE_PLATFORM_HEADER] = device.platform
-    if (device.appVersion) headers[APP_VERSION_HEADER] = device.appVersion
-    return headers
-  }
-
   async function call<T>(path: string, init?: CloudRequestInit, deviceId?: string): Promise<T> {
+    const headers = { ...deviceRequestHeaders(identity(), deviceId), ...init?.headers }
+    try {
+      // Fetch also uses TypeError for real network failures. Validate at the local boundary
+      // rather than trying to infer the failure from platform-specific exception text.
+      new Headers(headers)
+    } catch {
+      throw new SyncTransportError({ code: 'REQUEST_INVALID', message: 'Invalid sync request headers' })
+    }
+
     let response: Response
     try {
-      response = await fetchCloud(path, {
-        ...init,
-        headers: { ...deviceHeaders(deviceId), ...init?.headers },
-      })
+      response = await fetchCloud(path, { ...init, headers })
     } catch (error) {
       throw new SyncTransportError({
         code: 'NETWORK_ERROR',

@@ -29,6 +29,7 @@ export function shortRequestId(requestId: string | null | undefined): string | n
 }
 
 const ERROR_TEXT: Record<string, string> = {
+  REQUEST_INVALID: '同步请求无法创建，请更新应用或刷新页面后重试',
   NETWORK_ERROR: '同步暂时连不上，恢复网络后会自动重试',
   RATE_LIMITED: '同步请求过于频繁，稍后自动重试',
   SERVICE_UNAVAILABLE: '同步服务暂时不可用，稍后自动重试',
@@ -38,6 +39,10 @@ const ERROR_TEXT: Record<string, string> = {
   DEVICE_IN_USE: '这台设备已绑定到另一个账户，正在重新登记…',
   PROTOCOL_UNSUPPORTED: '同步协议版本过旧，请升级到最新版本',
   VALIDATION_FAILED: '同步请求无效，请稍后重试',
+}
+
+function needsUserAction(code: string): boolean {
+  return code === 'AUTH_REQUIRED' || code === 'SESSION_EXPIRED' || code === 'DEVICE_REVOKED' || code === 'REQUEST_INVALID'
 }
 
 function syncErrorText(code: string): string {
@@ -83,7 +88,7 @@ export function toastForSyncEvent(event: SyncEvent): SyncToastModel | null {
         : null
 
     case 'failed': {
-      const fatal = event.code === 'AUTH_REQUIRED' || event.code === 'SESSION_EXPIRED' || event.code === 'DEVICE_REVOKED'
+      const fatal = needsUserAction(event.code)
       // 偶发失败自己会退避重试，不值得每次都弹；认证类问题必须立刻告诉用户
       if (!fatal && event.attempt < NOISY_FAILURE_ATTEMPT) return null
 
@@ -114,7 +119,9 @@ export function syncStatusCaption(
     case 'offline':
       return '离线 · 恢复网络后自动同步'
     case 'paused':
-      return '同步已暂停 · 需要重新登录'
+      return status.lastError?.code === 'REQUEST_INVALID'
+        ? syncErrorText(status.lastError.code)
+        : '同步已暂停 · 需要重新登录'
     case 'needs-first-sync':
       return '待选择首次同步方式'
     case 'error': {
@@ -183,10 +190,7 @@ export function mapSyncEventToNotification(
       }
 
     case 'failed': {
-      const fatal =
-        event.code === 'AUTH_REQUIRED' ||
-        event.code === 'SESSION_EXPIRED' ||
-        event.code === 'DEVICE_REVOKED'
+      const fatal = needsUserAction(event.code)
       if (!fatal && event.attempt < NOISY_FAILURE_ATTEMPT) return null
       const id = shortRequestId(event.requestId)
       return {

@@ -7,12 +7,7 @@ import type { DeviceListResponse, DeviceSummary } from '@newsnook/contracts'
 
 import { readDeviceIdentity } from './deviceIdentity'
 import type { CloudFetch } from './transport'
-import {
-  APP_VERSION_HEADER,
-  DEVICE_HEADER,
-  DEVICE_NAME_HEADER,
-  DEVICE_PLATFORM_HEADER,
-} from './transport'
+import { deviceRequestHeaders } from './deviceRequestHeaders'
 
 export function formatDeviceLabel(device: DeviceSummary): string {
   if (device.name?.trim()) return device.name.trim()
@@ -29,14 +24,8 @@ export function devicePlatformLabel(platform: DeviceSummary['platform']): string
   return '其它'
 }
 
-function deviceRequestHeaders(deviceId: string): Record<string, string> {
-  const meta = readDeviceIdentity()
-  return {
-    [DEVICE_HEADER]: deviceId,
-    [DEVICE_NAME_HEADER]: meta.deviceName,
-    [DEVICE_PLATFORM_HEADER]: meta.platform,
-    [APP_VERSION_HEADER]: meta.appVersion,
-  }
+function currentDeviceHeaders(deviceId: string): Record<string, string> {
+  return deviceRequestHeaders({ deviceId, ...readDeviceIdentity() })
 }
 
 export async function listDevices(
@@ -44,7 +33,7 @@ export async function listDevices(
   currentDeviceId: string,
 ): Promise<DeviceSummary[]> {
   const response = await fetchCloud('/api/v1/devices', {
-    headers: deviceRequestHeaders(currentDeviceId),
+    headers: currentDeviceHeaders(currentDeviceId),
   })
   if (!response.ok) throw new Error(`设备列表读取失败（${response.status}）`)
   const body = (await response.json()) as DeviceListResponse
@@ -55,7 +44,7 @@ export async function revokeDevice(fetchCloud: CloudFetch, deviceId: string): Pr
   const response = await fetchCloud(`/api/v1/devices/${encodeURIComponent(deviceId)}/revoke`, {
     method: 'POST',
     body: {},
-    headers: deviceRequestHeaders(deviceId),
+    headers: currentDeviceHeaders(deviceId),
   })
   if (!response.ok) throw new Error(`撤销失败（${response.status}）`)
 }
