@@ -18,6 +18,7 @@ interface Props {
   fallbackTitle: string
   sourcePage?: string
   deferLoad?: boolean
+  showThumbnail?: boolean
   unlockedUrls?: ReadonlySet<string>
   onUnlocked?: (src: string) => void
   /** 播放器全屏句柄：让阅读器返回键在全屏时先退出全屏 */
@@ -43,12 +44,13 @@ function YoutubeEmbedPlayer({
   src,
   title,
   thumbnail,
+  showThumbnail = true,
   deferLoad,
   sourcePage,
   onUnlocked,
   fullscreenHandleRef,
   suppressResourceFab = false,
-}: YoutubeEmbedDescriptor & Pick<Props, 'deferLoad' | 'sourcePage' | 'fullscreenHandleRef' | 'suppressResourceFab'> & { onUnlocked?: () => void }) {
+}: YoutubeEmbedDescriptor & Pick<Props, 'deferLoad' | 'showThumbnail' | 'sourcePage' | 'fullscreenHandleRef' | 'suppressResourceFab'> & { onUnlocked?: () => void }) {
   const [phase, setPhase] = useState<LoadPhase>('idle')
   const [attempt, setAttempt] = useState(0)
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
@@ -123,7 +125,7 @@ function YoutubeEmbedPlayer({
     return (
       <InkVideoPlayer
         src={media.url}
-        poster={thumbnail}
+        poster={showThumbnail ? thumbnail : undefined}
         title={title}
         format={media.type}
         sourcePage={media.pageUrl || sourcePage || src}
@@ -161,7 +163,7 @@ function YoutubeEmbedPlayer({
 
       {phase !== 'fallback-ready' && (
         <div className="reader-youtube-loading" role="status" aria-live="polite">
-          {!thumbnailFailed && (
+          {showThumbnail && !thumbnailFailed && (
             <img
               className="reader-youtube-thumbnail"
               src={thumbnail}
@@ -220,6 +222,7 @@ export function InlineYoutubeEmbeds({
   fallbackTitle,
   sourcePage,
   deferLoad,
+  showThumbnail,
   unlockedUrls,
   onUnlocked,
   fullscreenHandleRef,
@@ -259,6 +262,7 @@ export function InlineYoutubeEmbeds({
       <YoutubeEmbedPlayer
         {...video}
         sourcePage={sourcePage}
+        showThumbnail={showThumbnail}
         deferLoad={Boolean(deferLoad && !unlockedUrls?.has(video.src))}
         onUnlocked={() => onUnlocked?.(video.src)}
         fullscreenHandleRef={fullscreenHandleRef}

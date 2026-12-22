@@ -13,7 +13,6 @@ import {
 import { isLocalTranslationProviderId } from '../features/translation/types'
 import { setRuntimeProxyPrefs } from '../lib/http'
 import { setRuntimeRssHubInstances } from '../features/rsshub/fetch'
-import { setRuntimeWifiOnlyAutoLoadMedia } from '../lib/mediaLoadRuntime'
 import { loadPreferences, savePreferences } from '../lib/storage'
 import { applyEinkMode } from '../lib/eink'
 import {
@@ -101,7 +100,6 @@ export function usePreferences(): PreferencesApi {
     applyTypography(prefs)
     setRuntimeProxyPrefs(prefs.proxy)
     setRuntimeRssHubInstances(prefs.rsshubInstances)
-    setRuntimeWifiOnlyAutoLoadMedia(Boolean(prefs.wifiOnlyAutoLoadMedia))
   }, [prefs])
 
 

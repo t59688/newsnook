@@ -97,6 +97,7 @@ export {
   setThemeMode,
   setThemeScheme,
   setWifiOnlyAutoLoadMedia,
+  setArticleImageMode,
   updateProxyPrefs,
   updateTypography,
 } from './preferences/settings'

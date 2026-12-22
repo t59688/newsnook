@@ -112,7 +112,7 @@ async function prepareBody(
     if (claimed) return { id: article.id, entry: claimed }
   }
 
-  const resolved = await resolveArticleBody(article, signal, extraSources)
+  const resolved = await resolveArticleBody(article, signal, extraSources, undefined, { runtimeMedia: false })
   if (resolved.bodySource === 'video' || resolved.bodySource === 'blocked') return null
   const entry = await writePrestoredBody(withArticlePreviewImage(article, resolved.contentHtml, resolved.image), {
     // resolveArticleBody may hydrate tunneled images to process-local blob: URLs.

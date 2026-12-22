@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { parseHTML } from 'linkedom'
 
 import {
-  hydrateNativeTunnelImages,
   resolvePlayableImageSrc,
   revokeBlobUrl,
 } from '../src/features/proxy/hydrateImages'
@@ -181,16 +180,10 @@ console.log('wifi-only media policy tests passed')
 console.log('wifi-only media defer tests passed')
 
 {
-  const html = '<p><img src="https://cdn.example/photo.jpg" alt="配图" /></p>'
-  const out = await hydrateNativeTunnelImages(html, { autoLoadMedia: false })
-  assert.equal(out, html)
-}
-
-{
   const url = 'https://cdn.example/photo.jpg'
   assert.equal(await resolvePlayableImageSrc(url), url)
   revokeBlobUrl(url)
   revokeBlobUrl(undefined)
 }
 
-console.log('wifi-only media hydrate tests passed')
+console.log('reader image transport helper tests passed')

@@ -1,3 +1,4 @@
+import { normalizeArticleImageMode } from '../../lib/articleImagePolicy'
 import { normalizeCatalogProfile, normalizeFrameworkHint, preserveFutureCatalogProfile } from '../../features/siteCatalog/profile'
 /**
  * 偏好归一化：读入持久化数据时剔除已下线的分类与信源，避免脏配置导致空列表。
@@ -276,6 +277,7 @@ export function normalizePreferences(raw: unknown): Preferences {
       typeof input.sourceSectionCollapsed === 'boolean' ? input.sourceSectionCollapsed : false,
     wifiOnlyAutoLoadMedia:
       typeof input.wifiOnlyAutoLoadMedia === 'boolean' ? input.wifiOnlyAutoLoadMedia : false,
+    articleImageMode: normalizeArticleImageMode(input.articleImageMode, input.wifiOnlyAutoLoadMedia),
     prestore: normalizePrestorePrefs(input.prestore),
     typography: {
       fontScale: clamp(typography.fontScale, DEFAULT_TYPOGRAPHY.fontScale, 0.8, 1.4),

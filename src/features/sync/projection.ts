@@ -43,6 +43,7 @@ export const DEVICE_LOCAL_SETTING_FIELDS = [
   'sidebarMode',
   'sourceSectionCollapsed',
   'wifiOnlyAutoLoadMedia',
+  'articleImageMode',
   'prestore',
 ] as const
 

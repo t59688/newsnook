@@ -35,8 +35,9 @@ import { useProgressiveImages } from '../hooks/useProgressiveImages'
 import { useReaderFontPinch } from '../hooks/useReaderFontPinch'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { useStartupBlocker } from '../hooks/useStartupReadiness'
-import { revokeBlobUrl } from '../features/proxy/hydrateImages'
-import { deferMediaInHtml, DEFERRED_SRC_ATTR, type DeferredHostPhase } from '../lib/deferReaderMedia'
+import { nativeArticleImageMatcher, revokeBlobUrl } from '../features/proxy/hydrateImages'
+import { resolveArticleImageLoading, type ArticleImageMode } from '../lib/articleImagePolicy'
+import { prepareArticleMediaHtml, DEFERRED_SRC_ATTR, type DeferredHostPhase } from '../lib/deferReaderMedia'
 import { stageYoutubeEmbedsInHtml } from '../lib/youtubeEmbeds'
 import { shouldAutoLoadMedia } from '../lib/mediaLoadPolicy'
 import { revealReader } from '../lib/motion'
@@ -114,8 +115,9 @@ interface Props {
   onOpenSettings?: () => void
   /** 详情页相关卡片：站内打开，不跳出阅读器 */
   onOpenRelated?: (article: Article) => void
-  /** Android：仅 Wi-Fi 自动加载阅读页媒体 */
+  /** Android：仅 Wi-Fi 自动加载阅读页音视频。 */
   wifiOnlyAutoLoadMedia?: boolean
+  articleImageMode?: ArticleImageMode
   /** A covering browser owns the initial surface while this reader restores in the background. */
   startupVisible?: boolean
 }
@@ -170,6 +172,7 @@ export function ReaderScreen({
   onOpenSettings,
   onOpenRelated,
   wifiOnlyAutoLoadMedia = false,
+  articleImageMode = 'always',
   startupVisible = true,
 }: Props) {
   const reduced = useReducedMotion()
@@ -187,6 +190,9 @@ export function ReaderScreen({
     () => article.contentType === 'video' ? extractEmbeddedVideoPageUrl(article.contentHtml) : undefined,
     [article.contentHtml, article.contentType],
   )
+  // Keep ordinary article extraction static in data-saving modes; dedicated
+  // video pages remain on their own player pipeline.
+  const runtimeMedia = articleImageMode === 'always' || isVideoDocument
   const [loadState, setLoadState] = useState<LoadState>('loading')
   const [html, setHtml] = useState('')
   const [bodySource, setBodySource] = useState<BodySource | null>(null)
@@ -711,6 +717,7 @@ export function ReaderScreen({
             if (!cached) log.storage.warn('Reader body cache write failed', article.id)
           }
         },
+        { runtimeMedia },
       )
         .then((resolved) => {
           if (controller.signal.aborted) return
@@ -768,7 +775,7 @@ export function ReaderScreen({
     }
 
     return () => controller.abort()
-  }, [article, customSources, onCacheChange, retryToken, isVideoDocument])
+  }, [article, customSources, onCacheChange, retryToken, isVideoDocument, runtimeMedia])
 
   // Offline-first: show a cached, unconfirmed excerpt immediately. Retry it
   // quietly when stale or on reconnection; never turn a transient failure into
@@ -795,7 +802,7 @@ export function ReaderScreen({
     excerptAttemptRef.current = { id: article.id, at: now }
     const controller = new AbortController()
     const publisherPreview = isPublisherPreviewSource(bodySource)
-    void resolveArticleBody(article, controller.signal, customSources, undefined, { directPublisherOnly: publisherPreview }).then((resolved) => {
+    void resolveArticleBody(article, controller.signal, customSources, undefined, { directPublisherOnly: publisherPreview, runtimeMedia }).then((resolved) => {
       if (controller.signal.aborted) return
       const newer = loadCachedBody(article.id)
       if (newer && (newer.bodySource !== bodySource || newer.html !== html)) return
@@ -820,7 +827,7 @@ export function ReaderScreen({
       onCacheChange(updated)
     }).catch(() => { /* keep the readable, cached excerpt and try after cooldown */ })
     return () => controller.abort()
-  }, [article, bodySource, connectionType, customSources, excerptSavedAt, html, loadState, onCacheChange, lastReconnectAt, retryToken])
+  }, [article, bodySource, connectionType, customSources, excerptSavedAt, html, loadState, onCacheChange, lastReconnectAt, retryToken, runtimeMedia])
 
   useEffect(() => {
     if (loadState === 'ready') {
@@ -850,7 +857,9 @@ export function ReaderScreen({
     }, 15_000)
     return () => clearTimeout(timer)
   }, [article.contentType, article.videoUrl, html, loadState])
-  const coverUrl = articleCoverUrl(article.image)
+  const imageLoading = resolveArticleImageLoading(articleImageMode, connectionType)
+  const coverUrl = imageLoading === 'none' ? undefined : articleCoverUrl(article.image)
+  const articlePoster = imageLoading === 'auto' ? article.image : undefined
   // Any source can promote an inline image to the list cover. Keep the
   // editorial image and its caption, regardless of how the body was loaded.
   const showStandaloneCover = useMemo(
@@ -870,12 +879,13 @@ export function ReaderScreen({
   const playableSrcMap = useMemo(() => new Map(Object.entries(mediaPlayables)), [mediaPlayables])
   const proseHtml = useMemo(
     () => {
-      const mediaHtml = autoLoadMedia
-        ? displayedHtml
-        : deferMediaInHtml(displayedHtml, unlockedSet, deferredPhaseMap, playableSrcMap)
-      return stageYoutubeEmbedsInHtml(mediaHtml)
+      return prepareArticleMediaHtml(stageYoutubeEmbedsInHtml(displayedHtml), {
+        images: imageLoading, autoLoadAv: autoLoadMedia,
+        unlockedUrls: unlockedSet, phases: deferredPhaseMap, playableSrcByUrl: playableSrcMap,
+        requiresNativeImage: nativeArticleImageMatcher(),
+      })
     },
-    [autoLoadMedia, displayedHtml, unlockedSet, deferredPhaseMap, playableSrcMap],
+    [autoLoadMedia, imageLoading, displayedHtml, unlockedSet, deferredPhaseMap, playableSrcMap],
   )
   const onDeferredPhase = useCallback(
     (url: string, phase: DeferredHostPhase | 'loaded', playableSrc?: string) => {
@@ -1200,9 +1210,9 @@ export function ReaderScreen({
   useProgressiveImages(
     proseRef,
     proseHtml,
-    loadState === 'ready' && translationState !== 'loading',
+    imageLoading !== 'none' && loadState === 'ready' && translationState !== 'loading',
     {
-      autoLoad: autoLoadMedia,
+      autoLoad: imageLoading === 'auto',
       onDeferredPhase,
     },
   )
@@ -1782,7 +1792,7 @@ export function ReaderScreen({
               <div className="editorial-reader-cover mt-5 page-x lg:px-8">
                 <InkImage
                   src={coverUrl}
-                  deferLoad={!autoLoadMedia}
+                  deferLoad={imageLoading === 'tap'}
                   eager
                   collapseOnError
                   className="h-[220px] w-full sm:h-[300px] md:h-[380px] lg:h-[420px] rounded-xl overflow-hidden"
@@ -1799,7 +1809,7 @@ export function ReaderScreen({
                 userAgent={pageUserAgentForArticle(article, customSources)}
                 referrer={resolvedOriginUrl || article.originUrl || feedEmbeddedPlayerUrl}
                 title={article.title}
-                poster={article.image}
+                poster={articlePoster}
                 openOriginal={openOriginal}
                 closeHandleRef={originPlayerCloseRef}
                 suppressResourceFab={speedReadOpen}
@@ -1809,7 +1819,7 @@ export function ReaderScreen({
 
             {!useOriginSurface && article.contentType === 'video' && !article.videoUrl && loadState === 'loading' && (
               <div data-reader-block className="page-x mt-5">
-                <VideoSniffPlaceholder state="sniffing" poster={article.image} />
+                <VideoSniffPlaceholder state="sniffing" poster={articlePoster} />
               </div>
             )}
 
@@ -1817,7 +1827,7 @@ export function ReaderScreen({
               <div data-reader-block className="page-x mt-5">
                 <InkVideoPlayer
                   src={article.videoUrl}
-                  poster={article.image}
+                  poster={articlePoster}
                   title={article.title}
                   sourcePage={resolvedOriginUrl || article.originUrl}
                   suppressResourceFab={speedReadOpen}
@@ -1923,7 +1933,8 @@ export function ReaderScreen({
                     enabled={loadState === 'ready' && translationState !== 'loading'}
                     fallbackTitle={displayedTitle}
                     sourcePage={resolvedOriginUrl || article.originUrl}
-                    deferLoad={!autoLoadMedia}
+                    deferLoad={!autoLoadMedia || imageLoading === 'none'}
+                    showThumbnail={imageLoading === 'auto'}
                     unlockedUrls={unlockedSet}
                     onUnlocked={onUnlockedMedia}
                     fullscreenHandleRef={videoFullscreenRef}
@@ -2214,7 +2225,7 @@ export function ReaderScreen({
         </div>
       )}
 
-      {lightbox && (
+      {imageLoading !== 'none' && lightbox && (
         <ImageLightbox
           {...lightbox.items[lightbox.index]}
           items={lightbox.items}

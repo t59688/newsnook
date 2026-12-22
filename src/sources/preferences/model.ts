@@ -130,8 +130,10 @@ export interface Preferences {
    * 仅影响 drawer 变体的信源区；点区头切换。
    */
   sourceSectionCollapsed: boolean
-  /** Android：仅 Wi-Fi 下自动加载阅读页图片和视频；默认 false */
+  /** Android：仅 Wi-Fi 下自动加载正文视频和音频，保留旧键。 */
   wifiOnlyAutoLoadMedia: boolean
+  /** 本机文章图片显示与下载规则。 */
+  articleImageMode: import('../../lib/articleImagePolicy').ArticleImageMode
   /** 当前预设的正文预存策略；关闭仅停止更新，不主动删除已预存正文 */
   prestore: PrestorePrefs
 }
@@ -174,6 +176,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sidebarMode: false,
   sourceSectionCollapsed: false,
   wifiOnlyAutoLoadMedia: false,
+  articleImageMode: 'always',
   prestore: DEFAULT_PRESTORE_PREFS,
 }
 

@@ -20,7 +20,7 @@ import {
 import type { ZhihuAuthor, ZhihuContentSummary, ZhihuEntityKind } from '../types'
 import type { ZhihuContentDetail } from '../api/decode'
 import { normalizeZhihuContentHtml } from '../content/normalize'
-import { useProgressiveImages } from '../../../hooks/useProgressiveImages'
+import { useArticleImages } from '../../../hooks/useArticleImages'
 import { formatZhihuCount, zhihuEntityLabel } from './ZhihuUiUtils'
 import { ZhihuRemarkBadge } from './ZhihuUserRemark'
 
@@ -279,12 +279,11 @@ export function ZhihuAnswerPeek({
       : '',
     [detail],
   )
-  const normalizedMarkup = useMemo(() => ({ __html: normalizedHtml }), [normalizedHtml])
-  useProgressiveImages(proseRef, normalizedHtml, Boolean(normalizedHtml), {
-    autoLoad: true,
+  const {html: articleHtml} = useArticleImages(proseRef, normalizedHtml, {
     forceNativeFallback: true,
     imageReferer: 'https://www.zhihu.com/',
   })
+  const normalizedMarkup = useMemo(() => ({ __html: articleHtml }), [articleHtml])
   const content = detail ?? item
   return (
     <div className="relative h-full w-full overflow-hidden bg-ink" aria-hidden>

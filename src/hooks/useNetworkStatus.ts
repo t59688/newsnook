@@ -9,8 +9,9 @@ export function useNetworkStatus(): { connectionType: string | null } {
 
   useEffect(() => {
     let cancelled = false
+    let receivedChange = false
     void getConnectionType().then((type) => {
-      if (!cancelled) setConnectionType(type)
+      if (!cancelled && !receivedChange) setConnectionType(type)
     })
 
     if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Network')) {
@@ -21,6 +22,7 @@ export function useNetworkStatus(): { connectionType: string | null } {
 
     let remove: (() => void) | undefined
     void Network.addListener('networkStatusChange', (status) => {
+      receivedChange = true
       if (!cancelled) setConnectionType(status.connectionType ?? null)
     }).then((handle) => {
       if (cancelled) {
@@ -30,7 +32,7 @@ export function useNetworkStatus(): { connectionType: string | null } {
       remove = () => {
         void handle.remove()
       }
-    })
+    }).catch(() => undefined)
 
     return () => {
       cancelled = true

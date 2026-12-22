@@ -6,7 +6,6 @@
 
 import { Capacitor } from '@capacitor/core'
 
-import { hydrateNativeTunnelImages } from '../../features/proxy/hydrateImages'
 import { currentProxyRuntime } from '../../features/proxy/runtime'
 import { resolveProxyTransport } from '../../features/proxy/transport'
 import { getRuntimeProxyPrefs } from '../http'
@@ -52,8 +51,9 @@ async function prepareHtml(html: string, baseUrl: string): Promise<string> {
     proxyImages: !Capacitor.isNativePlatform(),
     transformUrl: imageUrlTransform,
   })
-  const sanitized = sanitizeArticleHtml(normalized)
-  return hydrateNativeTunnelImages(sanitized)
+  // Extraction and offline storage only carry sanitized text and media URLs.
+  // Actual article images are requested exclusively by the presentation layer.
+  return sanitizeArticleHtml(normalized)
 }
 
 export async function absolutizeHtml(html: string, baseUrl: string): Promise<string> {

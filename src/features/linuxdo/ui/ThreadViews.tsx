@@ -7,7 +7,7 @@ import { ContextActionMenu } from '../../../components/ContextActionMenu'
 import { ConfirmDialog, OptionPickerDialog } from '../../../components/ConfirmDialog'
 import type { Point } from '../../../lib/contextActions'
 import { log } from '../../../lib/logger'
-import { useProgressiveImages } from '../../../hooks/useProgressiveImages'
+import { useArticleImages } from '../../../hooks/useArticleImages'
 import {
   linuxDoApi,
   linuxDoDiscovery,
@@ -81,16 +81,15 @@ function LinuxDoPostBody({ html, onClick }: { html: string; onClick: (event: Rea
   // React compares dangerouslySetInnerHTML by object identity. A fresh { __html }
   // on every read-state/notification render rewrites innerHTML and restarts embedded
   // iframes (Bilibili, YouTube, etc.) even when the post HTML has not changed.
-  const stableHtml = useMemo(() => ({ __html: html }), [html])
-  useEffect(() => {
-    const root = rootRef.current
-    return root ? installLinuxDoEmbeddedVideoFullscreen(root) : undefined
-  }, [html])
-  useProgressiveImages(rootRef, html, Boolean(html), {
-    autoLoad: true,
+  const {html: articleHtml} = useArticleImages(rootRef, html, {
     forceNativeFallback: true,
     imageReferer: 'https://linux.do/',
   })
+  const stableHtml = useMemo(() => ({ __html: articleHtml }), [articleHtml])
+  useEffect(() => {
+    const root = rootRef.current
+    return root ? installLinuxDoEmbeddedVideoFullscreen(root) : undefined
+  }, [articleHtml])
 
   useEffect(() => {
     const root = rootRef.current
@@ -141,7 +140,7 @@ function LinuxDoPostBody({ html, onClick }: { html: string; onClick: (event: Rea
       header.appendChild(copyBtn)
       pre.parentElement?.insertBefore(header, pre)
     })
-  }, [html])
+  }, [articleHtml])
 
   return (
     <div

@@ -1,4 +1,5 @@
 import { parseHTML } from 'linkedom'
+import type { ArticleImageLoading } from './articleImagePolicy'
 
 import { DEFERRED_SRC_ATTR, DEFERRED_POSTER_ATTR, deferredHostLabel, applyDeferredHostPhase, type DeferredHostPhase } from './deferredMediaState'
 export * from './deferredMediaState'
@@ -31,14 +32,18 @@ function deferImage(
   unlocked: ReadonlySet<string>,
   phases: ReadonlyMap<string, DeferredHostPhase>,
   playableSrcByUrl: ReadonlyMap<string, string>,
+  articlePolicy = false,
 ): void {
-  if (isBadge(img) || isRelatedCover(img)) return
-  const src = img.getAttribute('src')
+  if (!articlePolicy && (isBadge(img) || isRelatedCover(img))) return
+  const picture = articlePolicy ? img.closest('picture') : null
+  const src = articlePolicy ? articleImageUrl(img, picture) : img.getAttribute('src')
   if (!src || src.startsWith('data:') || src.startsWith('blob:')) return
+  if (picture) picture.replaceWith(img)
+  if (articlePolicy) img.removeAttribute('srcset')
   if (unlocked.has(src)) {
     const playable = playableSrcByUrl.get(src)
-    if (playable && playable !== src) {
-      img.setAttribute('src', playable)
+    if (articlePolicy || (playable && playable !== src)) {
+      img.setAttribute('src', playable || src)
       img.removeAttribute('srcset')
     }
     return
@@ -98,5 +103,104 @@ export function deferMediaInHtml(
   }
   for (const video of Array.from(root.querySelectorAll('video'))) deferVideo(video, unlockedUrls)
   for (const audio of Array.from(root.querySelectorAll('audio'))) deferAudio(audio, unlockedUrls)
+  return root.innerHTML
+}
+
+function firstNetworkSrcset(raw: string | null): string | null {
+  if (!raw) return null
+  // An image URL can contain commas. The descriptor begins at whitespace.
+  return raw.trim().match(/^(https?:\/\/[^\s]+)/i)?.[1]?.replace(/,$/, '') ?? null
+}
+
+function articleImageUrl(img: Element, picture = img.closest('picture')): string | null {
+  return img.getAttribute('src') || firstNetworkSrcset(img.getAttribute('srcset')) ||
+    firstNetworkSrcset(picture?.querySelector('source[srcset]')?.getAttribute('srcset') ?? null)
+}
+
+type ArticleMediaPresentation = {
+  images: ArticleImageLoading
+  autoLoadAv: boolean
+  unlockedUrls?: ReadonlySet<string>
+  phases?: ReadonlyMap<string, DeferredHostPhase>
+  playableSrcByUrl?: ReadonlyMap<string, string>
+  requiresNativeImage?: (url: string) => boolean
+}
+
+function replaceWithImageDescription(element: Element, alt: string | null): void {
+  if (!alt?.trim() || element.closest('figure')?.querySelector('figcaption')?.textContent?.trim() === alt.trim()) {
+    element.remove()
+    return
+  }
+  const text = element.ownerDocument.createElement('span')
+  text.className = 'reader-image-alternative'
+  text.textContent = alt.trim()
+  element.replaceWith(text)
+}
+
+function removeArticleImageRequests(root: Element): void {
+  for (const picture of Array.from(root.querySelectorAll('picture'))) {
+    replaceWithImageDescription(picture, picture.querySelector('img')?.getAttribute('alt') ?? null)
+  }
+  for (const img of Array.from(root.querySelectorAll('img, input[type=image]'))) {
+    replaceWithImageDescription(img, img.getAttribute('alt'))
+  }
+  removeAutomaticImagePaint(root)
+}
+
+function removeAutomaticImagePaint(root: Element): void {
+  for (const iframe of Array.from(root.querySelectorAll('iframe[src]'))) {
+    // Embedded sites can load their own images independently of the article DOM.
+    const url = iframe.getAttribute('src')
+    if (!url || !/^https?:/i.test(url)) {
+      iframe.remove()
+      continue
+    }
+    const link = iframe.ownerDocument.createElement('a')
+    link.setAttribute('href', url)
+    link.textContent = '打开嵌入内容'
+    iframe.replaceWith(link)
+  }
+  for (const element of Array.from(root.querySelectorAll('image, svg use'))) {
+    const target = element.getAttribute('href') ?? element.getAttribute('xlink:href')
+    if (element.localName === 'image' || !target?.startsWith('#')) element.remove()
+  }
+  for (const element of Array.from(root.querySelectorAll('[poster], [data-deferred-poster], [background], [style]'))) {
+    element.removeAttribute('poster')
+    element.removeAttribute(DEFERRED_POSTER_ATTR)
+    element.removeAttribute('background')
+    if (/(?:\burl\s*\(|image-set\s*\(|\\)/i.test(element.getAttribute('style') || '')) element.removeAttribute('style')
+  }
+}
+
+/** Transform only the rendered document; never mutate the canonical/cache HTML. */
+export function prepareArticleMediaHtml(html: string, options: ArticleMediaPresentation): string {
+  const {
+    images, autoLoadAv, unlockedUrls = new Set<string>(), phases = new Map(),
+    playableSrcByUrl = new Map(), requiresNativeImage,
+  } = options
+  if (!html || (images === 'auto' && autoLoadAv && !requiresNativeImage)) return html
+  const { document } = parseHTML(`<div id="newsnook-defer">${html}</div>`)
+  const root = document.getElementById('newsnook-defer')
+  if (!root) return html
+
+  if (images === 'none') {
+    removeArticleImageRequests(root)
+  } else {
+    for (const img of Array.from(root.querySelectorAll('img'))) {
+      const url = articleImageUrl(img)
+      if (images === 'tap' || (url && requiresNativeImage?.(url))) {
+        deferImage(img, unlockedUrls, phases, playableSrcByUrl, true)
+      }
+    }
+    // A publisher may use a picture with no usable img fallback.
+    if (images === 'tap') {
+      removeAutomaticImagePaint(root)
+      for (const source of Array.from(root.querySelectorAll('picture source[srcset]'))) source.removeAttribute('srcset')
+    }
+  }
+  if (!autoLoadAv) {
+    for (const video of Array.from(root.querySelectorAll('video'))) deferVideo(video, unlockedUrls)
+    for (const audio of Array.from(root.querySelectorAll('audio'))) deferAudio(audio, unlockedUrls)
+  }
   return root.innerHTML
 }

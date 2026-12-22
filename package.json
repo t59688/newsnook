@@ -136,6 +136,7 @@
     "test:settings-plain": "npx tsx scripts/settings-section-plain.test.ts",
     "test:logger": "npx tsx scripts/logger.test.ts",
     "test:wifi-media": "npx tsx scripts/wifi-only-media.test.ts",
+    "test:article-images": "node --import tsx scripts/article-image-policy.test.ts",
     "test:reader-font-pinch": "npx tsx scripts/reader-font-pinch.test.ts",
     "test:reading-history": "npx tsx scripts/reading-history.test.ts",
     "test:reading-history-ui": "npx tsx scripts/reading-history-ui.test.tsx && npx tsx scripts/reading-history-interactions.test.tsx",

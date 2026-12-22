@@ -193,7 +193,11 @@ export async function resolveArticleBody(
   signal?: AbortSignal,
   extraSources?: NewsSource[],
   onMediaResolved?: MediaResolvedHandler,
-  { directPublisherOnly = false }: { directPublisherOnly?: boolean } = {},
+  { directPublisherOnly = false, runtimeMedia = true }: {
+    directPublisherOnly?: boolean
+    /** Offline preparation and text-only reading must not start a hidden publisher WebView. */
+    runtimeMedia?: boolean
+  } = {},
 ): Promise<ResolvedBody> {
   // The list cache keeps a lightweight completeness signal, not full HTML.
   // Rehydrate only complete/legacy generic feeds when their body is absent.
@@ -221,7 +225,7 @@ export async function resolveArticleBody(
       const mediaOptions = {
         pageUrl: article.originUrl,
         html: availableFeedHtml,
-        runtime: true,
+        runtime: runtimeMedia,
         timeoutMs: 6000,
         signal,
       } as const
@@ -356,7 +360,7 @@ export async function resolveArticleBody(
             {
               pageUrl: article.originUrl,
               html: pageHtml,
-              runtime: true,
+              runtime: runtimeMedia,
               // 视频页需要完整加载播放器并触发媒体请求；预告片后才出正片时 9s 不够
               timeoutMs: 12000,
               signal,
@@ -381,7 +385,7 @@ export async function resolveArticleBody(
     const descriptor = await discoverMediaDescriptor({
       pageUrl: article.originUrl,
       html: pageHtml,
-      runtime: true,
+      runtime: runtimeMedia,
       timeoutMs: 12000,
       signal,
     }).catch(() => null)
@@ -507,7 +511,7 @@ export async function resolveArticleBody(
         ? { contentHtml: `<p>${escapeHtml(article.summary || article.title)}</p>`, bodySource: 'video', resolvedOriginUrl: pageUrl }
         : { ...buildVideoBody(videoArticle), resolvedOriginUrl: pageUrl }
       const result = await withRelatedFromPage(base, pageHtml, pageUrl, videoArticle, extraSources, signal)
-      if (!ownedSurface) scheduleMediaDiscovery({ pageUrl, html: pageHtml, runtime: true, signal }, result, article.title, article.image, onMediaResolved)
+      if (!ownedSurface) scheduleMediaDiscovery({ pageUrl, html: pageHtml, runtime: runtimeMedia, signal }, result, article.title, article.image, onMediaResolved)
       return result
     }
     let extracted = await extractWithReadability(pageHtml, pageUrl)
@@ -522,12 +526,13 @@ export async function resolveArticleBody(
       return withRelatedFromPage({ ...extracted, resolvedOriginUrl }, pageHtml, pageUrl, article, extraSources, signal)
     }
     if (!/<video\b/i.test(extracted.contentHtml)) {
-      const mayContainMedia = isLikelyVideoPageUrl(pageUrl) || /<(?:video|source|iframe)\b|VideoObject|\.m3u8(?:[?"'])|\.mpd(?:[?"'])|\.mp4(?:[?"'])/i.test(pageHtml)
+      // A responsive picture also contains <source>; it is not evidence of a player.
+      const mayContainMedia = isLikelyVideoPageUrl(pageUrl) || /<(?:video|iframe)\b|VideoObject|\.m3u8(?:[?"'])|\.mpd(?:[?"'])|\.mp4(?:[?"'])/i.test(pageHtml)
       if (mayContainMedia) {
         const options = {
           pageUrl,
           html: pageHtml,
-          runtime: true,
+          runtime: runtimeMedia,
           timeoutMs: 4500,
           signal,
         } as const

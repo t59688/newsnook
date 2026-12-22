@@ -68,19 +68,23 @@ export function useProgressiveImages(
   const forceNativeFallback = options?.forceNativeFallback === true
   const imageReferer = options?.imageReferer
   const inflightRef = useRef(new Map<string, () => void>())
+  const wasAuto = useRef(autoLoad)
 
   useEffect(() => {
-    if (enabled) return
+    const switchedToTap = wasAuto.current && !autoLoad
+    wasAuto.current = autoLoad
+    if (enabled && !switchedToTap) return
     const inflight = inflightRef.current
     inflight.forEach((cancel) => cancel())
     inflight.clear()
-  }, [enabled])
+  }, [enabled, autoLoad])
 
   useEffect(() => {
     const root = rootRef.current
     if (!root || !enabled || !html) return
 
     let disposed = false
+    const fallbackController = new AbortController()
     const ownedBlobUrls = new Set<string>()
     const retryStates = new WeakMap<HTMLImageElement, ImageRetryState>()
 
@@ -159,6 +163,8 @@ export function useProgressiveImages(
         const playable = await resolvePlayableImageSrc(url, {
           forceNative: forceNativeFallback,
           referer: imageReferer,
+          signal: fallbackController.signal,
+          noDirectFallbackFromTunnel: true,
         })
         if (disposed) {
           revokeBlobUrl(playable)
@@ -210,13 +216,17 @@ export function useProgressiveImages(
       }
     }
 
-    const startDeferredLoad = (url: string) => {
-      if (inflightRef.current.has(url)) return
+    const startDeferredLoad = (url: string, automatic: boolean) => {
+      // Direct <img loading=lazy> is managed by the browser. Keep native
+      // fallback/tunnel requests bounded, without delaying a user tap.
+      if (inflightRef.current.has(url) || (automatic && inflightRef.current.size >= 4)) return
 
       let cancelled = false
       let handedOff = false
       let playableHeld: string | undefined
       const probe = new Image()
+      probe.referrerPolicy = 'no-referrer'
+      const controller = new AbortController()
 
       const abandonHeld = () => {
         if (handedOff) return
@@ -226,7 +236,8 @@ export function useProgressiveImages(
 
       const timer = window.setTimeout(() => {
         cancelled = true
-        probe.src = ''
+        controller.abort()
+        probe.removeAttribute('src')
         abandonHeld()
         inflightRef.current.delete(url)
         onDeferredPhase?.(url, 'timeout')
@@ -235,7 +246,8 @@ export function useProgressiveImages(
       const cancel = () => {
         cancelled = true
         window.clearTimeout(timer)
-        probe.src = ''
+        controller.abort()
+        probe.removeAttribute('src')
         abandonHeld()
         inflightRef.current.delete(url)
       }
@@ -257,6 +269,8 @@ export function useProgressiveImages(
       void resolvePlayableImageSrc(url, {
         forceNative: forceNativeFallback,
         referer: imageReferer,
+        signal: controller.signal,
+        noDirectFallbackFromTunnel: true,
       })
         .then((playable) => {
           playableHeld = playable
@@ -312,7 +326,9 @@ export function useProgressiveImages(
       const isDeferred = Boolean(deferredUrl && !img.getAttribute('src'))
 
       if (isDeferred && deferredUrl) {
-        if (autoLoad || host?.classList.contains('is-loading')) startDeferredLoad(deferredUrl)
+        const requested = host?.classList.contains('is-loading') === true
+        const failed = host?.classList.contains('is-failed') || host?.classList.contains('is-timeout')
+        if (requested || (autoLoad && !failed)) startDeferredLoad(deferredUrl, !requested)
         return undefined
       }
 
@@ -345,6 +361,7 @@ export function useProgressiveImages(
 
     return () => {
       disposed = true
+      fallbackController.abort()
       root.removeEventListener('click', onRootActivate, true)
       cleanups.forEach((dispose) => dispose?.())
       ownedBlobUrls.forEach((url) => revokeBlobUrl(url))

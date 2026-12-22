@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 
 import { SettingsSection, SettingsShell } from '../../components/SettingsShell'
+import type { ArticleImageMode } from '../../lib/articleImagePolicy'
 import { ToggleSwitch } from '../../components/ToggleSwitch'
 import { proxyModeLabel, proxyProtocolLabel } from '../../features/proxy/config'
 import { currentProxyRuntime } from '../../features/proxy/runtime'
@@ -24,10 +25,18 @@ import type { ProxyMode, ProxyPrefs, ProxyTestResult } from '../../features/prox
 interface Props {
   prefs: ProxyPrefs
   wifiOnlyAutoLoadMedia: boolean
+  articleImageMode: ArticleImageMode
+  onArticleImageModeChange: (mode: ArticleImageMode) => void
   onChange: (prefs: ProxyPrefs) => void
   onWifiOnlyAutoLoadMediaChange: (enabled: boolean) => void
   onBack: () => void
 }
+
+const ARTICLE_IMAGE_OPTIONS: readonly { mode: ArticleImageMode; label: string; description: string }[] = [
+  { mode: 'always', label: '始终加载', description: '打开文章时自动显示图片' },
+  { mode: 'wifi', label: '仅 Wi-Fi 自动加载', description: '未连 Wi-Fi 或网络类型未知时，点按图片后加载' },
+  { mode: 'never', label: '不加载', description: '在线阅读、稍后读和预存均不下载文章图片' },
+]
 
 const MODES: {
   id: ProxyMode
@@ -58,6 +67,8 @@ const MODES: {
 export function ProxyScreen({
   prefs,
   wifiOnlyAutoLoadMedia,
+  articleImageMode,
+  onArticleImageModeChange,
   onChange,
   onWifiOnlyAutoLoadMediaChange,
   onBack,
@@ -66,6 +77,7 @@ export function ProxyScreen({
   const [testResults, setTestResults] = useState<ProxyTestResult[] | null>(null)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const proxyInputId = useId()
+  const articleImageGroup = useId()
 
   const parsedAddress = useMemo(() => parseProxyAddress(prefs.proxyUrl), [prefs.proxyUrl])
   const runtime = useMemo(() => currentProxyRuntime(), [])
@@ -114,27 +126,44 @@ export function ProxyScreen({
 
   return (
     <SettingsShell title="网络与代理" caption={caption} onBack={onBack}>
-      {Capacitor.isNativePlatform() && (
-        <SettingsSection title="流量">
-          <div className="page-x">
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-haze bg-ink-raised p-4 shadow-[var(--shadow-lift)]">
+      <SettingsSection title="阅读媒体">
+        <div className="page-x space-y-3">
+          <fieldset className="min-w-0 rounded-2xl border border-haze bg-ink-raised px-3 pb-1 shadow-[var(--shadow-lift)]">
+            <legend className="ml-1 px-1.5 text-[13px] font-semibold text-paper">文章图片</legend>
+            <div className="divide-y divide-haze/75">
+              {ARTICLE_IMAGE_OPTIONS.map(({ mode, label, description }) => (
+                <label key={mode} className="relative block cursor-pointer">
+                  <input type="radio" name={articleImageGroup} value={mode} checked={articleImageMode === mode}
+                    aria-label={label} className="peer sr-only" onChange={() => onArticleImageModeChange(mode)} />
+                  <span className="flex min-h-[52px] items-center gap-3 rounded-xl px-2 py-2 transition-colors peer-checked:bg-haze/50 peer-focus-visible:outline-2 peer-focus-visible:outline-cinnabar-fg">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-medium leading-snug text-paper">{label}</span>
+                      <span className="mt-0.5 block text-[12px] leading-snug text-paper-muted">{description}</span>
+                    </span>
+                    <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-full border ${articleImageMode === mode ? 'border-cinnabar-fg bg-cinnabar/15 text-cinnabar-fg' : 'border-paper-faint/60 text-transparent'}`}>
+                      <Check size={13} strokeWidth={2.4} />
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {Capacitor.isNativePlatform() && (
+            <div className="flex min-h-14 items-center justify-between gap-4 rounded-2xl border border-haze bg-ink-raised px-4 py-2.5 shadow-[var(--shadow-lift)]">
               <div className="min-w-0 flex-1">
-                <span className="font-display text-[15px] font-medium text-paper">
-                  仅 Wi-Fi 自动加载图片和视频
-                </span>
-                <p className="mt-1 text-[12px] leading-relaxed text-paper-muted">
-                  移动网络下显示占位，点一下再加载。Wi-Fi 下仍自动加载。
-                </p>
+                <span className="block text-[14px] font-medium text-paper">仅 Wi-Fi 自动加载视频和音频</span>
+                <p className="mt-0.5 text-[12px] leading-snug text-paper-muted">移动网络下点按后加载。</p>
               </div>
               <ToggleSwitch
                 checked={wifiOnlyAutoLoadMedia}
-                label="仅 Wi-Fi 自动加载图片和视频"
+                label="仅 Wi-Fi 自动加载视频和音频"
                 onChange={() => onWifiOnlyAutoLoadMediaChange(!wifiOnlyAutoLoadMedia)}
               />
             </div>
-          </div>
-        </SettingsSection>
-      )}
+          )}
+        </div>
+      </SettingsSection>
 
       <SettingsSection title="工作模式">
         <ul className="divide-y divide-haze border-y border-haze">

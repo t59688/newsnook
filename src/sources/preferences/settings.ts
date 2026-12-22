@@ -2,6 +2,7 @@
  * 外观与阅读行为 setter：主题/配色、墨水屏、Wi-Fi 媒体、预存、排版与代理。
  */
 
+import type { ArticleImageMode } from '../../lib/articleImagePolicy'
 import { schemeSeedColors, type ResolvedTheme, type ThemeMode, type ThemeScheme } from '../../lib/theme'
 import { DEFAULT_CUSTOM_SCHEME, type CustomSchemeColors } from '../../lib/customScheme'
 import { DEFAULT_PROXY_PREFS, normalizeProxyPrefs } from '../../features/proxy/config'
@@ -67,6 +68,10 @@ export function setSourceSectionCollapsed(
 
 export function setHomeFeedLayout(prefs: Preferences, layout: HomeFeedLayout): Preferences {
   return prefs.homeFeedLayout === layout ? prefs : { ...prefs, homeFeedLayout: layout }
+}
+
+export function setArticleImageMode(prefs: Preferences, mode: ArticleImageMode): Preferences {
+  return prefs.articleImageMode === mode ? prefs : { ...prefs, articleImageMode: mode }
 }
 
 export function setWifiOnlyAutoLoadMedia(prefs: Preferences, enabled: boolean): Preferences {

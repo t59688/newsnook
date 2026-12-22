@@ -33,6 +33,7 @@ import { SyncToast } from './components/SyncToast'
 import { useFeeds } from './hooks/useFeeds'
 import { useIsWide } from './hooks/useMediaQuery'
 import { usePreferences } from './hooks/usePreferences'
+import { ArticleImagePolicyProvider } from './hooks/useArticleImages'
 import { sanitizeForPersistence } from './features/account/secretStore'
 import { saveSubscriptionState } from './lib/storage'
 import { usePresets } from './hooks/usePresets'
@@ -152,6 +153,7 @@ import {
   setSidebarMode,
   setSourceSectionCollapsed,
   setWifiOnlyAutoLoadMedia,
+  setArticleImageMode,
   selectThemeScheme,
   setCustomSchemeColors,
   setThemeMode,
@@ -300,7 +302,7 @@ function drainBodyPrefetchQueue(): void {
         // Defer all of that until an actual offline-body prefetch is requested.
         const { resolveArticleBody } = await import('./lib/resolveBody')
         if (task.signal.aborted || !task.shouldPin()) return
-        const resolved = await resolveArticleBody(task.article, task.signal, task.extraSources)
+        const resolved = await resolveArticleBody(task.article, task.signal, task.extraSources, undefined, { runtimeMedia: false })
         if (task.signal.aborted || !task.shouldPin()) return
         if (resolved.bodySource === 'video') return
         const previewArticle = withArticlePreviewImage(task.article, resolved.contentHtml, resolved.image)
@@ -1655,6 +1657,8 @@ export default function App() {
         <ProxyScreen
           prefs={prefs.proxy}
           wifiOnlyAutoLoadMedia={Boolean(prefs.wifiOnlyAutoLoadMedia)}
+          articleImageMode={prefs.articleImageMode}
+          onArticleImageModeChange={(mode) => update((prev) => setArticleImageMode(prev, mode))}
           onChange={(proxy) => update((prev) => ({ ...prev, proxy }))}
           onWifiOnlyAutoLoadMediaChange={(enabled) =>
             update((prev) => setWifiOnlyAutoLoadMedia(prev, enabled))
@@ -2285,6 +2289,7 @@ export default function App() {
     <NavDrawerOpenContext.Provider
       value={sidebarChrome && !activeSiteId ? openNavDrawerFromChrome : null}
     >
+    <ArticleImagePolicyProvider mode={prefs.articleImageMode}>
     <AppShell statusBarSurface={statusBarSurface}>
       <BrowserLauncher onVisibilityChange={setBrowserOpen} />
       <div className="flex h-full w-full flex-row overflow-hidden">
@@ -2441,6 +2446,7 @@ export default function App() {
             customSources={prefs.customSources}
             einkMode={Boolean(prefs.einkMode)}
             wifiOnlyAutoLoadMedia={Boolean(prefs.wifiOnlyAutoLoadMedia)}
+            articleImageMode={prefs.articleImageMode}
             fontScale={prefs.typography.fontScale}
             onTypographyChange={(patch) => update((prev) => updateTypography(prev, patch))}
             onOpenSettings={() => {
@@ -2562,6 +2568,7 @@ export default function App() {
         onCancel={appUpdate.onDismissFlavorError}
       />
     </AppShell>
+    </ArticleImagePolicyProvider>
     </NavDrawerOpenContext.Provider>
   )
 }

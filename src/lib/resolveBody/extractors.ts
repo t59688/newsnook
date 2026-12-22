@@ -392,6 +392,20 @@ export async function extractWithReadability(
   }
 
   const { Readability } = await import('@mozilla/readability')
+  // linkedom otherwise inherits the application's location (https://localhost
+  // on Android). Readability resolves relative media before we normalize it.
+  const rawBase = document.querySelector('base[href]')?.getAttribute('href')
+  let publisherBase = pageUrl
+  if (rawBase) {
+    try {
+      const candidate = new URL(rawBase, pageUrl)
+      if (candidate.protocol === 'http:' || candidate.protocol === 'https:') publisherBase = candidate.href
+    } catch { /* a malformed publisher base must not replace the page URL */ }
+  }
+  Object.defineProperties(document, {
+    baseURI: { value: publisherBase },
+    documentURI: { value: pageUrl },
+  })
   removeEmbedChrome(document as unknown as Document)
   const reader = new Readability(document as unknown as Document, {
     charThreshold: 80,
@@ -436,7 +450,7 @@ export async function extractWithReadability(
     ? `${embeds}${article.content}`
     : article.content
 
-  const absolute = await absolutizeHtml(merged, pageUrl)
+  const absolute = await absolutizeHtml(merged, publisherBase)
   if (stripTags(absolute).length < 80 || isSoftNotFoundHtml(absolute)) {
     const fallback = await extractMainContentFallback(
       pageHtml,
@@ -449,7 +463,7 @@ export async function extractWithReadability(
   }
   return {
     contentHtml: absolute,
-    image: firstImageIn(merged, pageUrl),
+    image: firstImageIn(merged, publisherBase),
     title: article.title || undefined,
     bodySource: 'readability',
   }

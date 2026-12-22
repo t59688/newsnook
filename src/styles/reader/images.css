@@ -44,3 +44,7 @@
   background: #000;
 }
 
+.reader-prose .reader-image-alternative {
+  color: var(--color-paper-muted);
+  font-size: 0.88em;
+}

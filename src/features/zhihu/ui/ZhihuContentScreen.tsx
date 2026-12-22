@@ -27,7 +27,7 @@ import { InlineArticleVideos } from '../../../components/InlineArticleVideos'
 import { InlineYoutubeEmbeds } from '../../../components/InlineYoutubeEmbeds'
 import { InlineVideoPages } from '../../../components/InlineVideoPages'
 import type { MediaDescriptor } from '../../mediaSniffer/types'
-import { useProgressiveImages } from '../../../hooks/useProgressiveImages'
+import { useArticleImages } from '../../../hooks/useArticleImages'
 import { useReaderFontPinch } from '../../../hooks/useReaderFontPinch'
 import { useReducedMotion } from '../../../hooks/useReducedMotion'
 import { useSpeedRead } from '../../speedRead/useSpeedRead'
@@ -370,7 +370,12 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
   // dangerouslySetInnerHTML 对象会重新写 innerHTML，即便 __html 字符串没变；回答页
   // 的点赞数、上下回答等任意状态更新都会因此抹掉播放器宿主。保持对象引用稳定，
   // 只有 normalizedHtml 真正变化时才允许 React 重建正文 DOM。
-  const normalizedHtmlMarkup = useMemo(() => ({ __html: normalizedHtml }), [normalizedHtml])
+  const {html: articleHtml, imageLoading} = useArticleImages(proseRef, normalizedHtml, {
+    forceNativeFallback: true,
+    imageReferer: 'https://www.zhihu.com/',
+    stageYoutube: true,
+  })
+  const normalizedHtmlMarkup = useMemo(() => ({ __html: articleHtml }), [articleHtml])
   const speedReadDocument = useMemo(() => {
     if (!detail || detail.ref.kind !== refValue.kind || detail.ref.id !== refValue.id) return null
     if (!['answer', 'article', 'pin'].includes(refValue.kind) || !normalizedHtml.trim()) return null
@@ -416,14 +421,6 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
       relatedUrls: playback.urls,
     }
   }, [contentId, contentKind, contentService])
-
-  // 与 NewsNook Reader 共用同一套图片代理、占位、渐显和失败处理。
-  // 知乎图片直连失败时允许走原生字节通道 + Referer 自动补救，并保留点按重试。
-  useProgressiveImages(proseRef, normalizedHtml, Boolean(normalizedHtml), {
-    autoLoad: true,
-    forceNativeFallback: true,
-    imageReferer: 'https://www.zhihu.com/',
-  })
 
   useEffect(() => {
     setLightbox(null)
@@ -1036,22 +1033,24 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
               />
               <InlineArticleVideos
                 rootRef={proseRef}
-                html={normalizedHtml}
-                enabled={Boolean(normalizedHtml)}
+                html={articleHtml}
+                enabled={Boolean(articleHtml)}
                 fallbackTitle={detail.title}
                 sourcePage={detail.url}
               />
               <InlineYoutubeEmbeds
                 rootRef={proseRef}
-                html={normalizedHtml}
-                enabled={Boolean(normalizedHtml)}
+                html={articleHtml}
+                enabled={Boolean(articleHtml)}
+                showThumbnail={imageLoading === 'auto'}
+                deferLoad={imageLoading === 'none'}
                 fallbackTitle={detail.title}
                 sourcePage={detail.url}
               />
               <InlineVideoPages
                 rootRef={proseRef}
-                html={normalizedHtml}
-                enabled={Boolean(normalizedHtml)}
+                html={articleHtml}
+                enabled={Boolean(articleHtml)}
                 fallbackTitle={detail.title}
                 sourcePage={detail.url}
                 resolveDirect={resolveInlineVideo}

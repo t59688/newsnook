@@ -506,7 +506,7 @@ GET /a/<token>/og.png[?src=<上游首图>]   ← 卡片首图的同域端点（�
 |---|---|
 | 订阅源、分类、排序、启停 | 文章正文、列表/正文缓存 |
 | 适合跨设备的应用设置、场景预设 | 稍后读、已读、阅读历史、阅读位置 |
-| 用户 Secret（第三方 AI Key、代理凭据等） | 设备本地项（如 `einkMode`、`wifiOnlyAutoLoadMedia`、`prestore`） |
+| 用户 Secret（第三方 AI Key、代理凭据等） | 设备本地项（如 `einkMode`、`articleImageMode`、`wifiOnlyAutoLoadMedia`、`prestore`） |
 
 **协议要点**：结构化记录 + 每用户单调 `revision` + Outbox + Tombstone；不采用整包 JSON 覆盖、CRDT、Event Sourcing、WebSocket。实体 id 复用现有 source/category/setting key，不为同步另造 UUID 映射。
 
