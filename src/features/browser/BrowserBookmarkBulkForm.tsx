@@ -33,7 +33,7 @@ export function BrowserBookmarkBulkForm({ library, value, onChange, onSave }: Pr
       value={value} rows={4} spellCheck={false} autoCapitalize="off" autoCorrect="off"
       placeholder={'news.example.com\nhttps://books.example.com'}
       onChange={event => onChange(event.currentTarget.value)} />
-    <p id={inputId + '-help'} className="browser-bookmark-field-hint">每行一条，也可用逗号分隔。未填写协议的网址默认使用 HTTPS。</p>
+    <p id={inputId + '-help'} className="browser-bookmark-field-hint">支持换行、逗号、分号、顿号、竖线，也可直接粘贴连续的 http(s) 网址。未填写协议的网址默认使用 HTTPS。</p>
     {tooLong && <p className="browser-bookmark-bulk-error" role="alert">粘贴内容太长，请分几次添加。</p>}
     {items.length > 0 && <section className="browser-bookmark-preview" aria-label="待添加书签">
       <div className="browser-bookmark-preview-head">

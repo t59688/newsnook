@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
-  Bookmark, Check, CheckSquare, ChevronRight, Folder, FolderInput,
+  Bookmark, Check, CheckSquare, ChevronRight, Folder, FolderInput, FolderTree,
   ClipboardList, FolderPlus, ListChecks, MoreHorizontal, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, X,
 } from 'lucide-react'
 import {
@@ -17,6 +17,11 @@ import {
 
 import { BrowserBookmarkBulkForm } from './BrowserBookmarkBulkForm'
 import { parseBookmarkAddress } from './browserBookmarkInput'
+import {
+  applyBookmarkOrganization,
+  planBookmarkOrganization,
+  type BookmarkOrganizeMode,
+} from './browserBookmarkOrganize'
 import { readBookmarkTitle, refreshBookmarkTitles } from './browserBookmarkTitles'
 
 type Confirm = {title:string; message:string; actionLabel?:string; confirm:()=>boolean; successMessage?:string}
@@ -28,6 +33,7 @@ type Dialog =
   | {type:'edit-bookmark'; url:string}
   | {type:'move-bookmarks'; urls:string[]}
   | {type:'library-actions'}
+  | {type:'organize'}
   | {type:'folder-actions'; id:string}
   | {type:'bookmark-actions'; url:string}
 
@@ -87,6 +93,9 @@ function BookmarkCollection({
   const [formError, setFormError] = useState('')
   const [bulk, setBulk] = useState(false)
   const [bulkText, setBulkText] = useState('')
+  const [organizeMode, setOrganizeMode] = useState<BookmarkOrganizeMode>('site')
+  const [organizeOnlyRoot, setOrganizeOnlyRoot] = useState(true)
+  const [organizeMinTwo, setOrganizeMinTwo] = useState(true)
   const [success, setSuccess] = useState('')
   const [titleProgress, setTitleProgress] = useState<{ done: number; total: number } | null>(null)
   const [titleReceipt, setTitleReceipt] = useState<{ text: string; error?: boolean } | null>(null)
@@ -113,6 +122,15 @@ function BookmarkCollection({
   const currentCount = hasQuery ? visibleBookmarks.length : currentFolder ? (counts.get(currentFolder) ?? 0) : library.bookmarks.length
   const destination = path.length ? path.map(folder => folder.name).join(' / ') : isPrivate ? '隐私书签根目录' : '书签根目录'
   const selectedSet = useMemo(() => new Set(selected), [selected])
+  const organizePlan = useMemo(() => {
+    if (dialog?.type !== 'organize') return null
+    return planBookmarkOrganization(library, {
+      mode: organizeMode,
+      parentId: currentFolder,
+      onlyCurrentFolder: organizeOnlyRoot,
+      minGroupSize: organizeMode === 'site' ? (organizeMinTwo ? 2 : 1) : 1,
+    })
+  }, [dialog?.type, library, organizeMode, currentFolder, organizeOnlyRoot, organizeMinTwo])
 
   useEffect(() => { setSelected([]); setSelecting(false) }, [query, currentFolder])
   useEffect(() => {
@@ -140,6 +158,7 @@ function BookmarkCollection({
     setFormError('')
     setSuccess('')
     if (next.type === 'new-bookmark') { setBulk(false); setBulkText('') }
+    if (next.type === 'organize') { setOrganizeMode('site'); setOrganizeOnlyRoot(true); setOrganizeMinTwo(true) }
     setDialog(next)
     if (next.type === 'rename-folder' || next.type === 'folder-actions') {
       setName(folderById.get(next.id)?.name ?? '')
@@ -402,6 +421,7 @@ function BookmarkCollection({
     {dialog && <BrowserSheet title={dialog.type === 'new-folder'?'新建文件夹':dialog.type === 'rename-folder'?'重命名文件夹':
       dialog.type === 'new-bookmark'?'新建书签':dialog.type === 'edit-bookmark'?'编辑书签':
       dialog.type === 'move-folder'?'移动文件夹':dialog.type === 'move-bookmarks'?'移动书签':
+      dialog.type === 'organize'?'自动整理':
       dialog.type === 'library-actions'?'书签管理':'更多操作'} onClose={()=>setDialog(null)}>
       {formError && <BrowserStatusBanner error>{formError}</BrowserStatusBanner>}
       {dialog.type === 'new-bookmark' && <>
@@ -426,6 +446,63 @@ function BookmarkCollection({
           </>}
           <button type="submit" className="browser-action-button browser-action-primary">保存</button>
         </form>}
+      {dialog.type === 'organize' && organizePlan && <div className="browser-bookmark-organize">
+        <div className="browser-bookmark-modes" role="group" aria-label="整理方式">
+          <button type="button" aria-pressed={organizeMode === 'site'} onClick={() => setOrganizeMode('site')}>按网站归类</button>
+          <button type="button" aria-pressed={organizeMode === 'category'} onClick={() => setOrganizeMode('category')}>按类型归类</button>
+        </div>
+        <div className="browser-bookmark-organize-options">
+          <label className="browser-bookmark-option-row">
+            <span>
+              <strong>{currentFolder ? '仅整理当前文件夹' : '仅整理根目录书签'}</strong>
+              <small>保留已有子文件夹中的分类结构</small>
+            </span>
+            <input type="checkbox" checked={organizeOnlyRoot} onChange={event => setOrganizeOnlyRoot(event.currentTarget.checked)}/>
+          </label>
+          {organizeMode === 'site' && <label className="browser-bookmark-option-row">
+            <span>
+              <strong>仅合并 2 条及以上同站</strong>
+              <small>避免为单个书签新建过多文件夹</small>
+            </span>
+            <input type="checkbox" checked={organizeMinTwo} onChange={event => setOrganizeMinTwo(event.currentTarget.checked)}/>
+          </label>}
+        </div>
+        <section className="browser-bookmark-preview browser-bookmark-organize-preview" aria-label="整理预览">
+          <div className="browser-bookmark-preview-head">
+            <FolderTree size={15} aria-hidden="true"/>
+            <strong>整理预览</strong>
+            <span role="status">
+              {organizePlan.movedCount > 0
+                ? `${organizePlan.movedCount} 条 → ${organizePlan.groups.length} 个文件夹`
+                : '暂无可整理项'}
+            </span>
+          </div>
+          {organizePlan.groups.length > 0 ? <ul>
+            {organizePlan.groups.map(group => <li key={group.folderName} className="browser-bookmark-organize-row">
+              <Folder size={14} aria-hidden="true"/>
+              <span title={group.folderName}>{group.folderName}</span>
+              <em className={group.isNew ? 'is-new' : ''}>{group.isNew ? '新建' : '已有'}</em>
+              <small>{group.urls.length} 条</small>
+            </li>)}
+          </ul> : <p className="browser-bookmark-organize-empty">
+            {organizeMode === 'site' && organizeMinTwo
+              ? '当前范围内没有 2 条及以上同网站的书签，可尝试取消该限制或切换为「按类型归类」。'
+              : '当前范围内的书签已在对应文件夹中，或暂未匹配到内置类型规则。'}
+          </p>}
+        </section>
+        <button type="button" className="browser-action-button browser-action-primary browser-bookmark-organize-submit"
+          disabled={organizePlan.movedCount === 0}
+          onClick={() => {
+            const next = applyBookmarkOrganization(library, organizePlan, currentFolder)
+            if (next === library) return
+            commit(next, () => {
+              setSuccess(`已整理 ${organizePlan.movedCount} 条书签到 ${organizePlan.groups.length} 个文件夹` +
+                (organizePlan.newFolderCount > 0 ? `（新建 ${organizePlan.newFolderCount} 个）` : ''))
+            })
+          }}>
+          {organizePlan.movedCount > 0 ? `应用整理（${organizePlan.movedCount} 条）` : '应用整理'}
+        </button>
+      </div>}
       {dialog.type === 'library-actions' && <>
         <div className="browser-bookmark-sheet-summary">
           <span className="browser-bookmark-summary-icon"><Bookmark size={16} strokeWidth={1.8} aria-hidden="true"/></span>
@@ -435,6 +512,14 @@ function BookmarkCollection({
           </div>
         </div>
         <div className="browser-bookmark-action-list">
+          <button type="button" aria-label="自动整理" onClick={() => openDialog({ type: 'organize' })}>
+            <span className="browser-bookmark-action-icon is-accent"><FolderTree size={15} strokeWidth={1.9}/></span>
+            <span className="browser-bookmark-action-copy">
+              <strong>自动整理</strong>
+              <small>按网站域名或类型归类到文件夹</small>
+            </span>
+            <ChevronRight size={15} className="browser-bookmark-action-arrow" aria-hidden="true"/>
+          </button>
           <button type="button" aria-label="刷新全部标题" disabled={Boolean(titleProgress)} onClick={() => askTitleRefresh(library.bookmarks.map(item => item.url), true)}>
             <span className="browser-bookmark-action-icon"><RefreshCw size={15} strokeWidth={1.9}/></span>
             <span className="browser-bookmark-action-copy">

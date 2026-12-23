@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
 import { InkVideoPlayer, type InkVideoPlayerControlHandle } from '../../components/InkVideoPlayer'
+import { acquireNativeChromeTheme } from '../../lib/nativeChrome'
 import { mediaResourceFormatLabel, mediaResourceTitle } from '../mediaSniffer/presentation'
 import type { MediaResourceDescriptor } from '../mediaSniffer/types'
 import { browserResourceTracks } from './browserMedia'
@@ -79,6 +80,8 @@ export function BrowserMediaPlayerPage({
   const [copied, setCopied] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const copiedTimer = useRef<number | null>(null)
+
+  useEffect(() => acquireNativeChromeTheme('dark'), [])
 
   useEffect(() => {
     return () => {
@@ -203,7 +206,6 @@ export function BrowserMediaPlayerPage({
             frameless
             controlRef={controlRef}
             mediaPageHost={false}
-            rotateStage
             overlayContainer={overlayContainer ?? undefined}
             suppressResourceFab
             onPlaybackError={() => onPlaybackError('视频播放失败，请切换其他资源或重试')}
