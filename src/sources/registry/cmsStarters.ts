@@ -24,6 +24,10 @@ export const CMS_STARTER_PRESETS: readonly CmsStarterDefinition[] = [
     'movies-and-tv', '浏览电影、剧集等影视栏目。', '电影 · 剧集'),
   starter('nnyy', '努努影院', '努努影院', 'https://nnyy.in/',
     'movies-and-tv', '浏览电影、剧集和动漫栏目。', '电影 · 剧集 · 动漫'),
+  starter('sunnafh', '新视讯影视', '新视讯', 'https://m.sunnafh.com/',
+    'movies-and-tv', '免费在线播放的高清影视站，涵盖电影、电视剧、综艺与动漫。', '电影 · 剧集 · 综艺'),
+  starter('gimytv', 'GimyTV', 'GimyTV', 'https://gimytv.io/',
+    'movies-and-tv', '在线影视站，提供电影、剧集等栏目的免费播放。', '电影 · 剧集'),
 ]
 
 /** Legacy official-playback identities, kept for existing links but not offered as presets. */

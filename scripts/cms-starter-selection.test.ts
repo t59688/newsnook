@@ -11,6 +11,8 @@ test('only the two selected CMS domains are offered as fresh opt-ins', () => {
   assert.deepEqual(shelf.starters.map(item => [item.domain, item.state]), [
     ['qiyunzl.cn', 'off'],
     ['nnyy.in', 'off'],
+    ['m.sunnafh.com', 'off'],
+    ['gimytv.io', 'off'],
   ])
   assert.deepEqual(shelf.sources, [])
   const stored = local()
