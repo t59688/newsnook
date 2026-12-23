@@ -274,7 +274,7 @@ try {
     assert.equal(await focused(), '搜索或输入网址', 'Opening search retains input focus under StrictMode')
     await key('Tab', true)
     assert.equal(await inside(searchDialog), true, 'Shift+Tab from search cannot reach covered browser controls')
-    assert.equal(await focused(), '填入网址 example.org')
+    assert.equal(await focused(), 'Google', 'reverse Tab wraps to the active search provider')
     await key('Tab')
     assert.equal(await focused(), '搜索或输入网址', 'Tab wraps from the last search action to its input')
     await evaluate('document.querySelector(' + JSON.stringify(toolbarMenu) + ').focus()')

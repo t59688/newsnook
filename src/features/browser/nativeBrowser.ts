@@ -61,6 +61,7 @@ interface NativeBrowser {
   clearFind(): Promise<void>
   clearSiteData(args: {url: string}): Promise<void>
   copyPageAddress(args: {url: string; sensitive: boolean}): Promise<{systemFeedback: boolean}>
+  downloadMedia(args: {url: string; title?: string; headers?: Record<string, string>}): Promise<{downloadId?: number; fileName?: string}>
   scanImages(args: {tabId: number; requestId: string}): Promise<BrowserImageSnapshot>
   loadImage(args: BrowserImageLoadRequest): Promise<BrowserImageData>
   cancelImageRequests(args: BrowserImageCancelRequest): Promise<void>

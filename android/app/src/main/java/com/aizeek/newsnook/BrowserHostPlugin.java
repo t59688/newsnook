@@ -6,6 +6,10 @@ import android.animation.ValueAnimator;
 import android.widget.ImageView;
 import android.app.AlertDialog;
 import android.app.Dialog;
+import android.app.DownloadManager;
+import android.os.Environment;
+import android.webkit.MimeTypeMap;
+import android.webkit.URLUtil;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -703,6 +707,69 @@ public class BrowserHostPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("systemFeedback", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU);
             call.resolve(result);
+        });
+    }
+
+    @PluginMethod public void downloadMedia(PluginCall call) {
+        String url = call.getString("url");
+        if (!isHttpUrl(url) || httpHost(url) == null) {
+            call.reject("仅支持下载 HTTP/HTTPS 视频直链");
+            return;
+        }
+        String rawTitle = call.getString("title", "");
+        JSObject headers = call.getObject("headers");
+        onUi(call, () -> {
+            Context context = getContext();
+            DownloadManager manager = context == null ? null
+                : (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+            if (manager == null) {
+                call.reject("当前设备不支持系统下载");
+                return;
+            }
+            String guessed = URLUtil.guessFileName(url, null, "video/mp4");
+            String safeBase = rawTitle == null ? "" : rawTitle.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", " ").trim();
+            if (safeBase.length() > 64) safeBase = safeBase.substring(0, 64).trim();
+            String ext = "mp4";
+            int dot = guessed.lastIndexOf('.');
+            if (dot >= 0 && dot < guessed.length() - 1) {
+                String candidate = guessed.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+                if (candidate.matches("[a-z0-9]{2,5}")) ext = candidate;
+            }
+            String fileName = safeBase.isEmpty() ? guessed
+                : (safeBase.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext) ? safeBase : safeBase + "." + ext);
+            String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            if (mime == null || !mime.startsWith("video/")) mime = "video/mp4";
+            try {
+                DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+                request.setTitle(fileName);
+                request.setMimeType(mime);
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                try {
+                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+                } catch (SecurityException storageError) {
+                    request.setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName);
+                }
+                if (headers != null) {
+                    java.util.Set<String> allowed = new java.util.HashSet<>(
+                        java.util.Arrays.asList("referer", "origin", "user-agent", "accept", "accept-language", "cookie")
+                    );
+                    java.util.Iterator<String> keys = headers.keys();
+                    while (keys.hasNext()) {
+                        String key = keys.next();
+                        if (key == null || !allowed.contains(key.toLowerCase(java.util.Locale.ROOT))) continue;
+                        String value = headers.getString(key, "");
+                        if (value == null || value.trim().isEmpty()) continue;
+                        request.addRequestHeader(key, value.trim());
+                    }
+                }
+                long downloadId = manager.enqueue(request);
+                JSObject result = new JSObject();
+                result.put("downloadId", downloadId);
+                result.put("fileName", fileName);
+                call.resolve(result);
+            } catch (Exception error) {
+                call.reject("启动下载失败，请稍后重试");
+            }
         });
     }
 

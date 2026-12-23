@@ -126,6 +126,10 @@ export interface InkVideoPlayerProps {
   onPlaybackError?: () => void
   /** 宿主页面（阅读器）读取该句柄，让系统返回键在全屏时先退出全屏而不是关文章 */
   fullscreenHandleRef?: MutableRefObject<InkVideoPlayerFullscreenHandle | null>
+  /** 可选外部控制句柄：允许宿主工具栏复用播放器自身的全屏方向锁定与 DLNA 投屏 */
+  controlRef?: MutableRefObject<InkVideoPlayerControlHandle | null>
+  /** 独立嗅探播放页等贴边容器：去除播放器外框圆角与描边 */
+  frameless?: boolean
   /** 为 false 时仅内嵌切换资源，不打开独立媒体页（媒体页内嵌播放器用） */
   mediaPageHost?: boolean
   /** 阅读器浮层（如 AI 速读）打开时隐藏嗅探 FAB */
@@ -144,6 +148,12 @@ type MediaResourcePageState = {
 export interface InkVideoPlayerFullscreenHandle {
   immersive: boolean
   exit: () => void
+}
+
+/** 宿主工具区可复用的播放器控制句柄（不改变播放器自身交互与状态机）。 */
+export interface InkVideoPlayerControlHandle {
+  enterFullscreen: (orientation?: 'portrait' | 'landscape') => Promise<void>
+  openCast: () => void
 }
 
 /**
@@ -174,10 +184,12 @@ function ManagedInkVideoSlot({ props, manager }: { props: Props; manager: VideoS
   useLayoutEffect(() => {
     const owner = manager.register(id, initialProps.current, slotRef.current!)
     const fullscreenHandle = initialProps.current.fullscreenHandleRef
+    const controlHandle = initialProps.current.controlRef
     ownerRef.current = owner
     return () => {
       manager.detach(id, owner)
       if (fullscreenHandle) fullscreenHandle.current = null
+      if (controlHandle) controlHandle.current = null
     }
   }, [id, manager])
   useLayoutEffect(() => {
@@ -209,6 +221,8 @@ export function InkVideoPlayerRuntime({
   onRefreshSource,
   onPlaybackError,
   fullscreenHandleRef,
+  controlRef,
+  frameless = false,
   mediaPageHost = true,
   suppressResourceFab = false,
   overlayContainer,
@@ -334,6 +348,8 @@ export function InkVideoPlayerRuntime({
       onRefreshSource={onRefreshSource}
       onPlaybackError={onPlaybackError}
       fullscreenHandleRef={mediaPageHost ? innerFullscreenRef : fullscreenHandleRef}
+      controlRef={controlRef}
+      frameless={frameless}
       onFullscreenChange={mediaPageHost ? onInnerFullscreenChange : undefined}
       suppressResourceFab={suppressResourceFab}
       overlayContainer={overlayContainer}
@@ -408,6 +424,8 @@ function InkVideoPlayerReady({
   onRefreshSource,
   onPlaybackError,
   fullscreenHandleRef,
+  controlRef,
+  frameless = false,
   onFullscreenChange,
   suppressResourceFab = false,
   overlayContainer,
@@ -1519,6 +1537,50 @@ function InkVideoPlayerReady({
   }
   const toggleFullscreen = () => runFullscreenOperation(performFullscreenToggle)
 
+  const enterFullscreenWithOrientation = (orientation?: 'portrait' | 'landscape') =>
+    runFullscreenOperation(async () => {
+      const root = rootRef.current
+      if (!root) return
+      const generation = lifecycleGeneration.current
+      const current = () => generation === lifecycleGeneration.current && rootRef.current === root
+      const alreadyFullscreen = fallbackFullscreen || document.fullscreenElement === root
+      if (!alreadyFullscreen) {
+        if (!await enterPlayerFullscreen(root)) return
+        if (!current()) return
+      }
+      setRateMenuOpen(false)
+      setRotationMenuOpen(false)
+      setResourceMenuOpen(false)
+      const mode = orientation ?? defaultRotationMode(mediaSize.width, mediaSize.height)
+      if (mode) {
+        await applyRotationMode(mode)
+        if (!current()) return
+      }
+      revealControls()
+    })
+
+  const controlHandleStateRef = useRef<InkVideoPlayerControlHandle>({
+    enterFullscreen: async () => undefined,
+    openCast: () => undefined,
+  })
+  controlHandleStateRef.current.enterFullscreen = enterFullscreenWithOrientation
+  controlHandleStateRef.current.openCast = () => {
+    openCastPicker()
+    revealControls()
+  }
+  useLayoutEffect(() => {
+    const targetRef = controlRef
+    if (!targetRef) return
+    const handle: InkVideoPlayerControlHandle = {
+      enterFullscreen: (orientation) => controlHandleStateRef.current.enterFullscreen(orientation),
+      openCast: () => controlHandleStateRef.current.openCast(),
+    }
+    targetRef.current = handle
+    return () => {
+      if (targetRef.current === handle) targetRef.current = null
+    }
+  }, [controlRef])
+
   toggleFullscreenRef.current = toggleFullscreen
 
   useEffect(() => {
@@ -2169,10 +2231,12 @@ function InkVideoPlayerReady({
       data-video-sources={resourceOptions.length > 0 ? 'true' : undefined}
       data-video-page={presentation?.mode === 'page' && !immersive ? 'true' : undefined}
       style={fallbackFullscreen && presentation ? { zIndex: 130 } : undefined}
-      className={`overflow-hidden border border-haze bg-ink-deep ${ownedOverlays ? 'outline-none' : ''} ${
-        fallbackFullscreen ? 'fixed inset-0 z-[100] border-0' : ''
-      } ${
-        immersive ? 'rounded-none' : 'rounded-2xl'
+      className={`overflow-hidden bg-ink-deep ${ownedOverlays ? 'outline-none' : ''} ${
+        fallbackFullscreen
+          ? 'fixed inset-0 z-[100] border-0 rounded-none'
+          : frameless || immersive
+            ? 'border-0 rounded-none'
+            : 'border border-haze rounded-2xl'
       }`}
     >
       <div

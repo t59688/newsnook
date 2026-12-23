@@ -14,7 +14,6 @@ import {loadUserScripts,saveUserScripts} from './scripts'
 import { useHardwareBackLayer } from '../../hooks/useHardwareBackLayer'
 import { useStartupBlocker } from '../../hooks/useStartupReadiness'
 import { suppressBrowserLogs } from '../../lib/logger'
-import { InkVideoPlayer } from '../../components/InkVideoPlayer'
 import { VideoSessionManagerContext } from '../floatingVideo/context'
 import type { MediaResourceDescriptor } from '../mediaSniffer/types'
 import { ScriptManager } from './ScriptManager'
@@ -43,6 +42,7 @@ import { BrowserSearchPanel } from './BrowserSearchPanel'
 import { BrowserPlacesPanel } from './BrowserPlacesPanel'
 import { BrowserBookmarkManager } from './BrowserBookmarkManager'
 import { BrowserTabsPanel } from './BrowserTabsPanel'
+import { BrowserMediaPlayerPage } from './BrowserMediaPlayerPage'
 import { BrowserSettingsPanel } from './BrowserSettingsPanel'
 import { BROWSER_OPEN_EVENT, type BrowserOpenDetail } from './browserOpen'
 
@@ -86,6 +86,7 @@ export function BrowserWorkspace({
   const viewport = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState<Panel>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [searchPlacement, setSearchPlacement] = useState<'top' | 'bottom'>('top')
   const [agentOpen, setAgentOpen] = useState(false)
   const [agentMinimized, setAgentMinimized] = useState(false)
   const [agentBusy, setAgentBusy] = useState(false)
@@ -288,7 +289,23 @@ export function BrowserWorkspace({
   const resources = useMemo(() => mediaEntries.filter(item => !item.isAd && !item.drm), [mediaEntries])
   const blockedResources = active && browserMediaMatchesPage(current, currentMedia?.pageUrl)
     ? mediaEntries.filter(item => item.isAd || item.drm) : []
-  const currentResources = active && browserMediaMatchesPage(current, currentMedia?.pageUrl) ? resources : []
+  const currentResources = useMemo(
+    () => (active && browserMediaMatchesPage(current, currentMedia?.pageUrl) ? resources : []),
+    [active, current, currentMedia?.pageUrl, resources],
+  )
+  const playbackResources = useMemo(() => {
+    if (!playing) return []
+    const merged = [...playing.resources]
+    const seen = new Set(merged.map(item => `${item.url}|${item.type}`))
+    for (const item of currentResources) {
+      const key = `${item.url}|${item.type}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        merged.push(item)
+      }
+    }
+    return merged
+  }, [playing, currentResources])
   const discoveryCount = playing ? 0 : currentResources.length
   const recent = useMemo(() => compactRecentSites(history, hiddenHosts, 4), [history, hiddenHosts])
 
@@ -354,7 +371,7 @@ export function BrowserWorkspace({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && panel !== 'scripts' && !event.defaultPrevented) {event.preventDefault(); handleBack()}
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {event.preventDefault(); showSearch()}
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {event.preventDefault(); showSearch(bottomAddress ? 'bottom' : 'top')}
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && active) {event.preventDefault(); openFind()}
     }
     window.addEventListener('keydown', onKey)
@@ -402,7 +419,7 @@ export function BrowserWorkspace({
     window.addEventListener(BROWSER_OPEN_EVENT, handleOpen)
     return () => window.removeEventListener(BROWSER_OPEN_EVENT, handleOpen)
   }, [session])
-  const showSearch = () => {if (findOpen) closeFind(); setAgentMinimized(true); setPanel(null); session.setError(''); setSearchOpen(true)}
+  const showSearch = (placement: 'top' | 'bottom' = 'top') => {if (findOpen) closeFind(); setAgentMinimized(true); setPanel(null); session.setError(''); setSearchPlacement(placement); setSearchOpen(true)}
   const openPanel = (next: Panel) => {
     if (next) setAgentMinimized(true)
     setSearchOpen(false)
@@ -626,7 +643,7 @@ export function BrowserWorkspace({
       <BrowserAddressBar active={active} current={current} privateMode={privateMode}
         mediaCount={discoveryCount} mediaTabId={session.state.tabId} mediaPage={currentMedia?.pageUrl}
         mediaPanelOpen={panel === 'media'} onOpenSite={() => openPanel('site')}
-        onSearch={showSearch} onOpenMedia={openMediaPanel}/>
+        onSearch={() => showSearch(bottomAddress ? 'bottom' : 'top')} onOpenMedia={openMediaPanel}/>
       <BrowserIconButton label={session.state.loading ? '停止加载' : '刷新'} disabled={!active || (!session.state.loading && session.pending)} onClick={() => runCommand(session.state.loading ? 'stop' : 'reload')}>
         {session.state.loading ? <BrowserLoadingStopIcon size={20}/> : <RefreshCw size={19} strokeWidth={1.8}/>}
       </BrowserIconButton>
@@ -657,14 +674,14 @@ export function BrowserWorkspace({
         event.currentTarget.dataset.focusInput = 'keyboard'
       }
     }}
-    style={{paddingTop:'var(--sat)', backgroundColor:bottomAddress ? 'var(--color-ink)' : 'var(--color-ink-raised)', paddingBottom:'var(--sab)'}}>
+    style={{paddingTop:'var(--sat)', backgroundColor:playing ? '#000' : (bottomAddress ? 'var(--color-ink)' : 'var(--color-ink-raised)'), paddingBottom:'var(--sab)'}}>
     {!bottomAddress && toolbar}
     <div ref={viewport} data-browser-viewport className="relative min-h-0 flex-1 overflow-hidden bg-ink">
       {session.state.openingPopup && !active && !playing && <div role="status" className="flex h-full flex-col items-center justify-center gap-3 text-paper-muted">
         <LoaderCircle size={26} className="browser-loading-icon" aria-hidden="true"/>
         <span className="text-sm">正在打开新标签页…</span>
       </div>}
-      {!active && !session.state.openingPopup && !playing && <BrowserStartPage privateMode={privateMode} incognitoMode={preferences.incognitoMode} shortcuts={shortcuts} recent={recent} onSearch={showSearch}
+      {!active && !session.state.openingPopup && !playing && <BrowserStartPage privateMode={privateMode} incognitoMode={preferences.incognitoMode} shortcuts={shortcuts} recent={recent} onSearch={() => showSearch('top')}
         hideRecent={hideRecent} onToggleHideRecent={toggleHideRecent}
         onOpen={url => {void openAddress(url)}} onAddShortcut={() => editShortcut({name:'',url:''})}
         onShortcutOptions={index => setPlaceAction({kind:'shortcut', index})}
@@ -681,23 +698,28 @@ export function BrowserWorkspace({
         <button type="button" disabled={session.pending} onClick={() => {void session.command('reload')}}
           className="mt-6 flex min-h-11 items-center gap-2 rounded-xl bg-paper px-5 text-[14px] font-medium text-ink disabled:opacity-50"><RefreshCw size={17}/>重新加载</button>
       </div>}
-      {playing && <div className="absolute inset-0 z-20 flex flex-col bg-ink">
-        <header className="flex min-h-14 items-center gap-2 border-b border-haze px-2">
-          <BrowserIconButton label="返回网页" onClick={closePlaybackToPage}><ArrowLeft size={21}/></BrowserIconButton>
-          <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">网页视频</h2>
-          <button type="button" onClick={() => setPanel('media')} className="min-h-11 px-3 text-[14px] text-paper-muted">切换资源</button>
-        </header>
-        {playError && <p role="alert" className="px-4 py-3 text-[14px] text-paper">{playError}</p>}
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto">
-          <div className="w-full min-w-0">
-          <InkVideoPlayer key={playing.selection} src={playing.resource.url} resources={playing.resources} title={playing.title} format={playing.resource.type}
-            sourcePage={playing.resource.pageUrl} requestHeaders={playing.resource.requestHeaders} extraUrls={playing.resource.relatedUrls} autoPlay mediaPageHost={false}
-            overlayContainer={workspace.current ?? undefined} suppressResourceFab
-            onPlaybackError={() => setPlayError('视频播放失败，请选择其他资源')}/>
-          </div>
-        </div>
-      </div>}
     </div>
+    {playing && <BrowserMediaPlayerPage
+      selection={playing.selection}
+      resource={playing.resource}
+      resources={playbackResources}
+      title={playing.title}
+      playError={playError}
+      canScanMedia={active}
+      scanningPending={session.pending}
+      overlayContainer={workspace.current}
+      onBack={closePlaybackToPage}
+      onSelectResource={resource => {
+        setPlayError('')
+        setRevealingPage(false)
+        setPlaying({resource, resources: playbackResources, title: playing.title, selection: ++playbackSelection.current, tabId: playing.tabId})
+      }}
+      onOpenMediaList={() => setPanel('media')}
+      onScanMedia={() => {void session.command('scanMedia')}}
+      onCopyUrl={value => copy(value)}
+      onNotice={setNotice}
+      onPlaybackError={setPlayError}
+    />}
     {agentOpen && <BrowserAgentPanel tabId={session.state.tabId} loading={session.state.loading}
       tabs={session.tabs} sheetRef={agentSheetRef} minimized={agentMinimized} onMinimize={()=>setAgentMinimized(true)}
       onNeedAttention={()=>{setPanel(null);setSearchOpen(false);setAgentMinimized(false)}} onBusyChange={setAgentBusy}
@@ -712,7 +734,7 @@ export function BrowserWorkspace({
       onClose={()=>{setAgentOpen(false);setAgentMinimized(false);setAgentBusy(false)}}/>}
     {bottomAddress && toolbar}
 
-    {searchOpen && <BrowserSearchPanel privateMode={historyHidden} current={active ? current : ''} initialValue={active ? current : ''} engine={search} history={history}
+    {searchOpen && <BrowserSearchPanel placement={searchPlacement} privateMode={historyHidden} current={active ? current : ''} initialValue={active ? current : ''} engine={search} history={history}
       pending={session.pending} error={session.error} onClose={() => {setSearchOpen(false); session.setError('')}}
       onOpen={openAddress} onEngineChange={saveSearchEngine} onCopy={value => {void copy(value)}}/>}
 

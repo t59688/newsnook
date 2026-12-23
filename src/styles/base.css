@@ -115,7 +115,9 @@ input[type='search'][data-search-clear='custom']::-webkit-search-decoration {
     cursor: pointer;
   }
 
-  :focus-visible:not([data-field-focus]) {
+  /* Keep specificity at (0,1,0) so unlayered WebView 69 builds still let
+     .outline-none and component field rules override this default ring. */
+  :focus-visible {
     outline: 2px solid var(--color-cinnabar-fg);
     outline-offset: 2px;
   }

@@ -118,7 +118,7 @@ function ColorField({ name, title, caption, value, swatches, onChange }: ColorFi
             autoCapitalize="off"
             autoCorrect="off"
             placeholder="#000000"
-            className={`min-w-0 flex-1 rounded-lg border bg-ink px-3 py-2 font-mono text-[13px] text-paper transition-colors focus-visible:border-cinnabar/70 ${
+            className={`min-w-0 flex-1 rounded-lg border bg-ink px-3 py-2 font-mono text-[13px] text-paper outline-none transition-colors focus-visible:border-cinnabar/70 ${
               draftValid ? 'border-haze' : 'border-cinnabar/60'
             }`}
           />

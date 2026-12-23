@@ -182,7 +182,7 @@ details[open] > .agent-history-toggle svg {transform: rotate(90deg);}
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.agent-field:focus {border-color: var(--color-cinnabar-fg);box-shadow: 0 0 0 2px color-mix(in srgb,var(--color-cinnabar) 12%, transparent);}
+.agent-field:focus {border-color: var(--color-cinnabar-fg);box-shadow: 0 0 0 2px color-mix(in srgb,var(--color-cinnabar) 12%, transparent);outline: none;}
 .agent-field::placeholder {color: var(--color-paper-faint);}
 .agent-field:disabled {opacity: .65;}
 .agent-primary {

@@ -1,7 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowRight, ArrowUpLeft, Check, Clock3, Copy, LoaderCircle, Pencil, Search, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { ArrowRight, Check, Copy, LoaderCircle, Pencil, Search, X } from 'lucide-react'
 import { browserSearchProviders, type BrowserSearchCategory } from './browserSearchCatalog'
-import { BROWSER_ENGINES, browserHostLabel, type BrowserSearchChoice } from './browserPreferences'
+import { BROWSER_ENGINES, type BrowserSearchChoice } from './browserPreferences'
 import type { BrowserVisit } from './browserHistory'
 import { BrowserIconButton, BrowserPrivateNotice, BrowserSiteIcon, BrowserStatusBanner } from './BrowserPrimitives'
 import { useBrowserDialogFocus } from './useBrowserDialogFocus'
@@ -9,12 +9,14 @@ import { useBrowserDialogFocus } from './useBrowserDialogFocus'
 const categories = ['常用', '搜索', 'AI', '学术'] as const
 
 export function BrowserSearchPanel({
-  current, initialValue, engine, history, pending, error, onClose, onOpen, onCopy, onEngineChange, privateMode = false,
+  current, initialValue, engine, pending, error, onClose, onOpen, onCopy, onEngineChange, privateMode = false,
+  placement = 'top',
 }: {
-  current: string; initialValue: string; engine: BrowserSearchChoice; history: BrowserVisit[]
+  current: string; initialValue: string; engine: BrowserSearchChoice; history?: BrowserVisit[]
   pending: boolean; error: string; onClose: () => void
   onOpen: (value: string) => Promise<boolean>; onCopy: (value: string) => void
   onEngineChange: (id: BrowserSearchChoice) => boolean | Promise<boolean>; privateMode?: boolean
+  placement?: 'top' | 'bottom'
 }) {
   const section = useBrowserDialogFocus<HTMLElement>()
   const [value, setValue] = useState(initialValue)
@@ -47,11 +49,6 @@ export function BrowserSearchPanel({
     try { input.current?.setSelectionRange?.(0, target.length) } catch {}
   }
   const query = value.trim()
-  const results = useMemo(() => {
-    if (privateMode) return []
-    const needle = query.toLocaleLowerCase()
-    return history.filter(item => !needle || (item.title + ' ' + item.url).toLocaleLowerCase().includes(needle)).slice(0, 5)
-  }, [history, query, privateMode])
   useEffect(() => {
     input.current?.focus()
     if (initialValue && input.current) {
@@ -126,70 +123,69 @@ export function BrowserSearchPanel({
     event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
   }
 
-  return <section ref={section} tabIndex={-1} role="dialog" aria-modal="true" aria-label="搜索与地址" aria-busy={busy}
-    className="browser-search browser-panel" style={{paddingTop:'var(--sat)', paddingBottom:'var(--sab)'}}>
-    <form className="browser-search-form" onSubmit={event => {event.preventDefault(); if (query) void submit(value)}}>
-      <div className="browser-input-field">
-        <Search size={19} strokeWidth={1.8} aria-hidden="true"/>
-        <input ref={input} aria-label="搜索或输入网址" value={value} onInput={event => changeValue(event.currentTarget.value)}
-          placeholder="搜索或输入网址" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}/>
-        {value && <BrowserIconButton label="清空搜索" onClick={() => {changeValue(''); input.current?.focus()}}><X size={18}/></BrowserIconButton>}
-      </div>
-      <button type="button" onClick={onClose} className="browser-text-button">取消</button>
-    </form>
-    <div className="browser-panel-scroll">
-      <div className="browser-search-content">
-        {privateMode && <BrowserPrivateNotice compact/>}
-        {(error || submitError) && <BrowserStatusBanner error>{error || submitError}</BrowserStatusBanner>}
-        {current && <div className="browser-current-address">
-          <button type="button" aria-label={'填入当前网址：' + current} onClick={() => fillAddress(current)}>
-            <span className="browser-list-detail">当前网址</span>
-            <span className="browser-list-title" title={current}>{current}</span>
-          </button>
-          <div className="browser-current-address-actions">
-            <BrowserIconButton label="复制当前网址" onClick={() => onCopy(current)}><Copy size={19}/></BrowserIconButton>
-            <BrowserIconButton label="编辑当前网址" onClick={() => fillAddress(current)}><Pencil size={18}/></BrowserIconButton>
-          </div>
-        </div>}
-        {query && <button type="button" disabled={busy} onClick={() => void submit(value)}
-          aria-label={'搜索或打开：' + query} className="browser-search-submit">
-          {busy ? <LoaderCircle size={20} className="browser-loading-icon" aria-hidden="true"/> : <Search size={20} strokeWidth={1.8} aria-hidden="true"/>}
-          <span><span className="browser-list-title">{value}</span><span className="browser-list-detail">{selectingEngine ? '正在保存搜索引擎…' : busy ? '正在打开…' : '打开网址或使用 ' + BROWSER_ENGINES[engine].name + ' 搜索'}</span></span>
-          <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true"/>
-        </button>}
-        <div role="tablist" aria-label="搜索分类" className="browser-search-categories">
-          {categories.map((item, index) => <button key={item} id={id + '-tab-' + index} role="tab" type="button"
-            aria-selected={category === item} tabIndex={category === item ? 0 : -1} aria-controls={id + '-providers'}
-            onClick={() => setCategory(item)} onKeyDown={event => moveCategory(event, index)}>{item}</button>)}
+  return <div className="browser-search-backdrop" data-placement={placement} role="presentation" onClick={onClose}>
+    <section ref={section} tabIndex={-1} role="dialog" aria-modal="true" aria-label="搜索与地址" aria-busy={busy}
+      className="browser-search-sheet" data-placement={placement}
+      style={placement === 'bottom' ? {paddingBottom:'var(--sab)'} : {paddingTop:'var(--sat)'}}
+      onClick={event => event.stopPropagation()}>
+      <form className="browser-search-form" onSubmit={event => {event.preventDefault(); if (query) void submit(value)}}>
+        <div className="browser-input-field">
+          <Search size={18} strokeWidth={1.9} aria-hidden="true"/>
+          <input ref={input} aria-label="搜索或输入网址" value={value} onInput={event => changeValue(event.currentTarget.value)}
+            placeholder="搜索或输入网址" enterKeyHint="go" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}/>
+          {value && <BrowserIconButton label="清空搜索" onClick={() => {changeValue(''); input.current?.focus()}}><X size={17}/></BrowserIconButton>}
         </div>
-        <div id={id + '-providers'} role="tabpanel" aria-labelledby={id + '-tab-' + categories.indexOf(category)}>
-          <div role="radiogroup" aria-label="搜索引擎" className="browser-provider-grid">
-            {providers.map((provider, index) => <button key={provider.id} type="button" role="radio" aria-label={provider.name}
-              aria-checked={provider.id === engine} tabIndex={provider.id === engine || !hasSelectedProvider && index === 0 ? 0 : -1}
-              disabled={busy} onMouseDown={event => event.preventDefault()}
-              onClick={() => {void chooseEngine(provider.id)}} onKeyDown={event => moveEngine(event, index)}
-              className="browser-provider" data-default={provider.id === engine ? 'true' : undefined}>
-              <BrowserSiteIcon url={provider.home} name={provider.name} size="small" allowRemote={!privateMode}/>
-              <span>{provider.name}</span>
-              {provider.id === engine && <Check size={16} strokeWidth={1.8} aria-hidden="true"/>}
-            </button>)}
+        <button type="button" onClick={onClose} className="browser-search-cancel">取消</button>
+      </form>
+      <div className="browser-search-body">
+        <div className="browser-search-content">
+          {privateMode && <BrowserPrivateNotice compact/>}
+          {(error || submitError) && <BrowserStatusBanner error>{error || submitError}</BrowserStatusBanner>}
+          {current && <div className="browser-current-address">
+            <button type="button" aria-label={'填入当前网址：' + current} onClick={() => fillAddress(current)}>
+              <span className="browser-current-address-tag">当前页面</span>
+              <span className="browser-list-title" title={current}>{current}</span>
+            </button>
+            <div className="browser-current-address-actions">
+              <BrowserIconButton label="复制当前网址" onClick={() => onCopy(current)}><Copy size={17}/></BrowserIconButton>
+              <BrowserIconButton label="编辑当前网址" onClick={() => fillAddress(current)}><Pencil size={16}/></BrowserIconButton>
+            </div>
+          </div>}
+          {query && <button type="button" disabled={busy} onClick={() => void submit(value)}
+            aria-label={'搜索或打开：' + query} className="browser-search-submit">
+            <span className="browser-search-submit-icon" aria-hidden="true">
+              {busy ? <LoaderCircle size={17} className="browser-loading-icon"/> : <Search size={17} strokeWidth={1.9}/>}
+            </span>
+            <span className="browser-search-submit-copy">
+              <span className="browser-list-title">{value}</span>
+              <span className="browser-list-detail">{selectingEngine ? '正在保存搜索引擎…' : busy ? '正在打开…' : '前往网址或使用 ' + BROWSER_ENGINES[engine].name + ' 搜索'}</span>
+            </span>
+            <ArrowRight size={17} strokeWidth={1.9} className="browser-search-submit-arrow" aria-hidden="true"/>
+          </button>}
+          <div role="tablist" aria-label="搜索分类" className="browser-search-categories">
+            {categories.map((item, index) => <button key={item} id={id + '-tab-' + index} role="tab" type="button"
+              aria-selected={category === item} tabIndex={category === item ? 0 : -1} aria-controls={id + '-providers'}
+              onClick={() => setCategory(item)} onKeyDown={event => moveCategory(event, index)}>{item}</button>)}
           </div>
+          <div id={id + '-providers'} role="tabpanel" aria-labelledby={id + '-tab-' + categories.indexOf(category)}>
+            <div role="radiogroup" aria-label="搜索引擎" className="browser-provider-grid">
+              {providers.map((provider, index) => {
+                const selected = provider.id === engine
+                return <button key={provider.id} type="button" role="radio" aria-label={provider.name}
+                  aria-checked={selected} tabIndex={selected || !hasSelectedProvider && index === 0 ? 0 : -1}
+                  disabled={busy} onMouseDown={event => event.preventDefault()}
+                  onClick={() => {void chooseEngine(provider.id)}} onKeyDown={event => moveEngine(event, index)}
+                  className="browser-provider" data-default={selected ? 'true' : undefined}>
+                  <BrowserSiteIcon url={provider.home} name={provider.name} size="small" allowRemote={!privateMode}/>
+                  <span className="browser-provider-name">{provider.name}</span>
+                  {selected && <span className="browser-provider-check" aria-hidden="true"><Check size={12} strokeWidth={2.6}/></span>}
+                </button>
+              })}
+            </div>
+          </div>
+          {!query && <p className="browser-search-hint">默认使用 <strong>{BROWSER_ENGINES[engine].name}</strong> 搜索</p>}
         </div>
-        {results.length > 0 && <section className="browser-search-history" aria-labelledby={id + '-history'}>
-          <h3 id={id + '-history'}>{query ? '匹配的历史' : '最近访问'}</h3>
-          <ul className="browser-recent-list">
-            {results.map(item => <li key={item.url}>
-              <button type="button" onClick={() => void submit(item.url)} disabled={busy} className="browser-search-history-link">
-                <Clock3 size={18} strokeWidth={1.7} aria-hidden="true"/>
-                <span><span className="browser-list-title">{item.title || browserHostLabel(item.url)}</span>
-                  <span className="browser-list-detail">{browserHostLabel(item.url)}</span></span>
-              </button>
-              <BrowserIconButton label={'填入网址 ' + browserHostLabel(item.url)} onClick={() => {changeValue(item.url); input.current?.focus()}}><ArrowUpLeft size={19}/></BrowserIconButton>
-            </li>)}
-          </ul>
-        </section>}
-        {!query && !results.length && <p className="browser-search-hint">默认使用 {BROWSER_ENGINES[engine].name} 搜索</p>}
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 }
