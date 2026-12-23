@@ -1673,7 +1673,7 @@ export function ReaderScreen({
           >
             <div ref={contentMeasureRef}>
             {/* 标题在正文抽取期间就已就位，不随加载状态闪烁 */}
-            <div className="editorial-reader-heading page-x lg:px-8 pt-4">
+            <div className="editorial-reader-heading page-x lg:px-8 pt-3">
               <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
                 <span className="h-px w-5 bg-cinnabar" aria-hidden />
                 {articleRelativeTime(article)}

@@ -23,7 +23,7 @@ export function ReaderEntranceShell({ article, onBack, shared = false }: {
         </div>
       </header>
       <div className="editorial-reader-column mx-auto w-full max-w-3xl lg:max-w-4xl">
-        <div className="editorial-reader-heading page-x lg:px-8 pt-4">
+        <div className="editorial-reader-heading page-x lg:px-8 pt-3">
           <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
             <span className="h-px w-5 bg-cinnabar" aria-hidden />
             {articleRelativeTime(article)}

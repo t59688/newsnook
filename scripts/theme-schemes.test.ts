@@ -227,9 +227,9 @@ for (const token of ['--buer-accent-text', '--buer-accent-text-soft']) {
     )
   }
 }
-assert.ok(buerCss.includes(".group:hover [class*='group-hover:text-cinnabar']"), '不二文章标题悬停态未覆盖')
-assert.ok(buerCss.includes("[class*='hover:text-cinnabar']:hover"), '不二普通链接悬停态未覆盖')
-assert.ok(buerCss.includes("[class*=' text-cinnabar/']"), '不二透明度文字未覆盖')
+assert.ok(buerCss.includes(".group:hover [class*='group-hover:text-cinnabar-fg']"), '不二文章标题悬停态未覆盖')
+assert.ok(buerCss.includes("[class*='hover:text-cinnabar-fg']:hover"), '不二普通链接悬停态未覆盖')
+assert.ok(buerCss.includes("[class*=' text-cinnabar-fg/']"), '不二透明度文字未覆盖')
 assert.ok(contrastRatio('#000000', '#C8F008') >= 4.5, '荧光绿按钮必须使用黑色文字')
 assert.ok(contrastRatio('#69717D', '#FFFFFF') >= 4.5, '不二昼读辅助信息需达到可读对比度')
 assert.ok(contrastRatio('#777C86', '#090A0C') >= 4.5, '不二夜读辅助信息需达到可读对比度')

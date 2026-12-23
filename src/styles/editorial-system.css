@@ -203,8 +203,8 @@ html .editorial-article-cover {
 
 /* 阅读器：让控制区更易辨认，保留阅读偏好中的字号、行距、缩进配置。 */
 html:not([data-eink='1']) .editorial-reader-toolbar {
-  padding-top: 7px !important;
-  padding-bottom: 7px !important;
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
   background: var(--ui-surface) !important;
   border-bottom: 1px solid var(--ui-rule) !important;
 }
@@ -245,7 +245,7 @@ html:not([data-eink='1']) .editorial-reader-column {
   }
 
   html:not([data-eink='1']) .editorial-reader-heading {
-    padding-top: 29px !important;
+    padding-top: 16px !important;
   }
 }
 
@@ -315,7 +315,7 @@ html:not([data-eink='1']) [data-reader-scroll-indicator]:hover > span:last-child
   }
 
   html:not([data-eink='1']) .editorial-reader-heading {
-    padding-top: 22px !important;
+    padding-top: 12px !important;
   }
 }
 
