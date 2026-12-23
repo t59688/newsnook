@@ -332,6 +332,19 @@ try {
   })
   const stableVideo = video()
   const beforeStageTurn = loads
+  const transitions: Keyframe[][] = []
+  Object.assign(window, { matchMedia: () => ({ matches: false }) })
+  Object.assign(document.querySelector('[data-video-stage]')!, {
+    getBoundingClientRect: () => ({ left: 0, top: 64, width: 390, height: 220 }),
+  })
+  Object.assign(document.querySelector('[data-video-rotation]')!, {
+    animate(frames: Keyframe[]) {
+      transitions.push(frames)
+      const animation = { cancel() {}, onfinish: null as (() => void) | null }
+      queueMicrotask(() => animation.onfinish?.())
+      return animation
+    },
+  })
   await act(async () => { await control.current!.enterFullscreen('landscape') })
   assert.equal(orientationCalls.at(-1), 'current', 'fixed browser playback keeps the Activity viewport')
   assert.equal(document.querySelector('[data-stage-turn]')?.getAttribute('data-stage-turn'), '90')
@@ -339,6 +352,13 @@ try {
   assert.equal(document.querySelector('[data-stage-turn]'), null)
   await click('退出全屏')
   assert.equal(orientationCalls.at(-1), 'unlock')
+  assert.equal(transitions.length, 2, 'entry and exit both animate even after changing orientation')
+  assert.match(String(transitions[0][1].transform), /rotate\(90deg\)/)
+  await act(async () => { await control.current!.enterFullscreen('portrait') })
+  await click('退出全屏')
+  assert.equal(transitions.length, 4, 'same-axis fullscreen must also animate in both directions')
+  assert.match(String(transitions[2][1].transform), /rotate\(0deg\)/)
+  assert.deepEqual(transitions[3], [...transitions[2]].reverse(), 'exit returns to the original video bounds')
   assert.equal(video(), stableVideo)
   assert.equal(loads, beforeStageTurn, 'turning the stage must never reload the decoder')
   await render(false)

@@ -667,7 +667,7 @@ function InkVideoPlayerReady({
   useLayoutEffect(() => {
     const layer = rotationLayer.current
     if (!fallbackFullscreen || !localRotation || !layer) return
-    if (layer.dataset.stageTurn) motion.current = animateStage(layer, inlineBounds.current, false)
+    motion.current = animateStage(layer, inlineBounds.current, false)
     return () => {
       motion.current?.cancel()
       motion.current = null
@@ -1511,7 +1511,7 @@ function InkVideoPlayerReady({
     const current = () => generation === lifecycleGeneration.current && rootRef.current === root
     const exiting = fallbackFullscreen || document.fullscreenElement === root
     if (fallbackFullscreen) {
-      if (localRotation && rotationLayer.current && videoView.rotation) {
+      if (localRotation && rotationLayer.current) {
         motion.current?.cancel()
         motion.current = animateStage(rotationLayer.current, inlineBounds.current, true)
         if (motion.current) await waitForStage(motion.current)

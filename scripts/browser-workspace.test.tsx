@@ -266,8 +266,8 @@ mock.module('@capacitor/core', { namedExports: {
   registerPlugin: () => native,
 } })
 mock.module('../src/components/InkVideoPlayer.tsx', { namedExports: {
-  InkVideoPlayer: ({ src, title, resources }: { src: string; title: string; resources: MediaResourceDescriptor[] }) =>
-    <div data-test-player data-src={src} data-title={title} data-resources={JSON.stringify(resources.map(resource => resource.url))}/>,
+  InkVideoPlayer: ({ src, title, resources, rotateStage }: { src: string; title: string; resources: MediaResourceDescriptor[]; rotateStage?: boolean }) =>
+    <div data-test-player data-rotate-stage={rotateStage} data-src={src} data-title={title} data-resources={JSON.stringify(resources.map(resource => resource.url))}/>,
 } })
 const { createRoot } = await import('react-dom/client')
 const { BrowserWorkspace } = await import('../src/features/browser/BrowserWorkspace')
@@ -714,6 +714,8 @@ try {
   assert.equal(select('.browser-media-strip').getAttribute('aria-expanded'), 'true', 'the direct action exposes its sheet state')
   await click(button('播放 movie', select('[role="dialog"][aria-label="媒体资源"]')))
   assert.ok(select('[data-test-player]'), 'the address-bar entry leads to the existing playback pipeline')
+  assert.equal(select('[data-test-player]').getAttribute('data-rotate-stage'), 'true',
+    'browser discovery must enable the animated fullscreen stage on the real playback page')
   assert.equal(addressMediaCount(), '0', 'dedicated playback does not keep showing a redundant discovery affordance')
   const revealGate = deferred()
   boundsGate = revealGate
