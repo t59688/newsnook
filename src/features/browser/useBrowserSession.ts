@@ -133,7 +133,12 @@ export function useBrowserSession(
     const request = ++refreshSequence.current
     const generation = epoch.current
     try {
-      const [next, result] = await Promise.all([nativeBrowser.state(), nativeBrowser.tabs({includePreviews})])
+      // During startup either failure must immediately release the readiness
+      // gate, including on older shells with separate state and tabs methods.
+      const [startupState, result] = initialSession.current.settled
+        ? [undefined, await nativeBrowser.tabs({includePreviews, includeState: true})] as const
+        : await Promise.all([nativeBrowser.state(), nativeBrowser.tabs({includePreviews})])
+      const next = startupState ?? result.state ?? await nativeBrowser.state()
       if (!live.current || generation !== epoch.current || request !== refreshSequence.current) return
       opened.current = result.tabs.length > 0
       setReady(opened.current)
@@ -173,6 +178,20 @@ export function useBrowserSession(
     live.current = true
     closing.current = false
     ++epoch.current
+    // Navigation updates the address immediately. Title, history and script
+    // callbacks can all request the same native snapshot within one frame.
+    let snapshotFrame: number | null = null
+    let snapshotSequence = 0
+    const scheduleSnapshot = () => {
+      snapshotSequence = refreshSequence.current
+      if (snapshotFrame !== null) return
+      snapshotFrame = requestAnimationFrame(() => {
+        snapshotFrame = null
+        if (opened.current && snapshotSequence === refreshSequence.current) {
+          void refresh().catch(() => undefined)
+        }
+      })
+    }
     const handles: PluginListenerHandle[] = []
     let disposed = false
     const listen = (name: string, callback: (event: any) => void) => {
@@ -211,7 +230,13 @@ export function useBrowserSession(
           // selectTab announces this state before resolving its command. enqueue owns
           // the definitive roster snapshot; unrelated navigation still reconciles normally.
           selection.acknowledgedState=true
-        } else if (opened.current) void refresh().catch(() => undefined)
+        } else if (opened.current) {
+          if (initialSession.current.settled && event.phase === 'state' && typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') {
+            scheduleSnapshot()
+          } else {
+            void refresh().catch(() => undefined)
+          }
+        }
       })
       listen('tabPreviewReady', (event: {tabId?: number; url?: string; preview?: string}) => {
         if (!event.preview || !event.url || event.tabId == null) return
@@ -245,6 +270,7 @@ export function useBrowserSession(
     }
     return () => {
       disposed = true
+      if (snapshotFrame !== null) cancelAnimationFrame(snapshotFrame)
       live.current = false
       // These are lifetime counters, not DOM refs: cleanup must invalidate the latest work.
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -257,7 +283,7 @@ export function useBrowserSession(
       handles.forEach(handle => { void handle.remove().catch(() => undefined) })
       if (!closing.current) void nativeBrowser.close().catch(() => undefined)
     }
-  }, [refresh, invalidateImages, settleInitialSession, options.transientSearch])
+  }, [refresh, invalidateImages, settleInitialSession, options.transientSearch, loadMeter])
 
   const visible = ready && /^https?:\/\//i.test(state.url || '') && !state.error && !state.retrying && !covered
   useLayoutEffect(() => {

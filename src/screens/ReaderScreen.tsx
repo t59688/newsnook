@@ -1451,16 +1451,8 @@ export function ReaderScreen({
       style={{
         paddingTop: 'var(--sat)',
         paddingBottom: 'var(--sab)',
-        animation: reduced ? undefined : 'reader-in 360ms var(--ease-ink) both',
-      }}
-      onAnimationEnd={(e) => {
-        if (e.target === shellRef.current && e.animationName === 'reader-in') {
-          e.currentTarget.style.animation = 'none'
-        }
       }}
     >
-      <style>{`@keyframes reader-in { from { opacity: 0; transform: translateY(24px) } to { opacity: 1; transform: none } }`}</style>
-
       {hudLabel && (
         <div
           className="pointer-events-none absolute left-1/2 top-[40%] z-30 -translate-x-1/2 rounded-full border border-haze bg-ink/92 px-3.5 py-1.5 font-mono text-[12px] text-paper shadow-lg backdrop-blur-md"

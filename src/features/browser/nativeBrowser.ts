@@ -45,7 +45,7 @@ interface NativeBrowser {
   takeRecoverySession(): Promise<{session: BrowserRecoverySession | null}>
   navigate(args: {action: BrowserCommand | 'url'; url?: string}): Promise<void>
   state(): Promise<BrowserState>
-  tabs(args?: {includePreviews?: boolean}): Promise<{tabs: BrowserTab[]}>
+  tabs(args?: {includePreviews?: boolean; includeState?: boolean}): Promise<{tabs: BrowserTab[]; state?: BrowserState}>
   activateTab(args: {index: number}): Promise<void>
   removeTab(args: {index: number}): Promise<void>
   setBounds(args: {top: number; bottom: number; occludedBottom: number; visible: boolean; agentOperating: boolean; animateReveal?: boolean; capturePreviewOnHide?: boolean}): Promise<void>

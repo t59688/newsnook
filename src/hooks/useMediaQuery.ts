@@ -1,23 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
-export function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string, paused = false): boolean {
   const [matches, setMatches] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(query).matches,
   )
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (paused) return
     const media = window.matchMedia(query)
     const onChange = () => setMatches(media.matches)
     setMatches(media.matches)
     media.addEventListener('change', onChange)
     return () => media.removeEventListener('change', onChange)
-  }, [query])
+  }, [query, paused])
 
   return matches
 }
 
-export function useIsDesktop(): boolean {
-  return useMediaQuery('(min-width: 768px)')
+export function useIsDesktop(paused = false): boolean {
+  return useMediaQuery('(min-width: 768px)', paused)
 }
 
 /**

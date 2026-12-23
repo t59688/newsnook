@@ -1,6 +1,6 @@
 import { supportsDrawNotification, useAfterFirstDraw } from './hooks/useAfterFirstDraw'
 import { useNativeBackSubscription } from './hooks/useNativeBackSubscription'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, startTransition, Suspense, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 
@@ -343,6 +343,16 @@ function prefetchBody(task: BodyPrefetchTask): void {
 }
 
 const attachNativeBack = (dispatch: () => void) => CapacitorApp.addListener('backButton', dispatch)
+
+// Keep the mounted feed (and its scroll position) during reader navigation.
+// On return React receives the latest rows, read ids and callbacks in one render.
+const FeedSurface = memo(function FeedSurface({ children }: {
+  covered: boolean
+  browserOpen: boolean
+  children: ReactNode
+}) {
+  return children
+}, (prev, next) => next.covered && prev.browserOpen === next.browserOpen)
 
 export default function App() {
   const { prefs, resolvedTheme, update, replaceFromSync: replacePreferences } = usePreferences()
@@ -1116,7 +1126,7 @@ export default function App() {
     if (fromFeed) {
       window.requestAnimationFrame(() => {
         window.setTimeout(() => {
-          if (readerEntranceSeq.current === sequence) setReaderShellOnly(false)
+          if (readerEntranceSeq.current === sequence) startTransition(() => setReaderShellOnly(false))
         }, 0)
       })
     }
@@ -2016,6 +2026,7 @@ export default function App() {
     if (focusSource) {
       return (
         <FeedScreen
+          layoutPaused={browserOpen}
           watchUnreadCount={watchUnreadCount}
           onOpenWatch={() => setSettingsRoute({ name: 'source-watch' })}
           title={focusSource.name}
@@ -2141,6 +2152,7 @@ export default function App() {
 
     return (
       <FeedScreen
+        layoutPaused={browserOpen}
         key={`preset:${activePresetId}`}
         initialHomeMount={!startupReady && mainSurfaceVisible && !settingsRoute && Capacitor.getPlatform() === 'android'}
         watchUnreadCount={watchUnreadCount}
@@ -2306,7 +2318,7 @@ export default function App() {
         }} />}
         <main
           className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ink${
-            showSchemeOnboarding ? ' content-parked' : ''
+            showSchemeOnboarding || browserOpen ? ' content-parked' : ''
           }`}
         >
           {activeSiteId === 'zhihu' ? (
@@ -2351,7 +2363,12 @@ export default function App() {
           ) : (
             <>
               <Suspense fallback={<StartupPending pending={mainSurfaceVisible && !settingsRoute}><div role="status" className="page-x min-h-0 flex-1 py-4 text-sm text-paper-muted">正在打开页面…</div></StartupPending>}>
-                {renderTab()}
+                <FeedSurface
+                  browserOpen={browserOpen}
+                  covered={Boolean((reading || browserOpen) && (focusSource || tab === 'today'))}
+                >
+                  {renderTab()}
+                </FeedSurface>
               </Suspense>
 
               {readAloudUiEnabled && (
@@ -2411,7 +2428,9 @@ export default function App() {
         <CurrentEasterEgg onClose={() => setEggOpen(false)} />
       </EasterEggShell>
 
-      {reading && (readerShellOnly ? (
+      {reading && (
+        <div className="reader-entrance absolute inset-0 pointer-events-none">
+        {readerShellOnly ? (
         <ReaderEntranceShell article={reading} onBack={closeReader} />
       ) : (
         <Suspense fallback={
@@ -2460,7 +2479,9 @@ export default function App() {
             onOpenRelated={openArticle}
           />
         </Suspense>
-      ))}
+        )}
+        </div>
+      )}
 
       {showOpenInAppBanner && openInAppUrl && (
         <OpenInAppBanner href={openInAppUrl} onDismiss={() => setOpenInAppDismissed(true)} />

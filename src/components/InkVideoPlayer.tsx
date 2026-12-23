@@ -1583,7 +1583,8 @@ function InkVideoPlayerReady({
 
   toggleFullscreenRef.current = toggleFullscreen
 
-  useEffect(() => {
+  // Move the stable host before paint, while the new stage geometry is applied.
+  useLayoutEffect(() => {
     setSessionImmersive?.(immersive)
   }, [immersive, setSessionImmersive])
 
@@ -2251,7 +2252,7 @@ function InkVideoPlayerReady({
             width: swapAxes && viewport.height > 0 ? `${viewport.height}px` : '100%',
             height: swapAxes && viewport.width > 0 ? `${viewport.width}px` : '100%',
             transform: `translate(-50%, -50%) rotate(${videoView.rotation}deg)`,
-            transition: 'transform 180ms cubic-bezier(0.2, 0, 0, 1)',
+            transition: immersive ? 'transform 180ms cubic-bezier(0.2, 0, 0, 1)' : 'none',
           }}
         >
         <video

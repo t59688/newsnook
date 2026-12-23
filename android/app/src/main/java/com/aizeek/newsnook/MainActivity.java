@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
@@ -209,9 +210,15 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
 
     private final Handler systemBarsHandler = new Handler(Looper.getMainLooper());
     private final Runnable reHideSystemBars = () -> {
-        if (isImmersiveWindow()) {
-            hideSystemBarsSticky();
+        if (!isImmersiveWindow()) return;
+        // Keep the OEM retry window but avoid resubmitting an already applied
+        // insets transaction on every retry. Check each bar independently.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && getWindow() != null) {
+            android.view.WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
+            if (insets != null && !insets.isVisible(android.view.WindowInsets.Type.statusBars())
+                    && !insets.isVisible(android.view.WindowInsets.Type.navigationBars())) return;
         }
+        hideSystemBarsSticky();
     };
 
     private final Handler compositorWakeHandler = new Handler(Looper.getMainLooper());
@@ -388,8 +395,35 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
     }
 
     /** Package-visible entry point used by DeviceMediaControlsPlugin. */
+    private Integer previousRotationAnimation;
+    private final Runnable restoreRotationAnimation = () -> {
+        if (previousRotationAnimation == null || getWindow() == null) return;
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        if (params.rotationAnimation == WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS) {
+            params.rotationAnimation = previousRotationAnimation;
+            getWindow().setAttributes(params);
+        }
+        previousRotationAnimation = null;
+    };
+
+    private void preferSeamlessVideoRotation(boolean active) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getWindow() == null) return;
+        systemBarsHandler.removeCallbacks(restoreRotationAnimation);
+        if (!active) {
+            // The orientation unlock arrives after the fullscreen bridge acknowledgement.
+            if (previousRotationAnimation != null) systemBarsHandler.postDelayed(restoreRotationAnimation, 500L);
+            return;
+        }
+        WindowManager.LayoutParams params = getWindow().getAttributes();
+        if (params.rotationAnimation == WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS) return;
+        previousRotationAnimation = params.rotationAnimation;
+        params.rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_SEAMLESS;
+        getWindow().setAttributes(params);
+    }
+
     @Override public void setVideoFullscreen(boolean fullScreen) {
         if (mainWebViewRetired) return;
+        preferSeamlessVideoRotation(fullScreen);
         videoFullscreenActive = fullScreen;
         syncImmersiveWindow();
     }
@@ -557,9 +591,11 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             android.view.WindowManager.LayoutParams lp = window.getAttributes();
-            lp.layoutInDisplayCutoutMode =
-                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            window.setAttributes(lp);
+            int mode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            if (lp.layoutInDisplayCutoutMode != mode) {
+                lp.layoutInDisplayCutoutMode = mode;
+                window.setAttributes(lp);
+            }
         }
     }
 
@@ -879,6 +915,7 @@ public class MainActivity extends BridgeActivity implements BrowserFullscreenHos
         mainWebViewHandler.removeCallbacksAndMessages(null);
         cancelScheduledCompositorWake();
         cancelFullscreenReassert();
+        systemBarsHandler.removeCallbacks(restoreRotationAnimation);
         videoFullscreenActive = false;
         readerFullscreenActive = readerKeepAwake = mediaKeepAwake = false;
         syncKeepAwakeFlags();

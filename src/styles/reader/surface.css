@@ -1,3 +1,15 @@
+/* Keep the same opaque surface through the lazy reader handoff. */
+.reader-entrance > * { pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-eink='1']) .reader-entrance {
+    animation: reader-enter 180ms cubic-bezier(.2, 0, 0, 1);
+  }
+}
+@keyframes reader-enter {
+  from { z-index: 30; transform: translate3d(16px, 0, 0); }
+  to { z-index: 30; transform: none; }
+}
+
 /* The shadow is only painted while the reader is revealing the page beneath it. */
 .reader-swipe-surface {
   touch-action: pan-y;

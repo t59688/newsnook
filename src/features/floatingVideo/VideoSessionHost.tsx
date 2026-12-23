@@ -61,7 +61,13 @@ export function VideoSessionHost({ manager, session, onFloatingBounds }: {
     const target = immersive ? portalTarget
       : session.mode === 'floating' ? windowSlotRef.current
       : session.mode === 'page' ? pageSlotRef.current : session.slot
-    if (target && host.parentNode !== target) target.appendChild(host)
+    if (!target || host.parentNode === target) return
+    // Preserve the video decoder and focus when the WebView supports atomic moves.
+    if (host.isConnected && target.isConnected && typeof target.moveBefore === 'function') {
+      target.moveBefore(host, null)
+    } else {
+      target.appendChild(host)
+    }
   }, [host, immersive, session.mode, session.slot, portalTarget])
   useLayoutEffect(() => () => host.remove(), [host])
 

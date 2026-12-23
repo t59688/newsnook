@@ -1288,7 +1288,13 @@ public class BrowserHostPlugin extends Plugin {
                 if (includePreviews) entry.put("preview",tab.preview == null ? JSONObject.NULL : tab.preview);
                 list.put(entry);
             }
-            JSObject result=new JSObject();result.put("tabs",list);call.resolve(result);
+            JSObject result = new JSObject();
+            result.put("tabs", list);
+            // Both values describe the same UI-thread turn, even during a tab switch.
+            if (Boolean.TRUE.equals(call.getBoolean("includeState", false))) {
+                result.put("state", tabState(current));
+            }
+            call.resolve(result);
         });
     }
 

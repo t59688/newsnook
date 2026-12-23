@@ -42,6 +42,7 @@ const EMPTY_ARTICLE_IDS: ReadonlySet<string> = new Set()
 interface Props {
   /** Only the initial Android home surface, never the source-focus or desktop route. */
   initialHomeMount?: boolean
+  layoutPaused?: boolean
   title: string
   caption: string
   articles: Article[]
@@ -223,6 +224,7 @@ const CategoryPeek = memo(function CategoryPeek({
 
 export const FeedScreen = memo(function FeedScreen({
   initialHomeMount = false,
+  layoutPaused = false,
   title,
   caption,
   articles,
@@ -271,7 +273,9 @@ export const FeedScreen = memo(function FeedScreen({
   sidebarMode,
   onOpenNavDrawer,
 }: Props) {
-  const isDesktop = useIsDesktop()
+  // A covered mobile feed must not rebuild its entire desktop tree when
+  // the browser player rotates. Reconcile once when the browser closes.
+  const isDesktop = useIsDesktop(layoutPaused)
   const reduced = useReducedMotion()
   const isBrandedHome = title === '有所闻'
   /** 侧边栏模式 chrome：收起分类/信源栏，品牌栏让出导航触发点。 */

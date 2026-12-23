@@ -156,7 +156,10 @@ const native = {
     if (!args.recoverySession) changeUrl(args.url)
   },
   state: async () => {stateReads++; return {...current}},
-  tabs: async () => {tabReads++; return {tabs:tabList.map(tab => ({...tab}))}},
+  tabs: async (args?: {includeState?: boolean}) => {
+    tabReads++
+    return {tabs:tabList.map(tab => ({...tab})), state:args?.includeState ? {...current} : undefined}
+  },
   setBounds: async (value: Bounds) => {
     bounds.push({ ...value })
     const gate = boundsGate
@@ -780,6 +783,13 @@ try {
   await visit()
   const java = readFileSync('android/app/src/main/java/com/aizeek/newsnook/BrowserHostPlugin.java','utf8')
   const callback = java.split('void onProgressChanged(WebView web, int percent)')[1].split('@Override')[0]
+  assert.match(java, /result.put\("state", tabState\(current\)\)/)
+  const beforeBurst = stateReads + tabReads
+  await act(async () => {
+    for (let i = 0; i < 8; i++) emitNavigation('state')
+    await new Promise(resolve => setTimeout(resolve, 20))
+  })
+  assert.equal(stateReads + tabReads - beforeBurst, 1, 'same-frame state events reuse one native snapshot')
   const dedicated = callback.includes('notifyListeners("loadProgress"')
   assert.ok(dedicated || callback.includes('sendNavigation(tab.url, "state")'))
   Object.assign(current,{loading:true,progress:0,documentId:'doc-active'})
@@ -969,7 +979,7 @@ try {
     await click(button('网页工具'))
     await act(async () => switchingTab.resolve())
     console.log("tab selection: full snapshot bridge reads =",stateReads+tabReads-activationReads)
-    assert.equal(stateReads+tabReads-activationReads,2)
+    assert.equal(stateReads+tabReads-activationReads,1, 'selection reads state and tabs in a single native call')
     assert.equal(current.tabId, tabBeforeSwitch)
     assert.ok(document.querySelector('[role="dialog"][aria-label="网页工具"]'), 'a delayed tab activation must preserve a later menu')
     assert.equal(document.querySelector('[data-test-player]'), null, 'completing a tab change still discards the previous tab player')
