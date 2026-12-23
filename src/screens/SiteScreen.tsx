@@ -6,15 +6,18 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Clock,
   ExternalLink,
   Film,
   Layers3,
   LayoutGrid,
   List,
+  Play,
   Plus,
   RotateCw,
   Search,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react'
 import { openContentLink } from '../features/browser/browserOpen'
@@ -26,6 +29,16 @@ import { catalogProfileFor } from '../features/siteCatalog/profile'
 import { cmsOfficialPlaybackUrl } from '../features/siteCatalog/curatedVideoCatalog'
 import { catalogSearchRequest } from '../features/siteCatalog/requests'
 import { CatalogControls } from '../features/siteCatalog/CatalogControls'
+import {
+  CMS_WATCH_UPDATED_EVENT,
+  clearCmsSearchHistory,
+  clearCmsWatchHistory,
+  listCmsSearchHistory,
+  listCmsWatchHistory,
+  recordCmsSearchQuery,
+  recordCmsWatch,
+  type CmsWatchEntry,
+} from '../features/siteCatalog/watchHistory'
 import {
   formatSiteBrandName,
   getSiteFrameworkInfo,
@@ -78,6 +91,7 @@ export const SiteScreen = memo(function SiteScreen({
   const { session, state } = useCatalogSession(source)
 
   const [query, setQuery] = useState('')
+  const [submittedQuery, setSubmittedQuery] = useState('')
   const [searchActive, setSearchActive] = useState(false)
   const [selectedUrl, setSelectedUrl] = useState('')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
@@ -85,6 +99,12 @@ export const SiteScreen = memo(function SiteScreen({
   const [searchOpen, setSearchOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [watchHistory, setWatchHistory] = useState<CmsWatchEntry[]>(() =>
+    source ? listCmsWatchHistory(source.id) : [],
+  )
+  const [searchHistory, setSearchHistory] = useState<string[]>(() =>
+    source ? listCmsSearchHistory(source.id) : [],
+  )
 
   const containerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -101,7 +121,20 @@ export const SiteScreen = memo(function SiteScreen({
     () => getSiteFrameworkInfo(source?.frameworkHint?.framework ?? profile?.engine),
     [source?.frameworkHint?.framework, profile?.engine],
   )
+  const usePosterAspect = useMemo(() => {
+    if (fwInfo.isVideo) return true
+    const articles = state.page?.articles
+    if (!articles?.length) return false
+    return articles.some((a) => isLikelyVideoArticle(a, false))
+  }, [fwInfo.isVideo, state.page?.articles])
   const brandName = useMemo(() => formatSiteBrandName(source), [source])
+
+  useEffect(() => {
+    if (!source?.id) return
+    const syncWatch = () => setWatchHistory(listCmsWatchHistory(source.id))
+    window.addEventListener(CMS_WATCH_UPDATED_EVENT, syncWatch)
+    return () => window.removeEventListener(CMS_WATCH_UPDATED_EVENT, syncWatch)
+  }, [source?.id])
 
   // 硬件返回键拦截：如果站点切换抽屉打开，优先关闭抽屉
   useHardwareBackLayer(siteSheetOpen, () => {
@@ -111,9 +144,12 @@ export const SiteScreen = memo(function SiteScreen({
 
   useEffect(() => {
     setQuery('')
+    setSubmittedQuery('')
     setSearchActive(false)
     setSearchOpen(false)
     setSelectedUrl(source?.url ?? '')
+    setWatchHistory(source ? listCmsWatchHistory(source.id) : [])
+    setSearchHistory(source ? listCmsSearchHistory(source.id) : [])
     if (source) {
       void session?.open({ method: 'GET', url: source.url })
     }
@@ -122,6 +158,7 @@ export const SiteScreen = memo(function SiteScreen({
   const openUrl = (url: string) => {
     setSelectedUrl(url)
     setQuery('')
+    setSubmittedQuery('')
     setSearchActive(false)
     void session?.open({ method: 'GET', url })
     containerRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' })
@@ -137,15 +174,55 @@ export const SiteScreen = memo(function SiteScreen({
     setSiteSheetOpen(false)
   }
 
-  const handleSearch = () => {
-    const trimmed = query.trim()
+  const handleSearch = (overrideQuery?: string) => {
+    const trimmed = (overrideQuery ?? query).trim()
     if (!trimmed || !searchCapability || state.loading) return
     const request = catalogSearchRequest(searchCapability, trimmed)
     if (request) {
+      setQuery(trimmed)
+      setSubmittedQuery(trimmed)
       setSearchActive(true)
+      if (source) {
+        recordCmsSearchQuery(source.id, trimmed)
+        setSearchHistory(listCmsSearchHistory(source.id))
+      }
       void session?.open(request)
       containerRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' })
     }
+  }
+
+  const handleOpenArticle = (article: Article, isVideo: boolean) => {
+    if (isVideo && source) {
+      recordCmsWatch({
+        sourceId: source.id,
+        originUrl: article.originUrl,
+        title: parseArticlePosterMeta(article.title).cleanTitle,
+        image: article.image,
+      })
+      setWatchHistory(listCmsWatchHistory(source.id))
+    }
+    onOpen(article)
+  }
+
+  const handleResumeWatch = (entry: CmsWatchEntry) => {
+    if (!source) return
+    const targetUrl = entry.episodeUrl || entry.originUrl
+    const title = entry.episodeTitle ? `${entry.title} · ${entry.episodeTitle}` : entry.title
+    const article: Article = {
+      id: `${source.id}:${targetUrl}`,
+      sourceId: source.id,
+      sourceName: source.name,
+      sourceLabel: source.label,
+      sourceGroup: source.group,
+      title,
+      summary: entry.episodeTitle ? `继续观看 ${entry.episodeTitle}` : entry.title,
+      publishedAt: entry.updatedAt || Date.now(),
+      hasRealDate: false,
+      originUrl: targetUrl,
+      image: entry.image,
+      contentType: 'video',
+    }
+    onOpen(article)
   }
 
   const handleRefresh = async () => {
@@ -217,7 +294,7 @@ export const SiteScreen = memo(function SiteScreen({
   }
 
   return (
-    <div ref={containerRef} className="editorial-site-screen relative h-full overflow-y-auto overscroll-contain bg-ink text-paper selection:bg-cinnabar/30">
+    <div ref={containerRef} className="editorial-site-screen relative h-full overflow-y-auto overscroll-contain bg-ink text-paper">
       {/* 沉浸式紧凑顶部 Header（无巨大空白，极简优雅原生质感） */}
       <header className="sticky top-0 z-20 border-b border-haze/40 bg-ink/95 backdrop-blur-xl transition-colors">
         {/* 第一行：紧凑主导航栏 */}
@@ -310,7 +387,7 @@ export const SiteScreen = memo(function SiteScreen({
         </div>
 
         {/* 展开搜索栏（按需显隐，不占用常态垂直高度） */}
-        {(searchOpen || searchActive) && profile?.search && (
+        {(searchOpen || searchActive) && searchCapability?.search && (
           <div className="page-x pb-2 pt-0.5 transition-all">
             <form
               className="relative flex items-center gap-2"
@@ -330,14 +407,14 @@ export const SiteScreen = memo(function SiteScreen({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={`在 ${brandName} 中搜索...`}
-                  className="w-full rounded-xl border border-haze/80 bg-ink-raised py-1.5 pl-8.5 pr-8 text-[12.5px] text-paper placeholder:text-paper-faint outline-none transition-all focus:border-cinnabar/60"
+                  className="w-full rounded-xl border border-haze/80 bg-ink-raised py-2 pl-8.5 pr-8 text-[13px] text-paper placeholder:text-paper-faint outline-none transition-all focus:border-cinnabar/60"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
                     aria-label="清除输入"
-                    className="absolute right-2.5 flex size-4.5 items-center justify-center rounded-full bg-paper/10 text-paper-muted hover:text-paper"
+                    className="absolute right-2.5 flex size-5 items-center justify-center rounded-full bg-paper/10 text-paper-muted hover:text-paper"
                   >
                     <X size={11} />
                   </button>
@@ -346,22 +423,54 @@ export const SiteScreen = memo(function SiteScreen({
               <button
                 type="submit"
                 disabled={!query.trim() || state.loading}
-                className="shrink-0 rounded-xl bg-cinnabar px-3.5 py-1.5 text-[12px] font-medium text-white shadow-xs transition-opacity disabled:opacity-40 active:scale-95"
+                className="shrink-0 rounded-xl bg-cinnabar px-4 py-2 text-[12.5px] font-semibold text-white shadow-xs transition-opacity disabled:opacity-40 active:scale-95"
               >
                 搜索
               </button>
             </form>
 
+            {/* 本地最近搜索记录（点击一键复搜） */}
+            {!searchActive && searchHistory.length > 0 && (
+              <div className="mt-2 flex items-center gap-1.5 overflow-x-auto scroll-hidden">
+                <Clock size={11.5} className="shrink-0 text-paper-faint" />
+                {searchHistory.slice(0, 8).map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => handleSearch(term)}
+                    className="shrink-0 rounded-full border border-haze/60 bg-ink-raised px-2.5 py-0.5 text-[11px] text-paper-muted transition-colors hover:border-cinnabar/45 hover:text-paper active:scale-95"
+                  >
+                    {term}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-label="清空搜索历史"
+                  onClick={() => {
+                    clearCmsSearchHistory(source.id)
+                    setSearchHistory([])
+                  }}
+                  className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10.5px] text-paper-faint hover:text-paper-muted"
+                >
+                  <Trash2 size={11} />
+                  清空
+                </button>
+              </div>
+            )}
+
             {/* 搜索激活提示与重置按钮 */}
             {searchActive && (
-              <div className="mt-1.5 flex items-center justify-between rounded-lg bg-cinnabar/8 px-2.5 py-1 border border-cinnabar/20 text-[11px]">
-                <span className="text-paper-muted">
-                  结果：<span className="font-medium text-cinnabar-fg">“{query}”</span>
+              <div className="mt-1.5 flex items-center justify-between rounded-lg bg-ink-raised px-2.5 py-1.5 border border-haze/70 text-[11.5px]">
+                <span className="truncate text-paper-muted">
+                  搜索：<span className="font-semibold text-paper">“{submittedQuery || query}”</span>
+                  {state.page && !state.loading && (
+                    <span className="ml-1.5 text-paper-faint tabular-nums">· {state.page.articles.length} 条</span>
+                  )}
                 </span>
                 <button
                   type="button"
                   onClick={() => openUrl(selectedUrl || source.url)}
-                  className="font-medium text-cinnabar-fg hover:underline"
+                  className="shrink-0 font-medium text-cinnabar-fg hover:underline"
                 >
                   清除搜索
                 </button>
@@ -433,6 +542,63 @@ export const SiteScreen = memo(function SiteScreen({
 
       {/* 主体内容网格/列表 */}
       <main className="page-x space-y-3 pt-3 pb-8">
+        {/* 继续观看横滑条（仅首页非搜索态展示，本机记录） */}
+        {!searchActive && loadedUrl === source.url && watchHistory.length > 0 && (
+          <section aria-label="继续观看" className="space-y-2 pb-1">
+            <div className="flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-1.5 font-display text-[13.5px] font-semibold text-paper">
+                <Play size={12.5} fill="currentColor" className="text-cinnabar-fg" />
+                继续观看
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCmsWatchHistory(source.id)
+                  setWatchHistory([])
+                }}
+                className="text-[11px] text-paper-faint transition-colors hover:text-paper-muted"
+              >
+                清空
+              </button>
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto scroll-hidden pb-0.5">
+              {watchHistory.slice(0, 8).map((entry) => (
+                <button
+                  key={entry.originUrl}
+                  type="button"
+                  onClick={() => handleResumeWatch(entry)}
+                  className="group flex w-[84px] sm:w-[96px] shrink-0 flex-col text-left transition-transform active:scale-[0.97]"
+                >
+                  <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-haze/55 bg-ink-raised">
+                    {entry.image ? (
+                      <InkImage
+                        src={entry.image}
+                        alt=""
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-paper/5 text-paper-faint">
+                        <Film size={15} strokeWidth={1.5} />
+                      </div>
+                    )}
+                    <span className="absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full bg-black/72 text-white backdrop-blur-xs">
+                      <Play size={9.5} fill="currentColor" />
+                    </span>
+                    {entry.episodeTitle && (
+                      <span className="absolute bottom-1.5 left-1.5 max-w-[60%] truncate rounded bg-black/75 px-1 py-0.5 font-mono text-[8.5px] font-medium leading-none text-white backdrop-blur-xs">
+                        {entry.episodeTitle}
+                      </span>
+                    )}
+                  </div>
+                  <span className="mt-1 line-clamp-1 px-0.5 text-[11px] font-medium text-paper group-hover:text-cinnabar-fg">
+                    {entry.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* 错误提示横幅 */}
         {state.error && (
           <div
@@ -504,22 +670,26 @@ export const SiteScreen = memo(function SiteScreen({
           >
             {state.page.articles.map((article) => {
               const isRead = readIds.has(article.id)
-              const isVideo = isLikelyVideoArticle(article, fwInfo.isVideo)
+              const isVideo = usePosterAspect || isLikelyVideoArticle(article, fwInfo.isVideo)
               const posterMeta = parseArticlePosterMeta(article.title)
               const itemMeta = state.page?.itemMetadata?.[article.originUrl]
-              const itemBadge = cmsOfficialPlaybackUrl(article.sourceId, article.originUrl) ? '原站播放'
-                : itemMeta?.entityType === 'person' ? '人物' : isVideo ? '影视' : '文章'
+              const cardBadge = itemMeta?.badge || posterMeta.badge
+              const officialPlay = Boolean(cmsOfficialPlaybackUrl(article.sourceId, article.originUrl))
+              const scoreLabel = itemMeta?.score != null && itemMeta.score > 0 ? itemMeta.score.toFixed(1) : undefined
+              const specialBadge = officialPlay ? '原站播放' : itemMeta?.entityType === 'person' ? '人物' : undefined
+              const metaLine = [posterMeta.year, scoreLabel ? `★ ${scoreLabel}` : '', specialBadge].filter(Boolean).join(' · ')
+              const listBadge = specialBadge ?? (isVideo ? undefined : itemMeta?.entityType === 'article' ? '文章' : undefined)
 
               if (viewMode === 'list') {
                 return (
                   <button
                     key={article.id}
                     type="button"
-                    onClick={() => onOpen(article)}
-                    className="group relative flex w-full items-start gap-3 overflow-hidden rounded-xl border border-haze/60 bg-ink-raised p-2.5 text-left transition-all hover:border-cinnabar/40 hover:bg-paper/4 active:scale-[0.99]"
+                    onClick={() => handleOpenArticle(article, isVideo)}
+                    className="group relative flex w-full items-start gap-3 overflow-hidden rounded-xl border border-haze/50 bg-ink-raised p-2.5 text-left transition-all hover:border-cinnabar/40 active:scale-[0.99]"
                   >
                     {/* 左侧封面小图 (3:4 海报比例) */}
-                    <div className="relative h-22 w-16 shrink-0 overflow-hidden rounded-lg bg-paper/8 border border-haze/40 sm:h-26 sm:w-19">
+                    <div className="relative h-21 w-15.5 shrink-0 overflow-hidden rounded-lg bg-paper/6 sm:h-25 sm:w-18.5">
                       {article.image ? (
                         <InkImage
                           src={article.image}
@@ -528,12 +698,12 @@ export const SiteScreen = memo(function SiteScreen({
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-paper/5 text-paper-faint">
-                          {isVideo ? <Film size={18} strokeWidth={1.5} /> : <Layers3 size={18} strokeWidth={1.5} />}
+                          {isVideo ? <Film size={16} strokeWidth={1.5} /> : <Layers3 size={16} strokeWidth={1.5} />}
                         </div>
                       )}
-                      {posterMeta.badge && (
-                        <span className="absolute top-1 left-1 rounded bg-cinnabar/90 px-1 py-0.2 font-mono text-[8.5px] font-semibold text-white shadow-xs">
-                          {posterMeta.badge}
+                      {cardBadge && (
+                        <span className="absolute top-1 left-1 max-w-[85%] truncate rounded bg-black/75 px-1 py-0.2 font-mono text-[8.5px] font-medium text-white">
+                          {cardBadge}
                         </span>
                       )}
                     </div>
@@ -546,7 +716,7 @@ export const SiteScreen = memo(function SiteScreen({
                             isRead ? 'text-paper-faint' : 'text-paper'
                           }`}
                         >
-                          {itemMeta?.rank != null && <span className="mr-1.5 font-mono text-cinnabar-fg" aria-label={`排名 ${itemMeta.rank}`}>{itemMeta.rank}.</span>}
+                          {itemMeta?.rank != null && <span className="mr-1.5 font-mono text-cinnabar-fg tabular-nums" aria-label={`排名 ${itemMeta.rank}`}>{itemMeta.rank}.</span>}
                           {posterMeta.cleanTitle}
                         </h3>
                         {article.summary && article.summary !== article.title && (
@@ -556,34 +726,43 @@ export const SiteScreen = memo(function SiteScreen({
                         )}
                       </div>
 
-                      <div className="mt-2 flex items-center gap-1.5 text-[10.5px] text-paper-faint">
-                        {posterMeta.year && (
-                          <span className="rounded bg-paper/6 px-1.5 py-0.2 font-mono text-[9.5px] text-paper-muted">
-                            {posterMeta.year}
-                          </span>
-                        )}
-                        <span className="rounded bg-paper/6 px-1.5 py-0.2 text-[9.5px] text-paper-muted">
-                          {itemBadge}
-                        </span>
-                        {isRead && <span className="ml-auto text-[9.5px] text-paper-faint">已读</span>}
-                      </div>
+                      {(posterMeta.year || scoreLabel || listBadge || isRead) && (
+                        <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-paper-faint">
+                          {posterMeta.year && (
+                            <span className="rounded bg-paper/6 px-1.5 py-0.2 font-mono text-[9.5px] text-paper-muted tabular-nums">
+                              {posterMeta.year}
+                            </span>
+                          )}
+                          {scoreLabel && (
+                            <span className="rounded bg-cinnabar/10 px-1.5 py-0.2 font-mono text-[9.5px] font-medium text-cinnabar-fg tabular-nums">
+                              ★ {scoreLabel}
+                            </span>
+                          )}
+                          {listBadge && (
+                            <span className="rounded bg-paper/6 px-1.5 py-0.2 text-[9.5px] text-paper-muted">
+                              {listBadge}
+                            </span>
+                          )}
+                          {isRead && <span className="ml-auto text-[9.5px] text-paper-faint">已读</span>}
+                        </div>
+                      )}
                     </div>
                   </button>
                 )
               }
 
-              // 网格海报视图 (3列紧凑布局，高信息密度)
+              // 网格海报视图 (3列紧凑布局，清爽无冗余角标)
               return (
                 <button
                   key={article.id}
                   type="button"
-                  onClick={() => onOpen(article)}
-                  className="group relative flex flex-col overflow-hidden rounded-xl border border-haze/60 bg-ink-raised text-left transition-all hover:border-cinnabar/45 hover:shadow-md hover:shadow-cinnabar/5 active:scale-[0.98]"
+                  onClick={() => handleOpenArticle(article, isVideo)}
+                  className="group relative flex flex-col overflow-hidden rounded-xl bg-transparent text-left transition-transform active:scale-[0.98]"
                 >
                   {/* 海报封面容器 */}
                   <div
-                    className={`relative w-full overflow-hidden bg-paper/6 ${
-                      isVideo ? 'aspect-[3/4]' : 'aspect-[16/10]'
+                    className={`relative w-full overflow-hidden rounded-xl border border-haze/50 bg-ink-raised ${
+                      isVideo ? 'aspect-[3/4]' : 'aspect-[4/3]'
                     }`}
                   >
                     {article.image ? (
@@ -593,57 +772,63 @@ export const SiteScreen = memo(function SiteScreen({
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     ) : (
-                      /* 缺省海报艺术占位 */
-                      <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-paper/10 via-paper/5 to-transparent p-2 text-center">
-                        <div className="flex size-8 items-center justify-center rounded-full bg-paper/8 text-paper-muted shadow-xs transition-transform group-hover:scale-110">
-                          {isVideo ? <Film size={15} strokeWidth={1.8} /> : <Layers3 size={15} strokeWidth={1.8} />}
+                      /* 缺省海报柔和占位 */
+                      <div className="relative flex h-full w-full flex-col items-center justify-center bg-paper/5 p-2 text-center">
+                        <div className="flex size-7 items-center justify-center rounded-lg bg-paper/7 text-paper-faint">
+                          {isVideo ? <Film size={14} strokeWidth={1.7} /> : <Layers3 size={14} strokeWidth={1.7} />}
                         </div>
-                        <span className="mt-1 font-mono text-[8.5px] font-semibold uppercase tracking-wider text-paper-faint line-clamp-1">
+                        <span className="mt-1.5 font-mono text-[8.5px] font-medium uppercase tracking-wider text-paper-faint line-clamp-1">
                           {brandName}
                         </span>
                       </div>
                     )}
 
-                    {/* 封面左上角画质/集数/状态角标 */}
-                    {posterMeta.badge && (
-                      <span className="absolute top-1 left-1 rounded bg-cinnabar/90 px-1 py-0.2 font-mono text-[9px] font-semibold text-white shadow-xs backdrop-blur-xs">
-                        {posterMeta.badge}
+                    {/* 封面左上角：排名或画质/集数/状态角标 */}
+                    {itemMeta?.rank != null ? (
+                      <span
+                        aria-label={`排名 ${itemMeta.rank}`}
+                        className={`absolute top-1.5 left-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded px-1 font-mono text-[9.5px] font-bold tabular-nums shadow-xs ${
+                          itemMeta.rank <= 3
+                            ? 'bg-cinnabar text-white'
+                            : 'bg-black/70 text-white'
+                        }`}
+                      >
+                        {itemMeta.rank}
                       </span>
-                    )}
+                    ) : cardBadge ? (
+                      <span className="absolute top-1.5 left-1.5 max-w-[74%] truncate rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-white backdrop-blur-xs">
+                        {cardBadge}
+                      </span>
+                    ) : null}
 
-                    {/* 封面右上角年份微标 */}
-                    {posterMeta.year && (
-                      <span className="absolute top-1 right-1 rounded bg-black/70 px-1 py-0.2 font-mono text-[9px] font-medium text-white/95 backdrop-blur-xs shadow-xs">
+                    {/* 封面右上角：评分或年份微标 */}
+                    {scoreLabel ? (
+                      <span className="absolute top-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-amber-300 tabular-nums backdrop-blur-xs">
+                        {scoreLabel}
+                      </span>
+                    ) : posterMeta.year ? (
+                      <span className="absolute top-1.5 right-1.5 rounded bg-black/68 px-1.5 py-0.5 font-mono text-[9px] font-medium leading-none text-white/95 tabular-nums backdrop-blur-xs">
                         {posterMeta.year}
                       </span>
-                    )}
-
-                    {/* 影视底部柔和渐变与微标 */}
-                    {isVideo && (
-                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent px-1.5 py-1 text-white">
-                        <span className="flex items-center gap-0.5 text-[9px] font-medium opacity-90">
-                          <Film size={9} />
-                          <span>{itemBadge}</span>
-                        </span>
-                      </div>
-                    )}
+                    ) : null}
                   </div>
 
-                  {/* 标题与紧凑元数据 */}
-                  <div className="flex flex-1 flex-col justify-between p-1.5 sm:p-2">
+                  {/* 标题与极简元数据（无重复「影视」标签） */}
+                  <div className="px-0.5 pt-1.5 pb-0.5">
                     <h3
-                      className={`line-clamp-2 text-[11.5px] sm:text-[12px] font-medium leading-[1.3] transition-colors group-hover:text-cinnabar-fg ${
+                      className={`line-clamp-2 text-[12px] font-medium leading-[1.32] transition-colors group-hover:text-cinnabar-fg ${
                         isRead ? 'text-paper-faint' : 'text-paper'
                       }`}
                       title={article.title}
                     >
-                      {itemMeta?.rank != null && <span className="mr-1.5 font-mono text-cinnabar-fg" aria-label={`排名 ${itemMeta.rank}`}>{itemMeta.rank}.</span>}
                       {posterMeta.cleanTitle}
                     </h3>
-                    <div className="mt-1 flex items-center justify-between text-[9.5px] text-paper-faint">
-                      <span className="truncate">{posterMeta.year || itemBadge}</span>
-                      {isRead && <span className="shrink-0 text-[8.5px] text-paper-faint">已读</span>}
-                    </div>
+                    {(metaLine || isRead) && (
+                      <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px] text-paper-faint">
+                        <span className="truncate tabular-nums">{metaLine}</span>
+                        {isRead && <span className="shrink-0">已读</span>}
+                      </div>
+                    )}
                   </div>
                 </button>
               )

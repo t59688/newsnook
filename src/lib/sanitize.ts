@@ -277,6 +277,7 @@ export function sanitizeArticleHtml(html: string): string {
       'data-media-pending',
       'data-source-page',
       'data-related-title',
+      'data-episode-title',
       'data-reader-image-fallbacks',
       // Linux.do / Discourse: source classes are removed, so trusted semantic
       // roles are converted to this app-owned marker before sanitization.

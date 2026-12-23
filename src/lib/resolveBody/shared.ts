@@ -12,10 +12,20 @@ import { getRuntimeProxyPrefs } from '../http'
 import { normalizeContentImages } from '../normalizeImages'
 import { sanitizeArticleHtml } from '../sanitize'
 import type { PublisherPreviewSource } from '../feedBodyEvidence'
+import type { WebCatalogDetailMeta } from '../../features/catalogEngine/detailMeta'
+import type { CatalogEpisodeGroup } from '../../features/catalogEngine/episodes'
+import type { CatalogItem } from '../../features/catalogEngine/types'
 
 export type { PublisherPreviewSource } from '../feedBodyEvidence'
 
 export type BodySource = 'feed' | 'feed-excerpt' | PublisherPreviewSource | 'readability' | 'netease' | 'video' | 'blocked'
+
+export interface CatalogDetailPayload {
+  meta: WebCatalogDetailMeta
+  episodes: CatalogEpisodeGroup[]
+  related: CatalogItem[]
+  pageUrl: string
+}
 
 export interface ResolvedBody {
   contentHtml: string
@@ -24,6 +34,8 @@ export interface ResolvedBody {
   bodySource: BodySource
   /** Google News 等解码后的出版社 URL；外开浏览器优先用 */
   resolvedOriginUrl?: string
+  /** CMS 影视/目录详情结构化数据（用于交互式选集、剧集信息与推荐面板） */
+  catalogDetail?: CatalogDetailPayload
 }
 
 /**

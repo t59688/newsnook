@@ -25,6 +25,16 @@ function sameContentUrl(left: string, right: string): boolean {
   return normalize(left) === normalize(right)
 }
 
+function visibleBodyText(document: Document): string {
+  const body = document.body
+  if (!body) return ''
+  const clone = body.cloneNode(true) as Element
+  for (const hidden of clone.querySelectorAll('script, style, noscript, template')) {
+    hidden.remove()
+  }
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim()
+}
+
 export function parseCatalogPage(source: NewsSource, request: CatalogRequest, html: string, finalUrl = request.url): CatalogPage {
   const ctx = pageContext(html, finalUrl)
   const previous = catalogProfileFor({ ...source, url: finalUrl })
@@ -46,12 +56,18 @@ export function parseCatalogPage(source: NewsSource, request: CatalogRequest, ht
   const canonical = siteUrl(ctx.document.querySelector('link[rel~="canonical"][href]')?.getAttribute('href') || '', ctx.baseUrl)
   let kind: CatalogPageKind = 'catalog'
   const title = ctx.document.querySelector('title')?.textContent || ''
+  const bodyText = visibleBodyText(ctx.document)
+  const looksLikeSearchPage = /(?:search|so|query|wd=|q=|keyword=)/i.test(finalUrl) || request.method === 'POST'
+  const emptySearchSignal = /(?:共找到\s*0\s*[个条部]|没有找到相关|未找到相关|暂无相关|搜索结果为空|0\s*results?\s*found|no\s*results?\s*found)/i.test(bodyText)
+  const onlyTextRankFallback = catalog.items.length > 0 && catalog.items.every((item) => !item.image && item.rank != null)
   if (/just a moment|attention required|access denied|verify.*human|安全验证|访问受限|人机验证/i.test(title) || ctx.document.querySelector('#challenge-form, .cf-challenge, #captcha-container')) kind = 'blocked'
+  else if (looksLikeSearchPage && emptySearchSignal && onlyTextRankFallback) kind = 'empty'
   else if (!catalog.items.length) {
-    const text = ctx.document.body?.textContent || ''
-    if (/暂无|没有找到|未找到|无相关|no results|nothing found|not found/i.test(text)) kind = 'empty'
-    else if (navigation.groups.length || capabilities.controls.length || capabilities.search) kind = 'navigation'
-    else if (ctx.document.querySelector('script[src]') && text.trim().length < 100) kind = 'dynamic'
+    const hasDynamicShell = Boolean(ctx.document.querySelector('script[src]') && bodyText.length < 100)
+    if (/暂无|没有找到|未找到|无相关|no results|nothing found|not found/i.test(bodyText)) kind = 'empty'
+    else if (navigation.groups.length || capabilities.controls.length) kind = 'navigation'
+    else if (hasDynamicShell) kind = 'dynamic'
+    else if (capabilities.search) kind = 'navigation'
     else kind = 'unsupported'
   } else if (ctx.document.querySelector('meta[property="og:type"][content="article"]') && ctx.document.querySelector('main h1, article h1')) kind = 'detail'
   else if (catalog.items.length === 1 && sameContentUrl(catalog.items[0].originUrl, finalUrl)) kind = 'detail'
@@ -71,7 +87,12 @@ export function parseCatalogPage(source: NewsSource, request: CatalogRequest, ht
   const itemMetadata: NonNullable<CatalogPage['itemMetadata']> = {}
   for (const item of catalog.items) {
     if (!filtered.some(article => article.originUrl === item.originUrl)) continue
-    itemMetadata[item.originUrl] = { entityType: item.entityType ?? item.contentType ?? 'unknown', rank: item.rank, score: item.score }
+    itemMetadata[item.originUrl] = {
+      entityType: item.entityType ?? item.contentType ?? 'unknown',
+      rank: item.rank,
+      score: item.score,
+      ...(item.badge ? { badge: item.badge } : {}),
+    }
   }
   const inCatalog = (url: string) => !provider || Boolean(curatedCinemaNextUrl(provider, finalUrl, url))
   const groups = provider ? navigation.groups.flatMap(group => {

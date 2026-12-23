@@ -12,6 +12,7 @@ export interface CatalogItem {
   entityType?: CatalogEntityType
   rank?: number
   score?: number
+  badge?: string
 }
 
 /** 抽取信号来源 */

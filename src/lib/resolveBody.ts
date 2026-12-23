@@ -13,7 +13,8 @@ import { shouldUseOriginPlayerSurface } from '../features/mediaSniffer/originPla
 import { discoverMediaDescriptor, mediaDescriptorHtml } from '../features/mediaSniffer/service'
 import { firstImageIn } from './articlePreview'
 import { appendRelatedCatalogHtml, extractRelatedCatalog } from '../features/catalogEngine/related'
-import { extractWebCatalogDetailMeta } from '../features/catalogEngine/detailMeta'
+import { catalogDetailCardHtml, extractWebCatalogDetailMeta } from '../features/catalogEngine/detailMeta'
+import { catalogEpisodesHtml, extractDetailEpisodes } from '../features/catalogEngine/episodes'
 import { normalizeCatalogTitle } from '../features/catalogEngine/normalize'
 import { catalogRequestOptions } from '../features/siteCatalog/requestIdentity'
 import { nnyyListingUrlForDetail } from '../features/frameworkDetect/adapters/nnyy'
@@ -66,7 +67,13 @@ import {
   withVideoDiscoveryFailed,
 } from './resolveBody/video'
 
-export type { BodySource, MediaResolvedHandler, PublisherPreviewSource, ResolvedBody } from './resolveBody/shared'
+export type {
+  BodySource,
+  CatalogDetailPayload,
+  MediaResolvedHandler,
+  PublisherPreviewSource,
+  ResolvedBody,
+} from './resolveBody/shared'
 export {
   CRAWLER_FALLBACK_UAS,
   buildBlockedPublisherFallbackForTest,
@@ -123,7 +130,8 @@ async function withRelatedFromPage(
   const source = findSource(article.sourceId, extraSources)
   if (!source || source.kind !== 'web-catalog') return resolved
 
-  const meta = extractWebCatalogDetailMeta(pageHtml)
+  const meta = extractWebCatalogDetailMeta(pageHtml, pageUrl)
+  const episodes = extractDetailEpisodes(pageHtml, pageUrl)
   let items = extractRelatedCatalog(pageHtml, pageUrl, {
     excludeUrls: relatedExcludeUrls(source),
   })
@@ -144,28 +152,62 @@ async function withRelatedFromPage(
     }
   }
 
+  let resolvedMeta = meta
   let contentHtml = resolved.contentHtml
   if (resolved.bodySource === 'video') {
-    const synopsis =
+    const fallbackSynopsis =
       meta.synopsis ||
       normalizeCatalogTitle(cleanSummaryText(article.summary, meta.title || article.title))
-    if (synopsis && synopsis.length >= 12) {
-      const clipped = synopsis.length > 220 ? `${synopsis.slice(0, 217)}…` : synopsis
-      contentHtml = contentHtml.replace(
-        /<p>[\s\S]*?<\/p>\s*$/i,
-        `<p>${escapeHtml(clipped)}</p>`,
-      )
+    resolvedMeta = {
+      ...meta,
+      synopsis: fallbackSynopsis && fallbackSynopsis.length >= 12 ? fallbackSynopsis : meta.synopsis,
     }
+    const richCard = catalogDetailCardHtml(resolvedMeta)
+    if (richCard) {
+      // Replace the bare trailing fallback paragraph with the structured detail card.
+      if (/<p>[\s\S]*?<\/p>\s*$/i.test(contentHtml)) {
+        contentHtml = contentHtml.replace(/<p>[\s\S]*?<\/p>\s*$/i, richCard)
+      } else {
+        contentHtml = `${contentHtml}${richCard}`
+      }
+    }
+    if (episodes.length) {
+      contentHtml = `${contentHtml}${catalogEpisodesHtml(episodes)}`
+    }
+  } else if (episodes.length) {
+    const richCard = catalogDetailCardHtml(resolvedMeta)
+    contentHtml = `${richCard}${contentHtml}${catalogEpisodesHtml(episodes)}`
   }
 
   if (items.length) {
     contentHtml = appendRelatedCatalogHtml(contentHtml, items)
   }
 
+  const hasCinemaDetail = Boolean(
+    episodes.length > 0 ||
+    items.length > 0 ||
+    resolvedMeta.rating ||
+    resolvedMeta.director ||
+    resolvedMeta.actors ||
+    resolvedMeta.status ||
+    (resolved.bodySource === 'video' && (resolvedMeta.synopsis || resolvedMeta.year || resolvedMeta.area)),
+  )
+
   return {
     ...resolved,
-    title: meta.title || resolved.title,
+    title: resolvedMeta.title || resolved.title,
+    image: resolved.image || resolvedMeta.poster,
     contentHtml: sanitizeArticleHtml(contentHtml),
+    ...(hasCinemaDetail
+      ? {
+          catalogDetail: {
+            meta: resolvedMeta,
+            episodes,
+            related: items,
+            pageUrl,
+          },
+        }
+      : {}),
   }
 }
 

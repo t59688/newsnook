@@ -60,7 +60,13 @@ import {
   usableShareTitle,
   withResolvedShareTitle,
 } from '../lib/shareLink'
-import { resolveArticleBody, pageUserAgentForArticle, type BodySource, type PublisherPreviewSource } from '../lib/resolveBody'
+import {
+  resolveArticleBody,
+  pageUserAgentForArticle,
+  type BodySource,
+  type CatalogDetailPayload,
+  type PublisherPreviewSource,
+} from '../lib/resolveBody'
 import { articleCoverUrl } from '../lib/articleAudio'
 import { isCachedExcerptSource, isExcerptUpgrade, isPublisherPreviewSource, shouldRecheckCachedExcerpt, shouldReplaceCachedBody } from '../lib/feedBodyEvidence'
 import { shouldRenderStandaloneCover } from '../lib/articlePreview'
@@ -89,6 +95,8 @@ import type { ReadAloudPrefs } from '../features/readAloud/types'
 import { fetchCommentCount, supportsComments } from '../features/comments/service'
 import { CommentsDrawer } from '../features/comments/components/CommentsDrawer'
 import { articleFromRelatedLink } from '../features/catalogEngine/toArticles'
+import { recordCmsWatch } from '../features/siteCatalog/watchHistory'
+import { CmsCinemaDetailPanel } from '../components/CmsCinemaDetailPanel'
 import { isCustomSourceId, type NewsSource } from '../sources/registry'
 import { isVideoDocumentUrl } from '../lib/videoDocumentUrl'
 import type { InkVideoPlayerFullscreenHandle } from '../components/InkVideoPlayer'
@@ -202,6 +210,7 @@ export function ReaderScreen({
   })
   const [resolvedOriginUrl, setResolvedOriginUrl] = useState<string | undefined>()
   const [resolvedTitle, setResolvedTitle] = useState<string | undefined>()
+  const [catalogDetail, setCatalogDetail] = useState<CatalogDetailPayload | undefined>()
   const [error, setError] = useState<string | null>(null)
   const [fromCache, setFromCache] = useState(false)
   const [excerptSavedAt, setExcerptSavedAt] = useState<number | null>(null)
@@ -570,6 +579,23 @@ export function ReaderScreen({
       const target = event.target
       if (event.defaultPrevented || !(target instanceof Element)) return
       const link = target.closest<HTMLAnchorElement>('a[href]')
+      if (link?.getAttribute('data-reader-role') === 'catalog-episode') {
+        const href = link.href
+        if (href && onOpenRelated) {
+          event.preventDefault()
+          event.stopPropagation()
+          const epTitle =
+            link.getAttribute('data-episode-title') ||
+            link.textContent?.replace(/\s+/g, ' ').trim() ||
+            '选集'
+          const combinedTitle = article.title ? `${article.title} · ${epTitle}` : epTitle
+          onOpenRelated({
+            ...articleFromRelatedLink(article, href, combinedTitle, article.image),
+            contentType: 'video',
+          })
+          return
+        }
+      }
       if (link?.getAttribute('data-reader-role') === 'related-item') {
         const href = link.href
         if (href && onOpenRelated) {
@@ -691,6 +717,7 @@ export function ReaderScreen({
     setExcerptSavedAt(null)
     setResolvedOriginUrl(undefined)
     setResolvedTitle(undefined)
+    setCatalogDetail(undefined)
     setFromCache(false)
 
     const loadFromNetwork = () => {
@@ -707,6 +734,7 @@ export function ReaderScreen({
           // 正文与媒体嗅探分开：先显示抽取结果，播放器地址稍后增量补上。
           setHtml(resolved.contentHtml)
           setResolvedTitle(resolved.title)
+          if (resolved.catalogDetail) setCatalogDetail(resolved.catalogDetail)
           if (resolved.bodySource !== 'video') {
             const previewArticle = withArticlePreviewImage(withResolvedShareTitle(article, resolved.title), resolved.contentHtml, resolved.image)
             const cached = saveCachedBody(previewArticle, {
@@ -726,7 +754,23 @@ export function ReaderScreen({
           setExcerptSavedAt(isCachedExcerptSource(resolved.bodySource) ? Date.now() : null)
           setResolvedOriginUrl(resolved.resolvedOriginUrl)
           setResolvedTitle(resolved.title)
+          setCatalogDetail(resolved.catalogDetail)
           setLoadState('ready')
+          if (resolved.catalogDetail && (resolved.bodySource === 'video' || resolved.catalogDetail.episodes.length > 0)) {
+            const detail = resolved.catalogDetail
+            const currentUrl = resolved.resolvedOriginUrl || article.originUrl || detail.pageUrl
+            const matchedEp = detail.episodes
+              .flatMap((g) => g.episodes)
+              .find((ep) => ep.url === currentUrl)
+            recordCmsWatch({
+              sourceId: article.sourceId,
+              originUrl: detail.pageUrl || currentUrl,
+              title: detail.meta.title || resolved.title || article.title,
+              image: detail.meta.poster || resolved.image || article.image,
+              episodeUrl: matchedEp?.url,
+              episodeTitle: matchedEp?.title,
+            })
+          }
           // 视频稿正文只是占位文案，缓存没有意义
           if (resolved.bodySource !== 'video') {
             const previewArticle = withArticlePreviewImage(withResolvedShareTitle(article, resolved.title), resolved.contentHtml, resolved.image)
@@ -1672,7 +1716,8 @@ export function ReaderScreen({
             }
           >
             <div ref={contentMeasureRef}>
-            {/* 标题在正文抽取期间就已就位，不随加载状态闪烁 */}
+            {/* 标题在正文抽取期间就已就位，不随加载状态闪烁；CMS 影视详情面板就绪后由面板承载主标题与元信息 */}
+            {!(loadState === 'ready' && catalogDetail) && (
             <div className="editorial-reader-heading page-x lg:px-8 pt-3">
               <span className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-cinnabar-fg">
                 <span className="h-px w-5 bg-cinnabar" aria-hidden />
@@ -1779,8 +1824,9 @@ export function ReaderScreen({
                 </div>
               )}
             </div>
+            )}
 
-            {showStandaloneCover && coverUrl && article.contentType !== 'video' && (
+            {showStandaloneCover && coverUrl && article.contentType !== 'video' && !(loadState === 'ready' && catalogDetail) && (
               <div className="editorial-reader-cover mt-5 page-x lg:px-8">
                 <InkImage
                   src={coverUrl}
@@ -1887,11 +1933,60 @@ export function ReaderScreen({
 
               {loadState === 'ready' && (
                 <>
+                  {catalogDetail && (
+                    <div data-reader-block className="mb-5">
+                      <CmsCinemaDetailPanel
+                        detail={catalogDetail}
+                        currentUrl={resolvedOriginUrl || article.originUrl}
+                        fallbackTitle={displayedTitle}
+                        fallbackPoster={articlePoster}
+                        onOpenOriginal={openOriginal}
+                        onOpenEpisode={(ep) => {
+                          const baseTitle = catalogDetail.meta.title || displayedTitle || article.title
+                          recordCmsWatch({
+                            sourceId: article.sourceId,
+                            originUrl: catalogDetail.pageUrl || resolvedOriginUrl || article.originUrl || ep.url,
+                            title: baseTitle,
+                            image: catalogDetail.meta.poster || articlePoster,
+                            episodeUrl: ep.url,
+                            episodeTitle: ep.title,
+                          })
+                          if (onOpenRelated) {
+                            onOpenRelated({
+                              ...articleFromRelatedLink(
+                                article,
+                                ep.url,
+                                `${baseTitle} · ${ep.title}`,
+                                catalogDetail.meta.poster || articlePoster,
+                              ),
+                              contentType: 'video',
+                            })
+                          } else {
+                            openContentLink(ep.url)
+                          }
+                        }}
+                        onOpenRelatedItem={(item) => {
+                          if (onOpenRelated) {
+                            onOpenRelated(
+                              articleFromRelatedLink(
+                                article,
+                                item.originUrl,
+                                item.title,
+                                item.image,
+                              ),
+                            )
+                          } else {
+                            openContentLink(item.originUrl)
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
                   <ArticleProseHtml
                     innerRef={proseRef}
                     html={proseHtml}
                     lang={isCjkArticle ? 'zh' : 'en'}
-                    className={`reader-prose ${
+                    className={`reader-prose ${catalogDetail ? 'has-cinema-panel ' : ''}${
                       showTranslation && translationState === 'loading'
                         ? 'translation-pending'
                         : showTranslation && translationState === 'error'

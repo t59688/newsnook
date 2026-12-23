@@ -1,5 +1,5 @@
 export type CatalogEntityType = 'article' | 'video' | 'person' | 'collection' | 'unknown'
-export interface CatalogItemMetadata { entityType: CatalogEntityType; rank?: number; score?: number }
+export interface CatalogItemMetadata { entityType: CatalogEntityType; rank?: number; score?: number; badge?: string }
 
 export function isPersonDocumentUrl(value: string): boolean {
   try { return /\/(?:actors?|people|persons?|stars?|authors?)(?:\/|[._-])/i.test(new URL(value).pathname) } catch { return false }

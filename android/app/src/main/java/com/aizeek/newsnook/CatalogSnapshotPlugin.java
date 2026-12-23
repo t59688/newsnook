@@ -51,6 +51,7 @@ public class CatalogSnapshotPlugin extends Plugin {
         Runnable poll;
         Runnable timeout;
         long navigationEpoch;
+        boolean pageStarted;
         String stableHtml;
         int stableCount;
         boolean settled;
@@ -127,7 +128,6 @@ public class CatalogSnapshotPlugin extends Plugin {
                 @Override public void run() { poll(operation, this); }
             };
             operation.timeout = () -> reject(operation, "目录快照加载超时");
-            handler.postDelayed(operation.poll, POLL_INTERVAL_MS);
             handler.postDelayed(operation.timeout, timeoutMs);
             view.loadUrl(url);
         } catch (RuntimeException error) {
@@ -198,6 +198,7 @@ public class CatalogSnapshotPlugin extends Plugin {
 
             @Override public void onPageStarted(WebView ignored, String target, Bitmap favicon) {
                 if (!isCurrent(operation)) return;
+                operation.pageStarted = true;
                 operation.navigationEpoch++;
                 operation.stableHtml = null;
                 operation.stableCount = 0;
@@ -280,6 +281,10 @@ public class CatalogSnapshotPlugin extends Plugin {
                 }
                 JSONObject snapshot = new JSONObject((String) decoded);
                 String resultUrl = snapshot.optString("url", "");
+                if (!operation.pageStarted || "about:blank".equals(resultUrl)) {
+                    handler.postDelayed(again, POLL_INTERVAL_MS);
+                    return;
+                }
                 if (!CatalogSnapshotPolicy.isInitialUrlAllowed(resultUrl)
                     || CatalogSnapshotPolicy.shouldBlockNavigation(operation.initialUrl, resultUrl, true, "GET")) {
                     reject(operation, "目录页面跳转超出允许范围");

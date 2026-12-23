@@ -37,11 +37,42 @@ function structuredSearch(document: Document, baseUrl: string): CatalogRequest |
   return undefined
 }
 
+const DECLARED_ROUTE_MAP_RE = /(?:\\?"|')(\/(?:[a-z0-9_-]+\/)*search\/?)(?:\\?"|')\s*:\s*(?:\\?"|')search(?:\\?"|')/i
+const DECLARED_ROUTE_KEY_RE = /(?:\\?"|')(?:searchPath|searchRoute|searchUrl)(?:\\?"|')\s*:\s*(?:\\?"|')(\/(?:[a-z0-9_-]+\/)*search(?:\/|\?[a-z_]+=)?)(?:\\?"|')/i
+
+/**
+ * Discovers search routes explicitly declared in SSR framework manifests
+ * (e.g. Next.js RSC `__next_f`, `__NEXT_DATA__`, Nuxt) when no classic `<form>`
+ * is rendered on mobile/SPA entry pages. Pure text inspection; never evaluates JS.
+ */
+function declaredRouteSearch(document: Document, baseUrl: string): CatalogRequest | undefined {
+  let scanned = 0
+  for (const script of document.querySelectorAll('script:not([src])')) {
+    if (scanned >= 24) break
+    const type = (script.getAttribute('type') || '').toLowerCase()
+    if (type && type !== 'text/javascript' && type !== 'application/javascript' && type !== 'application/json') continue
+    const body = script.textContent || ''
+    if (!body || body.length > 262144 || !/search/i.test(body)) continue
+    scanned++
+    const match = body.match(DECLARED_ROUTE_MAP_RE) ?? body.match(DECLARED_ROUTE_KEY_RE)
+    const rawRoute = match?.[1]
+    if (!rawRoute) continue
+    const template = rawRoute.endsWith('/') || rawRoute.endsWith('=')
+      ? `${rawRoute}{query}`
+      : `${rawRoute}/{query}`
+    const url = searchCapabilityUrl(template, baseUrl)
+    if (url) return { url: url.replace(/%7Bquery%7D/gi, '{query}'), method: 'GET' }
+  }
+  return undefined
+}
+
 /** Shared deterministic discovery for static HTML and a rendered DOM snapshot. */
 export function discoverPageCapabilities(document: Document, baseUrl: string, engine: FrameworkId, request: CatalogRequest, source: CatalogCapabilities['source'] = 'html'): CatalogCapabilities {
   const forms = discoverFormCapabilities(document, baseUrl, engine, request)
   const links = discoverLinkControls(document, baseUrl, request.url, engine)
-  const search = forms.search ?? structuredSearch(document, baseUrl)
+  const schemaSearch = forms.search ? undefined : structuredSearch(document, baseUrl)
+  const manifestSearch = forms.search || schemaSearch ? undefined : declaredRouteSearch(document, baseUrl)
+  const search = forms.search ?? schemaSearch ?? manifestSearch
   const signatures = new Set<string>()
   const controls = [...forms.controls, ...links.controls].filter(control => {
     const signature = control.semantic + ':' + control.choices.map(choice => JSON.stringify(choice.request)).join('|')
@@ -51,7 +82,11 @@ export function discoverPageCapabilities(document: Document, baseUrl: string, en
   }).slice(0, MAX_CONTROLS)
   return {
     version: 1, source, engine, controls, search,
-    searchEvidence: forms.searchEvidence ?? (search ? { confidence: 'direct', signals: ['schema-search-action', 'declared-url-template'] } : undefined),
+    searchEvidence: forms.searchEvidence ?? (schemaSearch
+      ? { confidence: 'direct', signals: ['schema-search-action', 'declared-url-template'] }
+      : manifestSearch
+        ? { confidence: 'corroborated', signals: ['ssr-route-manifest', 'declared-search-route'] }
+        : undefined),
     nextRequest: forms.nextRequest,
     issues: [...forms.issues, ...links.issues].slice(0, 24),
   }

@@ -266,7 +266,7 @@ html:not([data-eink='1']) .reader-prose b {
   font-weight: 700;
 }
 
-html:not([data-eink='1']) .reader-prose a {
+html:not([data-eink='1']) .reader-prose a:not([data-reader-role='catalog-episode']):not([data-reader-role='related-item']) {
   border-bottom: 1px solid var(--tone-cinnabar) !important;
   text-underline-offset: 3px;
 }

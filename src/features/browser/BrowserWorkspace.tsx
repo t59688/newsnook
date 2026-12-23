@@ -865,11 +865,17 @@ export function BrowserWorkspace({
         <span>{currentResources.length ? '发现 ' + currentResources.length + ' 个资源' : '浏览或播放视频后自动识别'}</span>
         <button type="button" disabled={!active || session.pending} onClick={() => {void session.command('scanMedia')}} className="flex min-h-11 items-center gap-1.5 px-2 disabled:opacity-30"><RefreshCw size={16}/>重新扫描</button>
       </div>
-      {currentResources.length ? <ul className="divide-y divide-haze">{currentResources.map(resource => <li key={resource.id || resource.url} className="flex items-center gap-3 py-4">
-        <Film size={21} className="shrink-0 text-paper-muted"/>
-        <MediaResourceSummary resource={resource}/>
-        <button type="button" aria-label={'播放 ' + browserResourceTitle(resource)} onClick={() => {setPlayError(''); setRevealingPage(false); setPlaying({resource, resources:currentResources, title, selection:++playbackSelection.current, tabId:session.state.tabId}); setPanel(null)}}
-          className="browser-media-play" title="播放"><Play size={20} strokeWidth={1.9} aria-hidden="true"/></button>
+      {currentResources.length ? <ul className="divide-y divide-haze">{currentResources.map(resource => <li key={resource.id || resource.url}>
+        <button
+          type="button"
+          aria-label={'播放 ' + browserResourceTitle(resource)}
+          onClick={() => {setPlayError(''); setRevealingPage(false); setPlaying({resource, resources:currentResources, title, selection:++playbackSelection.current, tabId:session.state.tabId}); setPanel(null)}}
+          className="flex w-full items-center gap-3 rounded-xl px-1.5 py-3.5 text-left transition-colors hover:bg-paper/5 active:bg-paper/10"
+        >
+          <Film size={21} className="shrink-0 text-paper-muted" aria-hidden="true"/>
+          <MediaResourceSummary resource={resource}/>
+          <span className="browser-media-play shrink-0" aria-hidden="true"><Play size={20} strokeWidth={1.9}/></span>
+        </button>
       </li>)}</ul> : <div className="flex min-h-40 flex-col items-center justify-center text-paper-muted"><Film size={30} strokeWidth={1.4}/><p className="mt-4 text-[14px]">暂未发现可播放资源</p></div>}
       {!!blockedResources.length && <details className="mt-3 border-t border-haze pt-3 text-[13px] text-paper-muted">
         <summary className="min-h-11 cursor-pointer py-3">已排除 {blockedResources.length} 个疑似广告或受保护资源</summary>

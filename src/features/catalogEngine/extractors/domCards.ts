@@ -88,10 +88,26 @@ export function extractDomCards(html: string, pageUrl: string, document?: Docume
     const person = /(?:\/|\s|^)Person(?:\s|$)/.test(card.getAttribute('itemtype') || '') || isPersonDocumentUrl(originUrl)
     const contentType = person || articleRoute ? 'article' : videoEvidence ? 'video' : card.tagName.toLowerCase() === 'article' || card.matches('.post, .entry, [itemtype*="Article"]') ? 'article' : undefined
     const entityType = person ? 'person' : contentType ?? 'unknown'
-    const rating = card.querySelector('[itemprop="ratingValue"]')
-    const rawScore = rating?.getAttribute('content') || rating?.textContent?.trim()
-    const score = rawScore && /^\d+(?:\.\d+)?$/.test(rawScore) ? Number(rawScore) : undefined
-    const item: CatalogItem = { id: `dom-${count++}`, originUrl, title, image, summary, publishedAt, contentType, entityType, rank: rankOf(card), ...(score != null && Number.isFinite(score) ? { score } : {}) }
+    const rating = card.querySelector('[itemprop="ratingValue"], .score, .rating, .pic-tag-t, .vod-score, .module-item-douban')
+    const rawScoreMatch = (rating?.getAttribute('content') || rating?.textContent?.trim() || '').match(/(\d+(?:\.\d+)?)/)
+    const parsedScore = rawScoreMatch ? Number(rawScoreMatch[1]) : undefined
+    const score = parsedScore != null && Number.isFinite(parsedScore) && parsedScore > 0 && parsedScore <= 10 ? parsedScore : undefined
+    const badgeEl = card.querySelector('.pic-text, .module-item-note, .remarks, .video-text, .vod-status, .pic-tag-b, .module-item-text, .vod-remarks, .note')
+    const rawBadge = stripTags(badgeEl?.textContent || '').replace(/\s+/g, ' ').trim()
+    const badge = rawBadge && rawBadge.length <= 16 && !/^\d+(?:\.\d+)?分?$/.test(rawBadge) && rawBadge !== title ? rawBadge : undefined
+    const item: CatalogItem = {
+      id: `dom-${count++}`,
+      originUrl,
+      title,
+      image,
+      summary,
+      publishedAt,
+      contentType,
+      entityType,
+      rank: rankOf(card),
+      ...(score != null ? { score } : {}),
+      ...(badge ? { badge } : {}),
+    }
     const parent = collectionParent(card)
     if (!parent) continue
     const items = groups.get(parent) ?? []

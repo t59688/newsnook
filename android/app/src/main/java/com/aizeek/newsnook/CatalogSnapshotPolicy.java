@@ -1,6 +1,5 @@
 package com.aizeek.newsnook;
 
-import java.net.URI;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
@@ -28,8 +27,8 @@ final class CatalogSnapshotPolicy {
     private CatalogSnapshotPolicy() {}
 
     static boolean isInitialUrlAllowed(String raw) {
-        URI uri = parseHttp(raw);
-        return uri != null && uri.getRawUserInfo() == null;
+        HttpUrl url = parseHttp(raw);
+        return url != null && !hasUserInfo(url);
     }
 
     static boolean isSessionIdAllowed(String value) {
@@ -52,18 +51,16 @@ final class CatalogSnapshotPolicy {
         boolean mainFrame,
         String method
     ) {
-        URI target = parseHttp(targetUrl);
-        if (target == null || target.getRawUserInfo() != null || isAdHost(target.getHost())) return true;
+        HttpUrl target = parseHttp(targetUrl);
+        if (target == null || hasUserInfo(target) || isAdHost(target.host())) return true;
         if (!mainFrame) return false;
         if (!"GET".equalsIgnoreCase(method)) return true;
 
-        URI initial = parseHttp(initialUrl);
+        HttpUrl initial = parseHttp(initialUrl);
         if (initial == null) return true;
-        if (initial.getHost().equalsIgnoreCase(target.getHost())) return false;
-        HttpUrl initialHttp = HttpUrl.parse(initialUrl);
-        HttpUrl targetHttp = HttpUrl.parse(targetUrl);
-        String initialSite = initialHttp == null ? null : initialHttp.topPrivateDomain();
-        String targetSite = targetHttp == null ? null : targetHttp.topPrivateDomain();
+        if (initial.host().equalsIgnoreCase(target.host())) return false;
+        String initialSite = initial.topPrivateDomain();
+        String targetSite = target.topPrivateDomain();
         return initialSite == null || !initialSite.equalsIgnoreCase(targetSite);
     }
 
@@ -79,16 +76,17 @@ final class CatalogSnapshotPolicy {
         return value == null || (value.length() <= 512 && value.indexOf('\r') < 0 && value.indexOf('\n') < 0);
     }
 
-    private static URI parseHttp(String raw) {
+    private static boolean hasUserInfo(HttpUrl url) {
+        return !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
+    }
+
+    private static HttpUrl parseHttp(String raw) {
         if (raw == null || raw.trim().isEmpty()) return null;
-        try {
-            URI uri = new URI(raw.trim());
-            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-            if (!("http".equals(scheme) || "https".equals(scheme))) return null;
-            return uri.getHost() == null || uri.getHost().isEmpty() ? null : uri;
-        } catch (Exception ignored) {
-            return null;
-        }
+        HttpUrl url = HttpUrl.parse(raw.trim());
+        if (url == null) return null;
+        String scheme = url.scheme().toLowerCase(Locale.ROOT);
+        if (!("http".equals(scheme) || "https".equals(scheme))) return null;
+        return url.host().isEmpty() ? null : url;
     }
 
     private static boolean isAdHost(String value) {

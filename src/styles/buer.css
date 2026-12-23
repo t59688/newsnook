@@ -250,7 +250,13 @@ html[data-scheme='buer'] .reader-prose b {
   border-bottom: 2px solid #C8F008;
   padding-bottom: 1px;
 }
-html[data-scheme='buer'] .reader-prose a {
+html[data-scheme='buer'] .reader-prose [data-reader-role='catalog-credits'] strong {
+  color: var(--color-paper-faint);
+  font-weight: 550;
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+html[data-scheme='buer'] .reader-prose a:not([data-reader-role='catalog-episode']):not([data-reader-role='related-item']) {
   color: inherit !important;
   text-decoration: none !important;
   border-bottom: 2px solid #C8F008 !important;
@@ -320,28 +326,34 @@ html[data-scheme='buer'][data-theme='light'] .fill-cinnabar-fg {
 /* 3. 浅色透明度徽章与标签 (如 Discourse, HOT, 通告条)：
    - 昼读模式：柔和淡青柠檬微洗底色 (#EEF6CE) + 精致微边框 + 纯黑/深墨文字，对比度 14:1
    - 夜读模式：玄黑底上升温纯正电光绿 (#C8F008)，晶莹璀璨 */
-html[data-scheme='buer'][data-theme='light'] [class*="bg-cinnabar\/"] {
+html[data-scheme='buer'][data-theme='light'] [class^="bg-cinnabar\/"],
+html[data-scheme='buer'][data-theme='light'] [class*=" bg-cinnabar\/"] {
   background-color: #EEF6CE !important;
   border-color: rgba(180, 220, 10, 0.45) !important;
   color: #111215 !important;
 }
-html[data-scheme='buer'][data-theme='light'] [class*="bg-cinnabar\/"] svg {
+html[data-scheme='buer'][data-theme='light'] [class^="bg-cinnabar\/"] svg,
+html[data-scheme='buer'][data-theme='light'] [class*=" bg-cinnabar\/"] svg {
   color: #111215 !important;
   stroke: #111215 !important;
 }
-html[data-scheme='buer'][data-theme='light'] [class*="bg-cinnabar\/"] svg:not([fill='none']):not(.lucide) {
+html[data-scheme='buer'][data-theme='light'] [class^="bg-cinnabar\/"] svg:not([fill='none']):not(.lucide),
+html[data-scheme='buer'][data-theme='light'] [class*=" bg-cinnabar\/"] svg:not([fill='none']):not(.lucide) {
   fill: currentColor !important;
 }
-html[data-scheme='buer'][data-theme='dark'] [class*="bg-cinnabar\/"] {
+html[data-scheme='buer'][data-theme='dark'] [class^="bg-cinnabar\/"],
+html[data-scheme='buer'][data-theme='dark'] [class*=" bg-cinnabar\/"] {
   background-color: rgba(200, 240, 8, 0.14) !important;
   border-color: rgba(200, 240, 8, 0.3) !important;
   color: #C8F008 !important;
 }
-html[data-scheme='buer'][data-theme='dark'] [class*="bg-cinnabar\/"] svg {
+html[data-scheme='buer'][data-theme='dark'] [class^="bg-cinnabar\/"] svg,
+html[data-scheme='buer'][data-theme='dark'] [class*=" bg-cinnabar\/"] svg {
   color: #C8F008 !important;
   stroke: #C8F008 !important;
 }
-html[data-scheme='buer'][data-theme='dark'] [class*="bg-cinnabar\/"] svg:not([fill='none']):not(.lucide) {
+html[data-scheme='buer'][data-theme='dark'] [class^="bg-cinnabar\/"] svg:not([fill='none']):not(.lucide),
+html[data-scheme='buer'][data-theme='dark'] [class*=" bg-cinnabar\/"] svg:not([fill='none']):not(.lucide) {
   fill: currentColor !important;
 }
 
