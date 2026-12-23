@@ -1,9 +1,9 @@
 import {BrowserLoadProgress} from './BrowserLoadProgress'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronRight, Clock3, Copy,
-  Download, Film, Globe2, Home, Images, Laptop, LoaderCircle, LogOut, ScanText, Share2, Shield,
-  MoreHorizontal, Pencil, Play, Plus, RefreshCw, Settings2, ShieldCheck, Trash2, X, BotMessageSquare,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bookmark, BookmarkCheck, BookmarkPlus, ChevronRight, Clock3, Copy,
+  Download, EyeOff, Film, Globe2, Home, Images, Laptop, LayoutGrid, LoaderCircle, Lock, LogOut, ScanText, Share2, Shield,
+  MoreHorizontal, Pencil, Play, Plus, RefreshCw, Settings2, ShieldCheck, SlidersHorizontal, Trash2, X, BotMessageSquare,
 } from 'lucide-react'
 import { Share } from '@capacitor/share'
 import { Capacitor } from '@capacitor/core'
@@ -613,25 +613,31 @@ export function BrowserWorkspace({
 
   const openMediaPanel = () => {openPanel('media'); if (active) void session.command('scanMedia')}
 
-  const menuItems: {label: string; icon: typeof Bookmark; action: () => void; disabled?: boolean; selected?: boolean; badge?: string}[] = [
-    {label: marked ? '已加书签' : '添加书签', icon: marked ? BookmarkCheck : Bookmark, action: toggleBookmark, disabled: !active, selected: marked},
+  const activeScriptCount = active ? (session.state.activeScriptCount ?? 0) : 0
+  type ToolItem = {label: string; icon: typeof Bookmark; action: () => void; disabled?: boolean; selected?: boolean; badge?: string}
+  const commonMenuItems: ToolItem[] = [
+    {label: marked ? '已加书签' : '添加书签', icon: marked ? BookmarkCheck : BookmarkPlus, action: toggleBookmark, disabled: !active, selected: marked},
     {label:'书签', icon:Bookmark, action:() => openPanel('bookmarks')},
     {label:'浏览历史', icon:Clock3, action:() => openPanel('history'), disabled:historyHidden},
     {label:'下载管理', icon:Download, action:() => runCommand('downloads')},
-    {label:'主页', icon:Home, action:goHome, disabled:session.pending},
     {label:'媒体资源', icon:Film, action:openMediaPanel, disabled:!active, badge:currentResources.length ? String(currentResources.length) : undefined},
-    {label:'AI 浏览助手', icon:BotMessageSquare, action:()=>{setAgentMinimized(false);setAgentOpen(true)}},
-    {label:'用户脚本', icon:ShieldCheck, action:() => openPanel('scripts'), badge:active ? String(session.state.activeScriptCount ?? 0) : undefined},
-    {label:'脚本菜单', icon:Settings2, action:() => runCommand('scriptMenu'), disabled:!active},
-    {label:'新建标签', icon:Plus, action:() => runCommand('new'), disabled:session.tabs.length >= 6},
-    {label:'桌面网页', icon:Laptop, action:toggleDesktop, disabled:!active || session.pending, selected:preferences.userAgentMode === 'desktop'},
-    {label:'添加到主页', icon:Home, action:() => editShortcut({name:title, url:current}), disabled:!active || shortcuts.length >= 8},
     {label:'看图模式', icon:Images, action:showImages, disabled:!active},
     {label:'页内查找', icon:ScanText, action:openFind, disabled:!active},
     {label:'分享网页', icon:Share2, action:() => {void sharePage()}, disabled:!active},
-    {label:'隐私模式', icon:Shield, action:() => {void changePrivateMode(!privateMode)}, disabled:session.pending || (capabilities.isolatedProfiles === false && !privateMode), selected:privateMode},
-    {label:'无痕模式', icon:ShieldCheck, action:() => {void updatePreferences({...preferences, incognitoMode: !preferences.incognitoMode, privateMode: false})}, disabled:session.pending || (capabilities.isolatedProfiles === false && !preferences.incognitoMode), selected:preferences.incognitoMode},
+  ]
+  const workspaceMenuItems: ToolItem[] = [
+    {label:'AI 浏览助手', icon:BotMessageSquare, action:()=>{setAgentMinimized(false);setAgentOpen(true)}},
+    {label:'新建标签', icon:Plus, action:() => runCommand('new'), disabled:session.tabs.length >= 6},
+    {label:'主页', icon:Home, action:goHome, disabled:session.pending},
+    {label:'添加到主页', icon:LayoutGrid, action:() => editShortcut({name:title, url:current}), disabled:!active || shortcuts.length >= 8},
+    {label:'用户脚本', icon:ShieldCheck, action:() => openPanel('scripts'), badge:activeScriptCount > 0 ? String(activeScriptCount) : undefined},
+    {label:'脚本菜单', icon:SlidersHorizontal, action:() => runCommand('scriptMenu'), disabled:!active},
+    {label:'桌面网页', icon:Laptop, action:toggleDesktop, disabled:!active || session.pending, selected:preferences.userAgentMode === 'desktop'},
     {label:'浏览设置', icon:Settings2, action:() => openPanel('settings')},
+  ]
+  const modeMenuItems: ToolItem[] = [
+    {label:'隐私模式', icon:Shield, action:() => {void changePrivateMode(!privateMode)}, disabled:session.pending || (capabilities.isolatedProfiles === false && !privateMode), selected:privateMode},
+    {label:'无痕模式', icon:EyeOff, action:() => {void updatePreferences({...preferences, incognitoMode: !preferences.incognitoMode, privateMode: false})}, disabled:session.pending || (capabilities.isolatedProfiles === false && !preferences.incognitoMode), selected:preferences.incognitoMode},
     {label:'返回有所闻', icon:LogOut, action:close},
   ]
 
@@ -739,23 +745,70 @@ export function BrowserWorkspace({
       onOpen={openAddress} onEngineChange={saveSearchEngine} onCopy={value => {void copy(value)}}/>}
 
     {panel === 'menu' && <BrowserSheet title="网页工具" onClose={() => setPanel(null)}>
-      {active && <p className="mb-2 truncate px-1 text-[13px] text-paper-muted">{browserHostLabel(current)}</p>}
-      <div className="mb-3 grid grid-cols-4 border-b border-haze pb-3">
-        {([
-          {label:'后退', icon:ArrowLeft, command:'back', disabled:!session.state.back},
-          {label:'前进', icon:ArrowRight, command:'forward', disabled:!session.state.forward},
-          {label:session.state.loading ? '停止' : '刷新', icon:session.state.loading ? BrowserLoadingStopIcon : RefreshCw, command:session.state.loading ? 'stop' : 'reload', disabled:!active},
-        ] as const).map(item => <button type="button" key={item.label} disabled={item.disabled || (session.pending && item.command !== 'stop')} onClick={() => selectSheetAction(() => runCommand(item.command))}
-          className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] text-paper-muted disabled:opacity-30 active:bg-haze"><item.icon size={20}/>{item.label}</button>)}
-        <button type="button" disabled={!active} onClick={() => selectSheetAction(() => {void copy(current)})} className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-[13px] text-paper-muted disabled:opacity-30 active:bg-haze"><Copy size={19}/>复制网址</button>
-      </div>
-      <div className="browser-tools-grid grid grid-cols-4 gap-x-1 gap-y-1.5">
-        {menuItems.map(item => <button key={item.label} type="button" disabled={item.disabled || (session.pending && item.label !== '返回有所闻')}
-          aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={() => selectSheetAction(item.action)}
-          className={'relative flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl px-1 py-2 text-center transition-colors active:bg-haze disabled:opacity-30 ' + (item.selected ? 'bg-haze text-paper' : 'text-paper')}>
-          <span className="relative"><item.icon size={23} strokeWidth={1.65}/>{item.badge && <span className="absolute -top-2 -right-3 flex min-w-4 items-center justify-center rounded-full bg-paper px-1 text-[10px] font-semibold text-ink">{item.badge}</span>}</span>
-          <span className="w-full text-[13px] leading-snug">{item.label}</span>
-        </button>)}
+      <div className="browser-tools-body">
+        {active && <div className="browser-tools-site">
+          <span className="browser-tools-site-icon" aria-hidden="true">
+            {/^https:/i.test(current) ? <Lock size={12} strokeWidth={2.1}/> : <Globe2 size={12} strokeWidth={2}/>}
+          </span>
+          <span className="browser-tools-site-host" title={current}>{browserHostLabel(current)}</span>
+          {privateMode && <span className="browser-tools-site-tag">隐私</span>}
+          {!privateMode && preferences.incognitoMode && <span className="browser-tools-site-tag">无痕</span>}
+        </div>}
+
+        <div className="browser-tools-quick" role="group" aria-label="快捷导航">
+          {([
+            {label:'后退', icon:ArrowLeft, command:'back', disabled:!session.state.back},
+            {label:'前进', icon:ArrowRight, command:'forward', disabled:!session.state.forward},
+            {label:session.state.loading ? '停止' : '刷新', icon:session.state.loading ? BrowserLoadingStopIcon : RefreshCw, command:session.state.loading ? 'stop' : 'reload', disabled:!active},
+          ] as const).map(item => <button type="button" key={item.label} disabled={item.disabled || (session.pending && item.command !== 'stop')} onClick={() => selectSheetAction(() => runCommand(item.command))}
+            className="browser-tools-quick-btn">
+            <item.icon size={16} strokeWidth={1.85} aria-hidden="true"/>
+            <span>{item.label}</span>
+          </button>)}
+          <button type="button" disabled={!active} onClick={() => selectSheetAction(() => {void copy(current)})} className="browser-tools-quick-btn">
+            <Copy size={15} strokeWidth={1.85} aria-hidden="true"/>
+            <span>复制网址</span>
+          </button>
+        </div>
+
+        <section className="browser-tools-group" aria-label="常用操作">
+          <h3 className="browser-tools-group-title">常用</h3>
+          <div className="browser-tools-grid">
+            {commonMenuItems.map(item => <button key={item.label} type="button" disabled={item.disabled || session.pending}
+              aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={() => selectSheetAction(item.action)}
+              className={'browser-tools-tile' + (item.selected ? ' is-active' : '')}>
+              <span className="browser-tools-tile-icon">
+                <item.icon size={17} strokeWidth={1.75} aria-hidden="true"/>
+                {item.badge && <span className="browser-tools-badge">{item.badge}</span>}
+              </span>
+              <span className="browser-tools-tile-label">{item.label}</span>
+            </button>)}
+          </div>
+        </section>
+
+        <section className="browser-tools-group" aria-label="工具与窗口">
+          <h3 className="browser-tools-group-title">工具与窗口</h3>
+          <div className="browser-tools-grid">
+            {workspaceMenuItems.map(item => <button key={item.label} type="button" disabled={item.disabled || session.pending}
+              aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={() => selectSheetAction(item.action)}
+              className={'browser-tools-tile' + (item.selected ? ' is-active' : '')}>
+              <span className="browser-tools-tile-icon">
+                <item.icon size={17} strokeWidth={1.75} aria-hidden="true"/>
+                {item.badge && <span className="browser-tools-badge">{item.badge}</span>}
+              </span>
+              <span className="browser-tools-tile-label">{item.label}</span>
+            </button>)}
+          </div>
+        </section>
+
+        <div className="browser-tools-footer" role="group" aria-label="浏览模式与退出">
+          {modeMenuItems.map(item => <button key={item.label} type="button" disabled={item.disabled || (session.pending && item.label !== '返回有所闻')}
+            aria-pressed={item.selected === undefined ? undefined : item.selected} onClick={() => selectSheetAction(item.action)}
+            className={'browser-tools-pill' + (item.selected ? ' is-active' : '') + (item.label === '返回有所闻' ? ' is-exit' : '')}>
+            <item.icon size={14} strokeWidth={1.85} aria-hidden="true"/>
+            <span>{item.label}</span>
+          </button>)}
+        </div>
       </div>
     </BrowserSheet>}
 

@@ -1046,7 +1046,8 @@ try {
     await mount(true)
     await click(button('书签'))
     assert.ok(button('打开：Linux.do'), 'bookmarks are restored after the browser remounts')
-    assert.ok(document.body.textContent?.includes('https://linux.do/'))
+    assert.ok(document.body.textContent?.includes('linux.do'))
+    assert.ok(document.querySelector('[title="https://linux.do/"]'))
 
     await mount()
     await click(button('Linux.do'))

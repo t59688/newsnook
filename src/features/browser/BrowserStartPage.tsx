@@ -36,18 +36,22 @@ export function BrowserStartPage({
   return <div className="browser-start">
     <div className="browser-start-brand">
       <img src="/favicon.svg" alt=""/>
-      <div><span className="browser-start-wordmark" lang="en">NewsNook</span><h1>{privateMode ? '隐私浏览' : incognitoMode ? '无痕模式' : '浏览器'}</h1>{(privateMode || incognitoMode) && <p>不保存搜索和浏览记录</p>}</div>
+      <div className="browser-start-brand-copy">
+        <span className="browser-start-wordmark" lang="en">NewsNook</span>
+        <h1>{privateMode ? '隐私浏览' : incognitoMode ? '无痕模式' : '浏览器'}</h1>
+        {(privateMode || incognitoMode) && <p>不保存搜索和浏览记录</p>}
+      </div>
     </div>
     <button type="button" aria-label="首页搜索或输入网址" onClick={onSearch} className="browser-start-search">
-      <Search size={21} strokeWidth={1.8} aria-hidden="true"/>
+      <Search size={17} strokeWidth={1.9} aria-hidden="true"/>
       <span>搜索或输入网址</span>
-      <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true"/>
+      <span className="browser-start-search-go" aria-hidden="true"><ArrowRight size={14} strokeWidth={2.2}/></span>
     </button>
     <div className="browser-start-navigation" data-actions={privateMode || incognitoMode ? 2 : 3}>
       {([{label:'书签',panel:'bookmarks',icon:Bookmark},{label:'历史',panel:'history',icon:Clock3},{label:'用户脚本',panel:'scripts',icon:Code2}] as const).map(item =>
         (item.panel === 'history' && (privateMode || incognitoMode)) ? null :
         <button key={item.panel} type="button" onClick={() => onPanel(item.panel)}>
-          <item.icon size={18} strokeWidth={1.8} aria-hidden="true"/><span>{item.label}</span>
+          <item.icon size={15} strokeWidth={1.85} aria-hidden="true"/><span>{item.label}</span>
         </button>)}
     </div>
 
@@ -55,30 +59,34 @@ export function BrowserStartPage({
       <div className="browser-section-heading">
         <h2 id="browser-shortcuts-title">快捷访问</h2>
         <button type="button" aria-pressed={canManage} onClick={() => setManaging(!managing)}
-          className="browser-text-button">{canManage ? '完成' : '管理'}</button>
+          className={'browser-start-section-action' + (canManage ? ' is-active' : '')}>{canManage ? '完成' : '管理'}</button>
       </div>
-      <div className="browser-shortcut-grid">
-        {shortcuts.map((shortcut, index) => <button key={shortcut.url} type="button" title={shortcut.name}
-          aria-label={canManage ? '管理快捷方式：' + shortcut.name : shortcut.name}
-          onContextMenu={event => {event.preventDefault(); onShortcutOptions(index)}}
-          onClick={() => canManage ? onShortcutOptions(index) : onOpen(shortcut.url)} className="browser-shortcut">
-          <BrowserSiteIcon url={shortcut.url} name={shortcut.name} allowRemote={!privateMode}/>
-          {canManage && <span className="browser-shortcut-edit" aria-hidden="true"><MoreHorizontal size={14}/></span>}
-          <span className="browser-shortcut-label">{shortcut.name}</span>
-        </button>)}
-        {shortcuts.length < 8 && <button type="button" aria-label="添加快捷方式" onClick={onAddShortcut}
-          className="browser-shortcut browser-shortcut-add">
-          <span className="browser-shortcut-add-icon"><Plus size={23} strokeWidth={1.7} aria-hidden="true"/></span>
-          <span className="browser-shortcut-label">添加</span>
-        </button>}
+      <div className="browser-shortcut-card">
+        <div className="browser-shortcut-grid">
+          {shortcuts.map((shortcut, index) => <button key={shortcut.url} type="button" title={shortcut.name}
+            aria-label={canManage ? '管理快捷方式：' + shortcut.name : shortcut.name}
+            onContextMenu={event => {event.preventDefault(); onShortcutOptions(index)}}
+            onClick={() => canManage ? onShortcutOptions(index) : onOpen(shortcut.url)} className="browser-shortcut">
+            <span className="browser-shortcut-tile">
+              <BrowserSiteIcon url={shortcut.url} name={shortcut.name} allowRemote={!privateMode}/>
+              {canManage && <span className="browser-shortcut-edit" aria-hidden="true"><MoreHorizontal size={12} strokeWidth={2.2}/></span>}
+            </span>
+            <span className="browser-shortcut-label">{shortcut.name}</span>
+          </button>)}
+          {shortcuts.length < 8 && <button type="button" aria-label="添加快捷方式" onClick={onAddShortcut}
+            className="browser-shortcut browser-shortcut-add">
+            <span className="browser-shortcut-add-icon"><Plus size={19} strokeWidth={1.8} aria-hidden="true"/></span>
+            <span className="browser-shortcut-label">添加</span>
+          </button>}
+        </div>
       </div>
-      {canManage && <p role="status" className="browser-start-help"><Check size={15} aria-hidden="true"/>点按快捷方式进行编辑或排序</p>}
+      {canManage && <p role="status" className="browser-start-help"><Check size={13} strokeWidth={2.2} aria-hidden="true"/>点按快捷方式进行编辑或排序</p>}
     </section>
 
     {!privateMode && !incognitoMode && <section className="browser-start-section" aria-labelledby="browser-recent-title">
       <div className="browser-section-heading">
-        <div className="browser-section-title-wrap">
-          <h2 id="browser-recent-title">最近访问</h2>
+        <h2 id="browser-recent-title">最近访问</h2>
+        <div className="browser-section-actions">
           <button
             type="button"
             className="browser-icon-toggle-button"
@@ -87,10 +95,12 @@ export function BrowserStartPage({
             aria-pressed={!isRecentHidden}
             title={isRecentHidden ? '显示最近访问' : '隐藏最近访问'}
           >
-            {isRecentHidden ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+            {isRecentHidden ? <EyeOff size={15} strokeWidth={1.85} aria-hidden="true" /> : <Eye size={15} strokeWidth={1.85} aria-hidden="true" />}
+          </button>
+          <button type="button" onClick={() => onPanel('history')} className="browser-start-section-action">
+            全部<ChevronRight size={14} strokeWidth={2} aria-hidden="true"/>
           </button>
         </div>
-        <button type="button" onClick={() => onPanel('history')} className="browser-text-button">全部<ChevronRight size={16} aria-hidden="true"/></button>
       </div>
       {isRecentHidden ? (
         <button
@@ -99,7 +109,7 @@ export function BrowserStartPage({
           className="browser-recent-collapsed"
           aria-label="最近访问已隐藏，点击展开"
         >
-          <EyeOff size={15} strokeWidth={1.8} aria-hidden="true" />
+          <EyeOff size={14} strokeWidth={1.85} aria-hidden="true" />
           <span>最近访问已隐藏 · 点击展开</span>
         </button>
       ) : recent.length ? (
@@ -111,12 +121,12 @@ export function BrowserStartPage({
               <span><span className="browser-list-title">{item.title || browserHostLabel(item.url)}</span>
                 <span className="browser-list-detail">{browserHostLabel(item.url)}</span></span>
             </button>
-            <BrowserIconButton label={'管理历史 ' + browserHostLabel(item.url)} onClick={() => onHistoryOptions(item)}><MoreHorizontal size={19}/></BrowserIconButton>
+            <BrowserIconButton label={'管理历史 ' + browserHostLabel(item.url)} className="browser-recent-more" onClick={() => onHistoryOptions(item)}><MoreHorizontal size={17} strokeWidth={1.8}/></BrowserIconButton>
           </li>)}
         </ul>
       ) : (
         <div className="browser-start-empty">
-          <Clock3 size={19} strokeWidth={1.7} aria-hidden="true"/>
+          <span className="browser-start-empty-icon"><Clock3 size={16} strokeWidth={1.8} aria-hidden="true"/></span>
           <div><p>暂无浏览记录</p><span>访问过的网页会显示在这里。</span></div>
         </div>
       )}
