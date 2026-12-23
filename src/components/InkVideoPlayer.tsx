@@ -131,8 +131,8 @@ export interface InkVideoPlayerProps {
   controlRef?: MutableRefObject<InkVideoPlayerControlHandle | null>
   /** 独立嗅探播放页等贴边容器：去除播放器外框圆角与描边 */
   frameless?: boolean
-  /** Keep the Android browser viewport stable for explicit fullscreen orientations. */
-  rotateStage?: boolean
+  /** Animate the Android player independently of system orientation. */
+  animateFullscreen?: boolean
   /** 为 false 时仅内嵌切换资源，不打开独立媒体页（媒体页内嵌播放器用） */
   mediaPageHost?: boolean
   /** 阅读器浮层（如 AI 速读）打开时隐藏嗅探 FAB */
@@ -226,7 +226,7 @@ export function InkVideoPlayerRuntime({
   fullscreenHandleRef,
   controlRef,
   frameless = false,
-  rotateStage = false,
+  animateFullscreen = false,
   mediaPageHost = true,
   suppressResourceFab = false,
   overlayContainer,
@@ -354,7 +354,7 @@ export function InkVideoPlayerRuntime({
       fullscreenHandleRef={mediaPageHost ? innerFullscreenRef : fullscreenHandleRef}
       controlRef={controlRef}
       frameless={frameless}
-      rotateStage={rotateStage}
+      animateFullscreen={animateFullscreen}
       onFullscreenChange={mediaPageHost ? onInnerFullscreenChange : undefined}
       suppressResourceFab={suppressResourceFab}
       overlayContainer={overlayContainer}
@@ -431,7 +431,7 @@ function InkVideoPlayerReady({
   fullscreenHandleRef,
   controlRef,
   frameless = false,
-  rotateStage = false,
+  animateFullscreen = false,
   onFullscreenChange,
   suppressResourceFab = false,
   overlayContainer,
@@ -660,43 +660,36 @@ function InkVideoPlayerReady({
     setVideoView(next)
   }, [])
 
-  const localRotation = rotateStage && Capacitor.getPlatform() === 'android'
+  const motionEnabled = animateFullscreen && Capacitor.getPlatform() === 'android'
   const rotationLayer = useRef<HTMLDivElement>(null)
-  const inlineBounds = useRef<DOMRect | null>(null)
+  const inlineBounds = useRef<{ rect: DOMRect; landscape: boolean } | null>(null)
   const motion = useRef<Animation | null>(null)
   useLayoutEffect(() => {
     const layer = rotationLayer.current
-    if (!fallbackFullscreen || !localRotation || !layer) return
+    if (!fallbackFullscreen || !motionEnabled || !layer) return
     motion.current = animateStage(layer, inlineBounds.current, false)
     return () => {
       motion.current?.cancel()
       motion.current = null
     }
-  }, [fallbackFullscreen, localRotation])
-  // Fixed orientations rotate the video and its complete input surface together.
-  // Sensor mode still delegates orientation changes to the Activity.
+  }, [fallbackFullscreen, motionEnabled])
+  // Android must rotate the Activity so system Back and overview gestures follow the video.
   const applyRotationMode = useCallback(
     async (mode: RotationMode): Promise<boolean> => {
       const generation = lifecycleGeneration.current
       rotationModeRef.current = mode
       setRotationMode(mode)
-      const fixedStage = localRotation && mode !== 'sensor'
-      if (fixedStage) {
-        const landscape = window.innerWidth > window.innerHeight
-        const rotation = mode === 'landscape' ? (landscape ? 0 : 90) : (landscape ? 270 : 0)
-        updateVideoView({ ...DEFAULT_VIDEO_VIEW, rotation })
-      }
-      const applied = await lockVideoScreenOrientation(fixedStage ? 'current' : mode)
+      const applied = await lockVideoScreenOrientation(mode)
       if (generation !== lifecycleGeneration.current || !rootRef.current) {
         await unlockVideoScreenOrientation()
         return false
       }
-      if (!fixedStage && applied && videoViewRef.current.rotation !== 0) {
+      if (applied && videoViewRef.current.rotation !== 0) {
         updateVideoView(DEFAULT_VIDEO_VIEW)
       }
-      return fixedStage || applied
+      return applied
     },
-    [localRotation, updateVideoView],
+    [updateVideoView],
   )
 
   const releasePlayerScreenOrientation = useCallback(async () => {
@@ -719,10 +712,9 @@ function InkVideoPlayerReady({
   }, [])
 
   useEffect(() => {
-    const rotation = localRotation ? videoViewRef.current.rotation : 0
-    updateVideoView({ ...DEFAULT_VIDEO_VIEW, rotation })
+    updateVideoView(DEFAULT_VIDEO_VIEW)
     setMediaSize({ width: 0, height: 0 })
-  }, [src, localRotation, updateVideoView])
+  }, [src, updateVideoView])
 
   useEffect(() => {
     const video = videoRef.current
@@ -1479,7 +1471,10 @@ function InkVideoPlayerReady({
     // promoted to fullscreen so there is no frame where transparent system-bar
     // icons can sit on top of the video. DOM Fullscreen remains web-only.
     if (Capacitor.isNativePlatform()) {
-      if (localRotation) inlineBounds.current = stageRef.current?.getBoundingClientRect() ?? null
+      if (motionEnabled) {
+        const rect = stageRef.current?.getBoundingClientRect()
+        inlineBounds.current = rect ? { rect, landscape: window.innerWidth > window.innerHeight } : null
+      }
       const applied = await setVideoFullscreen(true)
       if (!applied) await setNativeFullScreen(true)
       if (!current()) {
@@ -1511,7 +1506,7 @@ function InkVideoPlayerReady({
     const current = () => generation === lifecycleGeneration.current && rootRef.current === root
     const exiting = fallbackFullscreen || document.fullscreenElement === root
     if (fallbackFullscreen) {
-      if (localRotation && rotationLayer.current) {
+      if (motionEnabled && rotationLayer.current) {
         motion.current?.cancel()
         motion.current = animateStage(rotationLayer.current, inlineBounds.current, true)
         if (motion.current) await waitForStage(motion.current)
@@ -1711,7 +1706,7 @@ function InkVideoPlayerReady({
     if (!immersive || !rootRef.current) return
     const applied = await applyRotationMode(mode)
     if (!rootRef.current) return
-    if (!applied) {
+    if (!applied && !Capacitor.isNativePlatform()) {
       const landscape = viewport.width > viewport.height
       const rotation = mode === 'sensor' ? 0 : mode === 'landscape' ? (landscape ? 0 : 90) : (landscape ? 90 : 0)
       updateVideoView({ ...DEFAULT_VIDEO_VIEW, rotation: normalizeVideoRotation(rotation) })
@@ -1742,7 +1737,7 @@ function InkVideoPlayerReady({
     if (!current()) return
     showHud({ kind: 'mode', label: ROTATION_MODE_LABEL[nextMode] })
     fadeHud()
-    if (!applied && nextMode !== 'sensor') {
+    if (!applied && !Capacitor.isNativePlatform() && nextMode !== 'sensor') {
       // 浏览器没有方向锁定能力：沿用 CSS 旋转兜底
       const currentView = videoViewRef.current
       const rotation = normalizeVideoRotation(currentView.rotation + 90)
@@ -2280,7 +2275,6 @@ function InkVideoPlayerReady({
         <div
           ref={rotationLayer}
           data-video-rotation={videoView.rotation}
-          data-stage-turn={localRotation && immersive && swapAxes ? videoView.rotation : undefined}
           className="absolute left-1/2 top-1/2 overflow-hidden bg-black"
           style={{
             width: swapAxes && viewport.height > 0 ? `${viewport.height}px` : '100%',

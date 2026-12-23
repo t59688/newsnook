@@ -327,11 +327,11 @@ try {
   const control = React.createRef<import('../src/components/InkVideoPlayer').InkVideoPlayerControlHandle>()
   await act(async () => {
     root.render(<StrictMode><FloatingVideoProvider>
-      <InkVideoPlayer src={src} rotateStage controlRef={control} mediaPageHost={false} />
+      <InkVideoPlayer src={src} animateFullscreen controlRef={control} mediaPageHost={false} />
     </FloatingVideoProvider></StrictMode>)
   })
   const stableVideo = video()
-  const beforeStageTurn = loads
+  const beforeRotation = loads
   const transitions: Keyframe[][] = []
   Object.assign(window, { matchMedia: () => ({ matches: false }) })
   Object.assign(document.querySelector('[data-video-stage]')!, {
@@ -346,21 +346,30 @@ try {
     },
   })
   await act(async () => { await control.current!.enterFullscreen('landscape') })
-  assert.equal(orientationCalls.at(-1), 'current', 'fixed browser playback keeps the Activity viewport')
-  assert.equal(document.querySelector('[data-stage-turn]')?.getAttribute('data-stage-turn'), '90')
+  assert.equal(orientationCalls.at(-1), 'landscape', 'system gestures must follow the landscape Activity')
+  assert.equal(document.querySelector('[data-video-rotation]')?.getAttribute('data-video-rotation'), '0')
   await act(async () => { await control.current!.enterFullscreen('portrait') })
-  assert.equal(document.querySelector('[data-stage-turn]'), null)
+  assert.equal(orientationCalls.at(-1), 'portrait')
   await click('退出全屏')
   assert.equal(orientationCalls.at(-1), 'unlock')
   assert.equal(transitions.length, 2, 'entry and exit both animate even after changing orientation')
-  assert.match(String(transitions[0][1].transform), /rotate\(90deg\)/)
+  assert.doesNotMatch(String(transitions[0][1].transform), /rotate/)
   await act(async () => { await control.current!.enterFullscreen('portrait') })
   await click('退出全屏')
   assert.equal(transitions.length, 4, 'same-axis fullscreen must also animate in both directions')
-  assert.match(String(transitions[2][1].transform), /rotate\(0deg\)/)
+  assert.doesNotMatch(String(transitions[2][1].transform), /rotate/)
   assert.deepEqual(transitions[3], [...transitions[2]].reverse(), 'exit returns to the original video bounds')
   assert.equal(video(), stableVideo)
-  assert.equal(loads, beforeStageTurn, 'turning the stage must never reload the decoder')
+  const { innerWidth, innerHeight } = window
+  Object.assign(window, { innerWidth: 390, innerHeight: 844 })
+  await act(async () => { await control.current!.enterFullscreen('landscape') })
+  Object.assign(window, { innerWidth: 844, innerHeight: 390 })
+  await click('退出全屏')
+  assert.match(String(transitions[5][1].transform), /translate3d\(0px, 0px, 0\)/, 'avoid stale portrait coordinates on landscape exit')
+  assert.equal(orientationCalls.at(-1), 'unlock')
+  Object.assign(window, { innerWidth, innerHeight })
+  assert.equal(video(), stableVideo)
+  assert.equal(loads, beforeRotation, 'changing orientation must never reload the decoder')
   await render(false)
   native = false
   await render(false, '', true)

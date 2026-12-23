@@ -9,7 +9,7 @@ interface DeviceMediaControlsPlugin {
   getVolume(): Promise<{ value: number }>
   setVolume(options: { value: number }): Promise<{ value: number }>
   getBattery(): Promise<{ level: number; charging: boolean }>
-  lockOrientation(options: { orientation: VideoScreenOrientation | 'current' }): Promise<void>
+  lockOrientation(options: { orientation: VideoScreenOrientation }): Promise<void>
   unlockOrientation(): Promise<void>
   setVideoFullscreen(options: { active: boolean }): Promise<void>
   setReaderWindow(options: { immersive: boolean; keepAwake: boolean }): Promise<void>
@@ -60,10 +60,10 @@ function webScreenOrientation(): LockableScreenOrientation | null {
 
 /**
  * 优先请求 Android Activity 真正旋转，让系统导航栏、手势区和安全区一起换边。
- * 浏览器实现仅作渐进增强；两条路径都失败时由播放器保留 CSS 旋转兜底。
+ * 浏览器实现仅作渐进增强；仅在网页端保留 CSS 旋转兜底。
  */
 export async function lockVideoScreenOrientation(
-  orientation: VideoScreenOrientation | 'current',
+  orientation: VideoScreenOrientation,
 ): Promise<boolean> {
   if (nativeAvailable()) {
     try {
@@ -73,8 +73,6 @@ export async function lockVideoScreenOrientation(
       return false
     }
   }
-
-  if (orientation === 'current') return false
 
   // 浏览器没有「跟随设备」可锁：解锁方向锁即回到系统默认行为，视为成功
   if (orientation === 'sensor') {

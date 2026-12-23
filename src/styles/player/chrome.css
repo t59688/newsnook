@@ -3,22 +3,6 @@
  * Keep overlays restricted to control touch areas. Never apply a full-screen
  * dim layer for seek/volume interaction. Use physical transform for WebView 69+.
  */
-/* The stage turns before ResizeObserver delivers its fullscreen dimensions.
-   Keep the first frame and the cutout insets in the same coordinate system. */
-[data-video-fullscreen] [data-stage-turn] {
-  width: 100vh !important;
-  height: 100vw !important;
-  --video-sat: var(--video-sar-native, env(safe-area-inset-right, 0px));
-  --video-sar: var(--video-sab-native, env(safe-area-inset-bottom, 0px));
-  --video-sab: var(--video-sal-native, env(safe-area-inset-left, 0px));
-  --video-sal: var(--video-sat-native, env(safe-area-inset-top, 0px));
-}
-[data-video-fullscreen] [data-stage-turn="270"] {
-  --video-sat: var(--video-sal-native, env(safe-area-inset-left, 0px));
-  --video-sar: var(--video-sat-native, env(safe-area-inset-top, 0px));
-  --video-sab: var(--video-sar-native, env(safe-area-inset-right, 0px));
-  --video-sal: var(--video-sab-native, env(safe-area-inset-bottom, 0px));
-}
 @media (prefers-reduced-motion: reduce) {
   [data-video-rotation] { transition: none !important; }
 }

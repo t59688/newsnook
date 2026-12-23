@@ -209,11 +209,7 @@ public class DeviceMediaControlsPlugin extends Plugin {
     public void lockOrientation(PluginCall call) {
         String orientation = call.getString("orientation");
         final int requestedOrientation;
-        if ("current".equals(orientation)) {
-            // Browser playback rotates its own surface. Keep both WebViews at
-            // their current size, including on devices with auto-rotate enabled.
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED;
-        } else if ("landscape".equals(orientation)) {
+        if ("landscape".equals(orientation)) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
         } else if ("portrait".equals(orientation)) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT;
