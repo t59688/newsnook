@@ -370,17 +370,23 @@ export default function App() {
     let active = true
     let index = 0
     let cancelIdle = () => {}
+    let timer: number | undefined
     const next = () => {
       if (!active || index >= navigationScreens.length) return
       const screen = navigationScreens[index++]
       cancelIdle = scheduleIdleWork(() => {
         void screen.preload()
           .catch(error => log.app.debug('Screen preload deferred', error))
-          .finally(next)
+          .finally(() => {
+            // Leave the first interaction free of the settings module graph.
+            if (active && index < navigationScreens.length) {
+              timer = window.setTimeout(next, index === 1 ? 3000 : 250)
+            }
+          })
       })
     }
     next()
-    return () => { active = false; cancelIdle() }
+    return () => { active = false; window.clearTimeout(timer); cancelIdle() }
   }, [startupReady])
   const speedReadConfig = useMemo(
     () => resolveAiFeatureConfig({ ai: prefs.translation.ai }, 'speedRead'),
@@ -2318,7 +2324,8 @@ export default function App() {
         }} />}
         <main
           className={`relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ink${
-            showSchemeOnboarding || browserOpen ? ' content-parked' : ''
+            showSchemeOnboarding || browserOpen ? ' content-parked' :
+              reading && !settingsRoute && !activeSiteId && (tab === 'today' || focusSource) ? ' feed-under-reader' : ''
           }`}
         >
           {activeSiteId === 'zhihu' ? (
@@ -2429,7 +2436,7 @@ export default function App() {
       </EasterEggShell>
 
       {reading && (
-        <div className="reader-entrance absolute inset-0 pointer-events-none">
+        <div className="reader-entrance absolute inset-0 z-30 pointer-events-none">
         {readerShellOnly ? (
         <ReaderEntranceShell article={reading} onBack={closeReader} />
       ) : (

@@ -1,3 +1,11 @@
+/* Skip the covered feed's auto-sized rows, but reveal them in the same
+   style pass as the first swipe. Older engines keep the feed rendered. */
+@supports (content-visibility: hidden) and selector(:has(*)) {
+  .editorial-app-shell:not(:has(> .reader-entrance > [data-swipe-back-active])) > div > .feed-under-reader {
+    content-visibility: hidden;
+  }
+}
+
 /* Keep the same opaque surface through the lazy reader handoff. */
 .reader-entrance > * { pointer-events: auto; }
 @media (prefers-reduced-motion: no-preference) {
@@ -6,8 +14,8 @@
   }
 }
 @keyframes reader-enter {
-  from { z-index: 30; transform: translate3d(16px, 0, 0); }
-  to { z-index: 30; transform: none; }
+  from { transform: translate3d(16px, 0, 0); }
+  to { transform: none; }
 }
 
 /* The shadow is only painted while the reader is revealing the page beneath it. */

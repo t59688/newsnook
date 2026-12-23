@@ -9,7 +9,7 @@ interface DeviceMediaControlsPlugin {
   getVolume(): Promise<{ value: number }>
   setVolume(options: { value: number }): Promise<{ value: number }>
   getBattery(): Promise<{ level: number; charging: boolean }>
-  lockOrientation(options: { orientation: VideoScreenOrientation }): Promise<void>
+  lockOrientation(options: { orientation: VideoScreenOrientation | 'current' }): Promise<void>
   unlockOrientation(): Promise<void>
   setVideoFullscreen(options: { active: boolean }): Promise<void>
   setReaderWindow(options: { immersive: boolean; keepAwake: boolean }): Promise<void>
@@ -63,7 +63,7 @@ function webScreenOrientation(): LockableScreenOrientation | null {
  * 浏览器实现仅作渐进增强；两条路径都失败时由播放器保留 CSS 旋转兜底。
  */
 export async function lockVideoScreenOrientation(
-  orientation: VideoScreenOrientation,
+  orientation: VideoScreenOrientation | 'current',
 ): Promise<boolean> {
   if (nativeAvailable()) {
     try {
@@ -73,6 +73,8 @@ export async function lockVideoScreenOrientation(
       return false
     }
   }
+
+  if (orientation === 'current') return false
 
   // 浏览器没有「跟随设备」可锁：解锁方向锁即回到系统默认行为，视为成功
   if (orientation === 'sensor') {

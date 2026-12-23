@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import React, { act, StrictMode } from 'react'
 import { parseHTML } from 'linkedom'
+import { waitForStage } from '../src/components/inkVideoPlayer/stageMotion'
 
 const { window } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>')
 Object.assign(globalThis, {
@@ -313,6 +314,33 @@ try {
   await act(async () => { releaseExit?.(); await new Promise(resolve => setTimeout(resolve, 5)) })
   assert.equal(fullCalls.at(-1), true, 'late old cleanup must not clear the new fullscreen state')
   exitGate = undefined
+  await render(false)
+  for (const event of ['onfinish', 'oncancel'] as const) {
+    const animation = {} as Animation
+    const returned = waitForStage(animation)
+    assert.equal(typeof animation[event], 'function')
+    animation[event]!.call(animation, {} as AnimationPlaybackEvent)
+    await returned
+    assert.equal(animation.onfinish, null)
+    assert.equal(animation.oncancel, null)
+  }
+  const control = React.createRef<import('../src/components/InkVideoPlayer').InkVideoPlayerControlHandle>()
+  await act(async () => {
+    root.render(<StrictMode><FloatingVideoProvider>
+      <InkVideoPlayer src={src} rotateStage controlRef={control} mediaPageHost={false} />
+    </FloatingVideoProvider></StrictMode>)
+  })
+  const stableVideo = video()
+  const beforeStageTurn = loads
+  await act(async () => { await control.current!.enterFullscreen('landscape') })
+  assert.equal(orientationCalls.at(-1), 'current', 'fixed browser playback keeps the Activity viewport')
+  assert.equal(document.querySelector('[data-stage-turn]')?.getAttribute('data-stage-turn'), '90')
+  await act(async () => { await control.current!.enterFullscreen('portrait') })
+  assert.equal(document.querySelector('[data-stage-turn]'), null)
+  await click('退出全屏')
+  assert.equal(orientationCalls.at(-1), 'unlock')
+  assert.equal(video(), stableVideo)
+  assert.equal(loads, beforeStageTurn, 'turning the stage must never reload the decoder')
   await render(false)
   native = false
   await render(false, '', true)

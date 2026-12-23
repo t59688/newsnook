@@ -203,6 +203,7 @@ export function BrowserMediaPlayerPage({
             frameless
             controlRef={controlRef}
             mediaPageHost={false}
+            rotateStage
             overlayContainer={overlayContainer ?? undefined}
             suppressResourceFab
             onPlaybackError={() => onPlaybackError('视频播放失败，请切换其他资源或重试')}

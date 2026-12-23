@@ -106,6 +106,7 @@ import { PlayerTitle } from './inkVideoPlayer/PlayerTitle'
 import { PlayerSourceSheet } from './inkVideoPlayer/PlayerSourceSheet'
 import { useHardwareBackLayer } from '../hooks/useHardwareBackLayer'
 import { PlayerActionPanel } from './inkVideoPlayer/PlayerActionPanel'
+import { animateStage, waitForStage } from './inkVideoPlayer/stageMotion'
 import { PlayerRotationMenu } from './inkVideoPlayer/PlayerRotationMenu'
 import { useCastControls } from './inkVideoPlayer/useCastControls'
 
@@ -130,6 +131,8 @@ export interface InkVideoPlayerProps {
   controlRef?: MutableRefObject<InkVideoPlayerControlHandle | null>
   /** 独立嗅探播放页等贴边容器：去除播放器外框圆角与描边 */
   frameless?: boolean
+  /** Keep the Android browser viewport stable for explicit fullscreen orientations. */
+  rotateStage?: boolean
   /** 为 false 时仅内嵌切换资源，不打开独立媒体页（媒体页内嵌播放器用） */
   mediaPageHost?: boolean
   /** 阅读器浮层（如 AI 速读）打开时隐藏嗅探 FAB */
@@ -223,6 +226,7 @@ export function InkVideoPlayerRuntime({
   fullscreenHandleRef,
   controlRef,
   frameless = false,
+  rotateStage = false,
   mediaPageHost = true,
   suppressResourceFab = false,
   overlayContainer,
@@ -350,6 +354,7 @@ export function InkVideoPlayerRuntime({
       fullscreenHandleRef={mediaPageHost ? innerFullscreenRef : fullscreenHandleRef}
       controlRef={controlRef}
       frameless={frameless}
+      rotateStage={rotateStage}
       onFullscreenChange={mediaPageHost ? onInnerFullscreenChange : undefined}
       suppressResourceFab={suppressResourceFab}
       overlayContainer={overlayContainer}
@@ -426,6 +431,7 @@ function InkVideoPlayerReady({
   fullscreenHandleRef,
   controlRef,
   frameless = false,
+  rotateStage = false,
   onFullscreenChange,
   suppressResourceFab = false,
   overlayContainer,
@@ -654,26 +660,43 @@ function InkVideoPlayerReady({
     setVideoView(next)
   }, [])
 
-  /**
-   * 应用旋转模式：原生平台请求 Activity 锁定 / 跟随方向；
-   * 原生生效后清掉 CSS 旋转兜底，避免与 Activity 旋转叠加。
-   */
+  const localRotation = rotateStage && Capacitor.getPlatform() === 'android'
+  const rotationLayer = useRef<HTMLDivElement>(null)
+  const inlineBounds = useRef<DOMRect | null>(null)
+  const motion = useRef<Animation | null>(null)
+  useLayoutEffect(() => {
+    const layer = rotationLayer.current
+    if (!fallbackFullscreen || !localRotation || !layer) return
+    if (layer.dataset.stageTurn) motion.current = animateStage(layer, inlineBounds.current, false)
+    return () => {
+      motion.current?.cancel()
+      motion.current = null
+    }
+  }, [fallbackFullscreen, localRotation])
+  // Fixed orientations rotate the video and its complete input surface together.
+  // Sensor mode still delegates orientation changes to the Activity.
   const applyRotationMode = useCallback(
     async (mode: RotationMode): Promise<boolean> => {
       const generation = lifecycleGeneration.current
       rotationModeRef.current = mode
       setRotationMode(mode)
-      const applied = await lockVideoScreenOrientation(mode)
+      const fixedStage = localRotation && mode !== 'sensor'
+      if (fixedStage) {
+        const landscape = window.innerWidth > window.innerHeight
+        const rotation = mode === 'landscape' ? (landscape ? 0 : 90) : (landscape ? 270 : 0)
+        updateVideoView({ ...DEFAULT_VIDEO_VIEW, rotation })
+      }
+      const applied = await lockVideoScreenOrientation(fixedStage ? 'current' : mode)
       if (generation !== lifecycleGeneration.current || !rootRef.current) {
         await unlockVideoScreenOrientation()
         return false
       }
-      if (applied && videoViewRef.current.rotation !== 0) {
+      if (!fixedStage && applied && videoViewRef.current.rotation !== 0) {
         updateVideoView(DEFAULT_VIDEO_VIEW)
       }
-      return applied
+      return fixedStage || applied
     },
-    [updateVideoView],
+    [localRotation, updateVideoView],
   )
 
   const releasePlayerScreenOrientation = useCallback(async () => {
@@ -696,9 +719,10 @@ function InkVideoPlayerReady({
   }, [])
 
   useEffect(() => {
-    updateVideoView(DEFAULT_VIDEO_VIEW)
+    const rotation = localRotation ? videoViewRef.current.rotation : 0
+    updateVideoView({ ...DEFAULT_VIDEO_VIEW, rotation })
     setMediaSize({ width: 0, height: 0 })
-  }, [src, updateVideoView])
+  }, [src, localRotation, updateVideoView])
 
   useEffect(() => {
     const video = videoRef.current
@@ -1455,6 +1479,7 @@ function InkVideoPlayerReady({
     // promoted to fullscreen so there is no frame where transparent system-bar
     // icons can sit on top of the video. DOM Fullscreen remains web-only.
     if (Capacitor.isNativePlatform()) {
+      if (localRotation) inlineBounds.current = stageRef.current?.getBoundingClientRect() ?? null
       const applied = await setVideoFullscreen(true)
       if (!applied) await setNativeFullScreen(true)
       if (!current()) {
@@ -1486,6 +1511,12 @@ function InkVideoPlayerReady({
     const current = () => generation === lifecycleGeneration.current && rootRef.current === root
     const exiting = fallbackFullscreen || document.fullscreenElement === root
     if (fallbackFullscreen) {
+      if (localRotation && rotationLayer.current && videoView.rotation) {
+        motion.current?.cancel()
+        motion.current = animateStage(rotationLayer.current, inlineBounds.current, true)
+        if (motion.current) await waitForStage(motion.current)
+        if (!current()) return
+      }
       if (Capacitor.isNativePlatform()) {
         const applied = await setVideoFullscreen(false)
         if (!applied) await setNativeFullScreen(false)
@@ -2166,8 +2197,9 @@ function InkVideoPlayerReady({
   }
   const progress = duration > 0 ? current / duration : 0
   const bufferRatio = duration > 0 ? Math.min(1, buffered / duration) : 0
-  const narrow = compact || (viewport.width > 0 && viewport.width < 324)
-  const short = viewport.height > 0 && viewport.height < 200
+  const surface = videoSurfaceForRotation(viewport, videoView.rotation)
+  const narrow = compact || (surface.width > 0 && surface.width < 324)
+  const short = surface.height > 0 && surface.height < 200
   const frameChrome = moreOpen || rateMenuOpen || resourceMenuOpen ? 'panel'
     : !ready || fatal || showChrome ? 'shown' : 'hidden'
   useLayoutEffect(() => {
@@ -2180,7 +2212,7 @@ function InkVideoPlayerReady({
     ref.current = revealControls
     return () => { ref.current = null }
   }, [compact, presentation, revealControls])
-  const condensed = compact || viewport.width < 470
+  const condensed = compact || surface.width < 470
   const showStatus = immersive && !condensed && showChrome
   const statusMessage = getVideoStatusMessage({
     ready,
@@ -2226,7 +2258,7 @@ function InkVideoPlayerReady({
       data-video-condensed={condensed ? 'true' : undefined}
       data-video-narrow={narrow ? 'true' : undefined}
       data-video-short={short ? 'true' : undefined}
-      data-video-tight={viewport.width > 0 && viewport.width < 238 ? 'true' : undefined}
+      data-video-tight={surface.width > 0 && surface.width < 238 ? 'true' : undefined}
       onFocusCapture={revealControls}
       onBlurCapture={scheduleHideControls}
       data-video-sources={resourceOptions.length > 0 ? 'true' : undefined}
@@ -2246,12 +2278,14 @@ function InkVideoPlayerReady({
         className={`relative overflow-hidden bg-black ${immersive ? 'h-full min-h-[240px]' : 'reader-video-aspect'}`}
       >
         <div
+          ref={rotationLayer}
           data-video-rotation={videoView.rotation}
+          data-stage-turn={localRotation && immersive && swapAxes ? videoView.rotation : undefined}
           className="absolute left-1/2 top-1/2 overflow-hidden bg-black"
           style={{
             width: swapAxes && viewport.height > 0 ? `${viewport.height}px` : '100%',
             height: swapAxes && viewport.width > 0 ? `${viewport.width}px` : '100%',
-            transform: `translate(-50%, -50%) rotate(${videoView.rotation}deg)`,
+            transform: `translate(-50%, -50%) rotate(${videoView.rotation === 270 ? -90 : videoView.rotation}deg)`,
             transition: immersive ? 'transform 180ms cubic-bezier(0.2, 0, 0, 1)' : 'none',
           }}
         >
@@ -2347,7 +2381,7 @@ function InkVideoPlayerReady({
           </div>
         )}
 
-        {ready && !fatal && !waiting && showChrome && (compact || (!playing && (!short || viewport.height >= 158))) && (
+        {ready && !fatal && !waiting && showChrome && (compact || (!playing && (!short || surface.height >= 158))) && (
           <button
             type="button"
             aria-label={playing ? '暂停' : '播放'}
