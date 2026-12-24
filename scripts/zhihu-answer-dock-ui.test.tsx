@@ -76,7 +76,17 @@ try {
   assert.ok(content.includes('pb-[calc(6rem+var(--sab,0px))]'),
     '正文必须预留超过 Dock 高度的底部滚动空间，避免最后一行被遮住')
 
-  console.log('zhihu answer dock ui: ok')
+  const { ZhihuContentRow } = await import('../src/features/zhihu/ui/ZhihuUi')
+  const sample = { ref: { kind: 'answer' as const, id: 'a' }, title: '问题标题', excerpt: '回答正文摘要', url: '', author: {id:'u',name:'答主'} }
+  let opened = ''
+  await act(async () => root.render(<ZhihuContentRow item={sample} withinQuestion onOpen={item => { opened = item.ref.id }} />))
+  const answer = document.querySelector('#root button') as HTMLButtonElement
+  assert.doesNotMatch(answer.textContent ?? '', /问题标题/)
+  assert.match(answer.textContent ?? '', /答主/); assert.match(answer.textContent ?? '', /回答正文摘要/)
+  await act(async () => answer.click()); assert.equal(opened, 'a')
+  await act(async () => root.render(<ZhihuContentRow item={sample} onOpen={() => {}} />))
+  assert.match(document.querySelector('#root button')?.textContent ?? '', /问题标题/, '独立信息流仍保留标题')
+  console.log('zhihu answer dock, contextual title and navigation: ok')
 } finally {
   await act(async () => root.unmount())
 }

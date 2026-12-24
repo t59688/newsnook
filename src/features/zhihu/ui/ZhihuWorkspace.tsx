@@ -20,7 +20,7 @@ import { clearZhihuRecommendationProfile, type ZhihuRecommendationSignalItem } f
 import { createZhihuFeedService } from '../feed/service'
 import { useZhihuFeed } from '../feed/useZhihuFeed'
 import { ZhihuInteractionService } from '../interaction/service'
-import { createZhihuRootFrame, reduceRoutes, updateCurrentSearchState, zhihuRouteKey } from '../navigation'
+import { applyEditorResult, createZhihuRootFrame, reduceRoutes, updateCurrentSearchState, zhihuRouteKey } from '../navigation'
 import { ZhihuNotificationService } from '../notification/service'
 import { ZhihuMessageDraftStore } from '../notification/draftStore'
 import { ZhihuPeopleService } from '../people/service'
@@ -582,9 +582,9 @@ export function ZhihuWorkspace({ onExit, backHandlerRef, presetSwitcher, fontSca
             store={draftStore}
             service={editorService}
             uploadService={imageUploadService}
-            onOpenDraft={(localDraftId) => navTo({ route: { screen: 'editor', localDraftId }, scrollTop: 0 })}
-            onPublished={pushEntity}
-            onDeleted={() => { if (!goBack()) navTo({ route: { screen: 'editor', localDraftId: 'new' }, scrollTop: 0 }) }}
+            onOpenDraft={(id) => setFrames(prev => applyEditorResult(saveScroll(prev), currentRouteKey, { type: 'openDraft', id }))}
+            onPublished={(result) => setFrames(prev => applyEditorResult(prev, currentRouteKey, { type: 'finishEditor', result }))}
+            onDeleted={() => setFrames(prev => applyEditorResult(prev, currentRouteKey, { type: 'deleteDraft' }))}
           />
         ) : capabilityPlaceholder('请先登录知乎', '登录后即可进入草稿箱、写回答、发布想法和上传图片。')
       case 'conversation':

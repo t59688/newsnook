@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 import { loadActiveSiteId, saveActiveSiteId, type LayoutStorage } from '../src/features/sites/layoutState'
-import { createZhihuRootFrame, reduceRoutes, updateCurrentSearchState } from '../src/features/zhihu/navigation'
+import { applyEditorResult, createZhihuRootFrame, reduceRoutes, updateCurrentSearchState } from '../src/features/zhihu/navigation'
 import type { RouteFrame, ZhihuSearchState } from '../src/features/zhihu/types'
 import { SOURCES, findSource, findSite } from '../src/sources/registry'
 import { allRegisteredSources } from '../src/sources/preferences/categoryPrefs'
@@ -71,6 +71,22 @@ const replacedAnswer = reduceRoutes(answerStack, {
 })
 assert.equal(replacedAnswer.length, 2, '上下回答切换必须 replace 当前回答，不能继续堆叠回答历史')
 assert.deepEqual(replacedAnswer.at(-1)?.route, { screen: 'entity', ref: { kind: 'answer', id: 'answer-2' } })
+
+const question: RouteFrame = { route: { screen: 'entity', ref: { kind: 'question', id: 'q' } }, scrollTop: 417 }
+const manager: RouteFrame = { route: { screen: 'editor', localDraftId: 'new' }, scrollTop: 0 }
+const editorStack = reduceRoutes([...root, question, manager], { type: 'openDraft', id: 'draft-a' })
+const copied = reduceRoutes(editorStack, { type: 'openDraft', id: 'draft-copy' })
+assert.equal(copied.length, editorStack.length, '切换草稿不堆叠编辑器')
+assert.deepEqual(reduceRoutes(copied, { type: 'back' }).at(-1), manager, '未完成编辑仍可返回草稿箱')
+assert.equal(applyEditorResult(root, 'editor:draft-copy', { type: 'finishEditor', result: { kind:'pin', id:'late' } }),root, '较晚的回执不能把已返回的用户拉回详情')
+assert.equal(applyEditorResult(copied, 'editor:draft-a', { type: 'deleteDraft' }),copied, '旧草稿删除回执不能关闭新草稿')
+const published = applyEditorResult(copied, 'editor:draft-copy', { type: 'finishEditor', result: { kind: 'answer', id: 'published' } })
+assert.deepEqual(reduceRoutes(published, { type: 'back' }), [...root, question], '发布后一次返回原问题及其滚动位置')
+assert.deepEqual(reduceRoutes(published, { type: 'push', frame: { ...question, scrollTop: 0 } }), [...root, question], '查看父问题不能形成问题与回答间的返回循环')
+assert.deepEqual(reduceRoutes(editorStack, { type: 'deleteDraft' }), [...root, question, manager])
+assert.deepEqual(reduceRoutes([manager], { type: 'deleteDraft' }), root)
+assert.deepEqual(reduceRoutes([...root, question, manager], { type: 'finishEditor', result: { kind: 'question', id: 'q' } }), [...root, question])
+assert.deepEqual(reduceRoutes([manager], { type: 'finishEditor', result: { kind: 'pin', id: 'pin' } }).map(f => f.route.screen), ['feed','entity'])
 
 function memoryStorage(): LayoutStorage {
   const values = new Map<string, string>()
@@ -142,7 +158,7 @@ assert.match(zhihuWorkspaceSource, /onReplaceNavigate=\{replaceEntity\}/, '上�
 assert.match(zhihuContentSource, /aria-label="上一个回答"/, '回答操作条必须保留上一个回答入口')
 assert.match(zhihuContentSource, /aria-label="下一个回答"/, '回答操作条必须保留下一个回答入口')
 assert.doesNotMatch(zhihuContentSource, /fixed right-3[\s\S]*aria-label="此问题的回答导航"/, '上/下回答不能再占用独立右侧悬浮层')
-assert.match(zhihuContentSource, /查看问题详情/, '回答标题必须可进入所属问题详情')
+assert.match(zhihuContentSource, /查看问题：/, '通过小型入口可以返回所属问题，无需重复大标题')
 assert.match(zhihuContentSource, /ZhihuAuthorAvatar author=\{detail\.author\}/, '回答/文章详情头部必须显示作者头像')
 assert.match(zhihuContentSource, /onNavigate\(\{ kind: 'people', id: detail\.author!\.token \?\? detail\.author!\.id \}\)/, '详情页作者头像与姓名必须可进入用户页')
 assert.match(zhihuContentSource, /ImageLightbox/, '知乎正文图片必须复用 NewsNook ImageLightbox')

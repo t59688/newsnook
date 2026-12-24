@@ -887,18 +887,17 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
             <span>{zhihuEntityLabel(refValue.kind)}</span>
           </div>
         )}
-        <h1 className={`${refValue.kind === 'answer' ? 'mt-0' : 'mt-2'} font-sans text-[21px] font-bold leading-[1.36] tracking-tight text-paper sm:text-[25px]`}>
-          {refValue.kind === 'answer' && detail.questionId ? (
-            <button
-              type="button"
+        {refValue.kind === 'answer' ? (
+          <>
+            <h1 className="sr-only">{detail.title}</h1>
+            {detail.questionId && <button type="button"
               onClick={() => onNavigate({ kind: 'question', id: detail.questionId! })}
-              title="查看问题详情"
-              className="text-left transition-colors hover:text-sky-500"
-            >
-              {detail.title}
-            </button>
-          ) : detail.title}
-        </h1>
+              aria-label={`查看问题：${detail.title}`}
+              className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-cinnabar-fg">
+              查看问题 <span aria-hidden>›</span>
+            </button>}
+          </>
+        ) : <h1 className="mt-2 font-sans text-[21px] font-bold leading-[1.36] tracking-tight text-paper sm:text-[25px]">{detail.title}</h1>}
 
         {/* 回答页：原生答主身份卡片 */}
         {detail.author?.name ? (
@@ -1137,7 +1136,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
         />
       )}
 
-      {refValue.kind === 'question' && (
+      {refValue.kind === 'question' && (loading || answers.length > 0 || answersHasMore || answersError) && (
         <section className="mt-8 border-t border-haze/55 pt-5">
           <ZhihuSectionHeader
             icon={<MessageSquareQuote size={17} />}
@@ -1161,7 +1160,7 @@ export function ZhihuContentScreen({ refValue, preview, onArticleRead, contentSe
           {answers.length > 0 ? (
             <ZhihuSurface className="divide-y divide-haze/55">
               {answers.map((answer) => (
-                <ZhihuContentRow key={`${answer.ref.kind}:${answer.ref.id}`} item={answer} onOpen={(item) => onNavigate(item.ref)} showReason={false} />
+                <ZhihuContentRow key={`${answer.ref.kind}:${answer.ref.id}`} item={answer} onOpen={(item) => onNavigate(item.ref)} showReason={false} withinQuestion />
               ))}
             </ZhihuSurface>
           ) : !answersError && !loading ? (

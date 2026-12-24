@@ -49,6 +49,9 @@ export interface RouteFrame {
 export type RouteAction =
   | { type: 'push'; frame: RouteFrame }
   | { type: 'replace'; frame: RouteFrame }
+  | { type: 'finishEditor'; result: ZhihuEntityRef }
+  | { type: 'openDraft'; id: string }
+  | { type: 'deleteDraft' }
   | { type: 'back' }
   | { type: 'reset'; frame: RouteFrame }
 

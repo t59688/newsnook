@@ -396,6 +396,7 @@ export function ZhihuContentRow({
   item,
   onOpen,
   showReason = true,
+  withinQuestion = false,
   trailing,
   compact = false,
   hotRank,
@@ -404,6 +405,7 @@ export function ZhihuContentRow({
   item: ZhihuContentSummary
   onOpen: (item: ZhihuContentSummary) => void
   showReason?: boolean
+  withinQuestion?: boolean
   trailing?: ReactNode
   /** 首页信息流保持高扫描密度：标题 2 行、摘要 2 行。 */
   compact?: boolean
@@ -536,9 +538,9 @@ export function ZhihuContentRow({
 
       <span className="mt-1.5 flex items-start gap-3">
         <span className="min-w-0 flex-1">
-          <span className={`zhihu-content-row-title block font-sans text-[16px] sm:text-[17px] font-semibold leading-[1.42] text-paper transition-colors group-hover:text-[#0066FF] dark:group-hover:text-[#3B82F6] ${compact ? 'is-compact' : ''}`}>
+          {!withinQuestion && <span className={`zhihu-content-row-title block font-sans text-[16px] sm:text-[17px] font-semibold leading-[1.42] text-paper transition-colors group-hover:text-[#0066FF] dark:group-hover:text-[#3B82F6] ${compact ? 'is-compact' : ''}`}>
             {item.title}
-          </span>
+          </span>}
           {item.excerpt && (
             <span className={`zhihu-content-row-excerpt mt-1.5 block text-[13px] leading-[1.65] text-paper-muted/90 ${compact ? 'is-compact' : ''}`}>
               {item.excerpt}
