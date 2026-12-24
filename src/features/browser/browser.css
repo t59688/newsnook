@@ -1506,6 +1506,12 @@ html[data-scheme='buer'] .browser-provider-check {
 .browser-toolbar-row { min-height: 56px; }
 .browser-address { min-height:44px; border-radius:22px; background:var(--color-ink); box-shadow:inset 0 0 0 1px var(--color-haze); }
 .browser-address:focus-within { box-shadow:inset 0 0 0 1px var(--color-cinnabar-fg); }
+/* Composite pill already indicates focus via :focus-within; avoid nested black rectangular outlines from .editorial-app-shell. */
+html .browser-workspace .browser-address button:focus,
+html .browser-workspace .browser-address button:focus-visible,
+html .browser-workspace[data-focus-input='keyboard'] .browser-address button:focus {
+  outline: none;
+}
 .browser-address .browser-address-site { width:44px; border-radius:22px 0 0 22px; }
 .browser-address .browser-media-indicator { width:44px; border-radius:0 22px 22px 0; }
 .browser-toolbar .browser-icon-button { border-radius:50%; }

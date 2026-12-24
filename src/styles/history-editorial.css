@@ -285,13 +285,13 @@
 .history-archive-undo span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12.5px; }
 .history-archive-undo button { display:flex; gap:5px; align-items:center; flex:none; min-height:36px; border:0; background:none; color:var(--history-accent); font-size:13px; font-weight:700; }
 .history-archive-sheet-backdrop { background:rgb(var(--tone-ink-rgb) / .64); }
-.history-archive-sheet-panel { max-width:760px; max-height:80vh; overflow:auto; padding:13px 20px calc(var(--sab,0px) + 27px); border-radius:22px 22px 0 0; border-top:1px solid var(--history-strong-rule); background:var(--history-surface); color:var(--history-fg); box-shadow:var(--shadow-lift); }
-.history-archive-sheet-grabber { width:34px; height:4px; margin:0 auto 20px; border-radius:999px; background:var(--history-strong-rule); }
+.history-archive-sheet-panel { max-width:760px; max-height:80vh; overflow:auto; padding:13px 20px calc(var(--sab,0px) + 27px); border-radius:22px 22px 0 0; border-top:1px solid var(--history-strong-rule, rgb(var(--tone-paper-rgb) / .18)); background:var(--history-surface, var(--tone-ink-raised)); color:var(--history-fg, var(--tone-paper)); box-shadow:var(--shadow-lift); }
+.history-archive-sheet-grabber { width:34px; height:4px; margin:0 auto 20px; border-radius:999px; background:var(--history-strong-rule, rgb(var(--tone-paper-rgb) / .18)); }
 .history-archive-sheet-panel h3 { margin:0 0 9px; font-size:18px; font-weight:700; line-height:1.4; }
-.history-archive-sheet-panel h3 + div { margin:0 0 23px; color:var(--history-muted); font-size:12.5px; line-height:1.7; max-height:25vh; overflow:auto; overflow-wrap:anywhere; }
+.history-archive-sheet-panel h3 + div { margin:0 0 23px; color:var(--history-muted, var(--tone-paper-muted)); font-size:12.5px; line-height:1.7; max-height:25vh; overflow:auto; overflow-wrap:anywhere; }
 .history-archive-sheet-actions { display:flex; gap:9px; }
-.history-archive-sheet-actions button { flex:1; min-height:44px; border:1px solid var(--history-strong-rule); border-radius:12px; padding:12px; background:var(--history-bg); color:var(--history-fg); font-size:13px; font-weight:630; }
-.history-archive-sheet-actions .history-archive-sheet-danger { border-color:var(--history-accent); background:var(--history-accent); color:var(--history-accent-on); }
+.history-archive-sheet-actions button { flex:1; min-height:44px; border:1px solid var(--history-strong-rule, rgb(var(--tone-paper-rgb) / .18)); border-radius:12px; padding:12px; background:var(--history-bg, var(--tone-ink)); color:var(--history-fg, var(--tone-paper)); font-size:13px; font-weight:630; }
+.history-archive-sheet-actions .history-archive-sheet-danger { border-color:var(--history-accent, var(--tone-cinnabar)); background:var(--history-accent, var(--tone-cinnabar)); color:var(--history-accent-on, var(--tone-ink)); }
 /* 明色方案的弹层遮罩取当前主题的墨色；夜间从底色取遮罩。 */
 html[data-theme='light'] .history-archive-sheet-backdrop { background:rgb(var(--tone-paper-rgb) / .55); }
 @media(max-width:360px) {
