@@ -7,6 +7,7 @@ import { useNetworkStatus } from './useNetworkStatus'
 import { useProgressiveImages } from './useProgressiveImages'
 
 const ArticleImageLoadingContext = createContext<ArticleImageLoading>('auto')
+export const useArticleImageLoading = () => useContext(ArticleImageLoadingContext)
 
 export function ArticleImagePolicyProvider({mode, children}: {mode: ArticleImageMode; children: ReactNode}) {
   const {connectionType} = useNetworkStatus()

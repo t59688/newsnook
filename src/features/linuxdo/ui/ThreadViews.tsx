@@ -2,6 +2,7 @@ import { openContentLink } from '../../browser/browserOpen'
 import { ArrowLeft, BatteryLow, Bookmark, Check, ChevronDown, GitBranch, Hash, Heart, Link, List, Loader2, MessageCircle, MoreHorizontal, Pencil, Quote, Reply, Rocket, Send, Shield, Trash2, TriangleAlert, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type MutableRefObject } from 'react'
 
+import { createPortal } from 'react-dom'
 import { ImageLightbox } from '../../../components/ImageLightbox'
 import { ContextActionMenu } from '../../../components/ContextActionMenu'
 import { ConfirmDialog, OptionPickerDialog } from '../../../components/ConfirmDialog'
@@ -41,6 +42,9 @@ import { verifyLinuxDoBrowserSession, verifyLinuxDoChallenge } from '../session/
 import { LinuxDoRequestError, type LinuxDoVerify } from './VerificationAction'
 import { ReadSyncStatus } from './ReadSyncStatus'
 import { installLinuxDoEmbeddedVideoFullscreen } from './embeddedVideoFullscreen'
+import { TopicExportAction } from './TopicExportAction'
+import { prepareLinuxDoLinkPreviews } from '../content/linkPreviewSlots'
+import { OpenGraphLinkPreviews } from './OpenGraphLinkPreviews'
 import { PostDevice } from './PostDevice'
 import { readSyncDiagnostic, type ReadSyncFailure } from '../topic/readSyncDiagnostic'
 import { applyLinuxDoTopicReadProgress, linuxDoOpeningUnreadFloor } from '../topic/readState'
@@ -81,7 +85,8 @@ function LinuxDoPostBody({ html, onClick }: { html: string; onClick: (event: Rea
   // React compares dangerouslySetInnerHTML by object identity. A fresh { __html }
   // on every read-state/notification render rewrites innerHTML and restarts embedded
   // iframes (Bilibili, YouTube, etc.) even when the post HTML has not changed.
-  const {html: articleHtml} = useArticleImages(rootRef, html, {
+  const previews = useMemo(() => prepareLinuxDoLinkPreviews(html), [html])
+  const {html: articleHtml} = useArticleImages(rootRef, previews.html, {
     forceNativeFallback: true,
     imageReferer: 'https://linux.do/',
   })
@@ -142,14 +147,15 @@ function LinuxDoPostBody({ html, onClick }: { html: string; onClick: (event: Rea
     })
   }, [articleHtml])
 
-  return (
+  return <>
     <div
       ref={rootRef}
       className="reader-prose linuxdo-post-prose mt-3 text-paper"
       onClick={onClick}
       dangerouslySetInnerHTML={stableHtml}
     />
-  )
+    <OpenGraphLinkPreviews rootRef={rootRef} html={articleHtml} links={previews.links} />
+  </>
 }
 
 function ReactionSummary({ reactions, fallbackCount }: { reactions: LinuxDoReaction[]; fallbackCount: number }) {
@@ -942,7 +948,7 @@ export function LinuxDoTopicView({
     toastTimerRef.current = window.setTimeout(() => {
       toastTimerRef.current = null
       setToast(null)
-    }, 2000)
+    }, 3200)
   }, [])
 
   useEffect(() => {
@@ -1335,6 +1341,7 @@ export function LinuxDoTopicView({
           </>
         ) : null}
 
+        {topic && <TopicExportAction key={topic.id} topic={topic} back={overlayBackHandlerRef} notify={showToast} />}
         {topic ? (
           <button
             type="button"
@@ -1678,14 +1685,24 @@ export function LinuxDoTopicView({
                       }
 
                       const onebox = target.closest<HTMLElement>('[data-linuxdo-role="onebox"], [data-linuxdo-role="onebox-topic"]')
-                      if (onebox?.dataset.linuxdoHref) {
+                      const link = target.closest('a') as HTMLAnchorElement | null
+                      // The thumbnail can contain a deferred-image button. Keep
+                      // that opt-in image action independent of link navigation.
+                      if (target.closest('[data-reader-deferred], video, audio, iframe')) return
+                      // Rich previews may have a second action (category, author,
+                      // release etc.). Its actual link takes precedence.
+                      if (onebox?.dataset.linuxdoHref && (!link?.href || link.href === onebox.dataset.linuxdoHref)) {
                         event.preventDefault()
                         event.stopPropagation()
                         try {
                           const oneboxUrl = new URL(onebox.dataset.linuxdoHref, 'https://linux.do')
+                          if (!['http:', 'https:'].includes(oneboxUrl.protocol)) return
                           const topicMatch = oneboxUrl.hostname === 'linux.do' ? oneboxUrl.pathname.match(/^\/t\/(?:([^/]+)\/)?(\d+)(?:\/(\d+))?/) : null
                           if (topicMatch) {
-                            onOpenTopic({ id: Number(topicMatch[2]), slug: topicMatch[1] || 'topic', title: onebox.textContent?.trim().slice(0, 100) || 'Linux.do 主题', postsCount: 0, replyCount: 0, views: 0, likeCount: 0, createdAt: '', lastPostedAt: '', tags: [], posters: [] }, topicMatch[3] ? Number(topicMatch[3]) : undefined)
+                            const targetTopicId = Number(topicMatch[2])
+                            const targetPost = topicMatch[3] ? Number(topicMatch[3]) : undefined
+                            if (targetTopicId === topic.id && targetPost) void jumpToPost(targetPost, post.postNumber)
+                            else onOpenTopic({ id: targetTopicId, slug: topicMatch[1] || 'topic', title: onebox.querySelector('[data-linuxdo-role="onebox-title"]')?.textContent?.trim().slice(0, 100) || 'Linux.do 主题', postsCount: 0, replyCount: 0, views: 0, likeCount: 0, createdAt: '', lastPostedAt: '', tags: [], posters: [] }, targetPost)
                           } else {
                             openContentLink(oneboxUrl.href, { returnToReader: true })
                           }
@@ -1695,7 +1712,7 @@ export function LinuxDoTopicView({
                         return
                       }
 
-                      const link = target.closest('a') as HTMLAnchorElement | null
+
                       if (!link?.href) return
                       try {
                         const url = new URL(link.href, 'https://linux.do')
@@ -1856,11 +1873,7 @@ export function LinuxDoTopicView({
 
       {jumpingPostNumber ? <div className="pointer-events-none absolute bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-full border border-haze bg-ink-raised/95 px-3 py-2 text-[10px] text-paper-muted shadow-xl"><span className="inline-flex items-center gap-2"><Loader2 size={13} className="animate-spin" />正在定位 #{jumpingPostNumber}</span></div> : null}
       {returnPostNumber ? <button type="button" onClick={() => { const target = returnPostNumber; setReturnPostNumber(undefined); void jumpToPost(target) }} className="linuxdo-control absolute bottom-4 right-4 z-30 rounded-full border border-haze bg-ink-raised/95 px-3 py-2 text-[10.5px] text-paper shadow-xl">返回引用处 #{returnPostNumber}</button> : null}
-      {toast ? (
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-haze/70 bg-ink-raised/95 px-4 py-2 text-[12px] font-medium text-paper shadow-xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
-          {toast}
-        </div>
-      ) : null}
+      {toast && createPortal(<div className="linuxdo-topic-feedback" role="status" aria-live="polite" data-linuxdo-topic-feedback>{toast}</div>, document.body)}
       {actionMenu ? (
         <ContextActionMenu
           open={Boolean(actionMenu)}

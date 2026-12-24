@@ -116,24 +116,6 @@
   object-fit: contain;
 }
 
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox'] {
-  display: block;
-  margin: 0.9rem 0;
-  padding: 0.85rem;
-  overflow: hidden;
-  border: 1px solid var(--color-haze);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--color-paper) 4%, transparent);
-}
-
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox'] img[data-linuxdo-role='onebox-image'] {
-  max-width: min(120px, 34%);
-  max-height: 120px;
-  margin: 0 0.75rem 0.5rem 0;
-  float: left;
-  border-radius: 10px;
-}
-
 .reader-prose.linuxdo-post-prose table {
   display: block;
   max-width: 100%;

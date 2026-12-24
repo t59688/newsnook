@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 
@@ -65,7 +65,8 @@ function inlineText(node: Node, baseUrl?: string): string {
   }
   if (tag === 'a') {
     const href = safeHttpUrl(element.getAttribute('href'), baseUrl)
-    const label = markdownLabel(children) || href
+    const previewTitle = element.getAttribute('data-linuxdo-role') === 'inline-onebox' ? element.getAttribute('title') : undefined
+    const label = markdownLabel(previewTitle || children) || href
     return href ? `[${label}](${href})` : children
   }
   return children
@@ -124,6 +125,15 @@ function blockMarkdown(node: Node, baseUrl?: string): string {
   const element = node as HTMLElement
   const tag = element.tagName.toLowerCase()
   if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') return ''
+  if (element.getAttribute('data-linuxdo-onebox-layout') === 'compact') {
+    const card = element.querySelector('[data-linuxdo-role="onebox-card"]')
+    const href = safeHttpUrl(card?.getAttribute('href') ?? null, baseUrl)
+    const title = markdownLabel(card?.querySelector('[data-linuxdo-role="onebox-title"]')?.textContent || '')
+    const description = card?.querySelector('[data-linuxdo-role="onebox-description"]')?.textContent?.trim()
+    const image = element.querySelector('[data-linuxdo-role="onebox-thumbnail"] img')
+    const parts = [href && title ? `[${title}](${href})` : title, description, image ? inlineText(image, baseUrl) : ''].filter(Boolean)
+    return parts.length ? parts.join('\n\n') + '\n\n' : ''
+  }
   if (tag === 'ul' || tag === 'ol') return `${listMarkdown(element, baseUrl)}\n\n`
   if (tag === 'table') return `${tableMarkdown(element, baseUrl)}\n\n`
   if (tag === 'pre') {
@@ -241,6 +251,23 @@ export function markdownFileName(title: string): string {
 
 function isCancellation(error: unknown): boolean {
   return error instanceof Error && (error.name === 'AbortError' || /cancel/i.test(error.message))
+}
+
+const MarkdownDocuments = registerPlugin<{
+  save(options: { stagedName: string; fileName: string }): Promise<{ cancelled: boolean; fileName?: string; location?: 'downloads' }>
+}>('MarkdownDocuments')
+
+/** Save to public Downloads on modern Android (legacy uses SAF); never the share chooser. */
+export async function saveMarkdownFile(markdown: string, fileName: string, title: string): Promise<MarkdownExportResult | 'saved-to-downloads'> {
+  if (!Capacitor.isNativePlatform()) return exportMarkdownFile(markdown, fileName, title)
+  const stagedName = `newsnook-md-${Date.now()}-${Math.random().toString(36).slice(2)}.tmp`
+  try {
+    await Filesystem.writeFile({ path: stagedName, data: markdown, directory: Directory.Cache, encoding: Encoding.UTF8 })
+    const result = await MarkdownDocuments.save({ stagedName, fileName })
+    return result.cancelled ? 'cancelled' : result.location === 'downloads' ? 'saved-to-downloads' : 'downloaded'
+  } finally {
+    await Filesystem.deleteFile({ path: stagedName, directory: Directory.Cache }).catch(() => {})
+  }
 }
 
 export async function exportMarkdownFile(

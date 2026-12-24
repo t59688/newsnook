@@ -10,17 +10,17 @@ export class LinuxDoTopicService {
     this.api = api
   }
 
-  async get(slug: string, id: number, postNumber?: number): Promise<LinuxDoTopic> {
-    return decodeTopic(await this.api.getJson(linuxDoEndpoints.topic(slug, id, postNumber), { auth: 'optional' }))
+  async get(slug: string, id: number, postNumber?: number, signal?: AbortSignal): Promise<LinuxDoTopic> {
+    return decodeTopic(await this.api.getJson(linuxDoEndpoints.topic(slug, id, postNumber), { auth: 'optional', signal }))
   }
 
   async raw(postId: number): Promise<string> {
     return this.api.getText(linuxDoEndpoints.postRaw(postId), { auth: 'required' })
   }
 
-  async loadPosts(topicId: number, ids: number[]): Promise<LinuxDoPost[]> {
+  async loadPosts(topicId: number, ids: number[], signal?: AbortSignal): Promise<LinuxDoPost[]> {
     if (!ids.length) return []
-    const payload = await this.api.getJson<any>(linuxDoEndpoints.posts(topicId, ids), { auth: 'optional' })
+    const payload = await this.api.getJson<any>(linuxDoEndpoints.posts(topicId, ids), { auth: 'optional', signal })
     return Array.isArray(payload?.post_stream?.posts) ? payload.post_stream.posts.map(decodePost) : []
   }
 

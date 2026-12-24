@@ -1,6 +1,7 @@
 import { parseHTML } from 'linkedom'
 
 import { sanitizeArticleHtml } from '../../../lib/sanitize'
+import { formatLinuxDoInlineOnebox, formatLinuxDoOnebox, linuxDoOneboxHref } from './onebox'
 import { addLinuxDoVideoFullscreenControls } from './videoFullscreen'
 
 const LINUX_DO_ORIGIN = 'https://linux.do'
@@ -465,8 +466,7 @@ function markDiscourseSemantics(root: Element): void {
 
   root.querySelectorAll('aside.onebox, .onebox').forEach((onebox) => {
     const className = onebox.getAttribute('class') ?? ''
-    const target = onebox.querySelector('a[href]')
-    const href = absoluteLinuxDoUrl(onebox.getAttribute('data-onebox-src') ?? target?.getAttribute('href') ?? null)
+    const href = linuxDoOneboxHref(onebox, absoluteLinuxDoUrl)
     const hrefUrl = href ? new URL(href) : undefined
     const localTopic =
       /(?:^|\s)discourse(?:topic|local-date)?(?:\s|$)/i.test(className) ||
@@ -476,13 +476,23 @@ function markDiscourseSemantics(root: Element): void {
     onebox.setAttribute('data-linuxdo-onebox-kind', localTopic ? 'topic' : 'external')
     if (href) onebox.setAttribute('data-linuxdo-href', href)
     onebox.removeAttribute('data-onebox-src')
-    onebox.querySelectorAll('header, .source').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-source'))
+    onebox.querySelectorAll('header, .source').forEach(element => {
+      element.setAttribute('data-linuxdo-role', 'onebox-source')
+      element.querySelectorAll('a[href]').forEach(link => link.setAttribute('data-linuxdo-role', 'onebox-source-link'))
+    })
     onebox.querySelectorAll('.onebox-body, article').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-body'))
-    onebox.querySelectorAll('h3, h4').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-title'))
+    onebox.querySelectorAll('h1, h2, h3, h4').forEach(element => {
+      element.setAttribute('data-linuxdo-role', 'onebox-title')
+      element.querySelectorAll('a[href]').forEach(link => link.setAttribute('data-linuxdo-role', 'onebox-title-link'))
+      const outerLink = element.closest('a[href]')
+      if (outerLink) outerLink.setAttribute('data-linuxdo-role', 'onebox-title-link')
+    })
     onebox.querySelectorAll('p').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-description'))
     onebox.querySelectorAll('.category, .topic-category').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-category'))
     onebox.querySelectorAll('.discourse-tags, .topic-tags').forEach((element) => element.setAttribute('data-linuxdo-role', 'onebox-tags'))
+    formatLinuxDoOnebox(onebox, href, absoluteLinuxDoUrl)
   })
+  root.querySelectorAll('a.inline-onebox').forEach(element => formatLinuxDoInlineOnebox(element, absoluteLinuxDoUrl))
 
   root.querySelectorAll('a.mention').forEach((element) => element.setAttribute('data-linuxdo-role', 'mention'))
   root.querySelectorAll('a.mention-group').forEach((element) => element.setAttribute('data-linuxdo-role', 'mention-group'))

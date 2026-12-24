@@ -105,7 +105,7 @@ try {
     return [makePost(8, 2), makePost(11, 10)].filter(post => ids.includes(post.id))
   }
   await click('[data-linuxdo-load-direction="gap"]')
-  assert.match(host.textContent ?? '', /回复加载失败/)
+  assert.match(document.querySelector('[data-linuxdo-topic-feedback]')?.textContent ?? '', /回复加载失败/)
   assert.deepEqual(numbers(), [1, 2, 4, 7, 5, 3, 6, 9, 10], 'failed loading retains the current discussion')
   rejectBatch = false
   await click('[data-linuxdo-load-direction="gap"]')
@@ -122,7 +122,7 @@ try {
   assert.equal(host.querySelector('[data-linuxdo-post-number="2"] [data-linuxdo-floor-owner]'), null, 'floor owner badge is not shown in floors mode')
   failStorage = true
   await click('[data-linuxdo-reading-mode="threaded"]')
-  assert.match(host.textContent ?? '', /阅读方式未能保存/)
+  assert.match(document.querySelector('[data-linuxdo-topic-feedback]')?.textContent ?? '', /阅读方式未能保存/)
   assert.equal(linuxDoReadingMode(), 'floors', 'save failure must not pretend persistence succeeded')
   failStorage = false
   await click('[data-linuxdo-reading-mode="floors"]')

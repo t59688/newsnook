@@ -706,7 +706,12 @@ export function LinuxDoWorkspace({ onExit, backHandlerRef, presetSwitcher, histo
   }, [])
 
   const navigate = useCallback((next: Route) => {
-    setHistory((previous) => previous.concat(route))
+    // In-topic links and profile tabs change position within the same native screen.
+    // A single Back should return to the source, not replay every floor or tab.
+    const inPlace = (route.kind === 'topic' && next.kind === 'topic' && route.topic.id === next.topic.id)
+      || (route.kind === 'user' && next.kind === 'user' && route.username === next.username)
+      || (route.kind === next.kind && route.kind !== 'user' && route.kind !== 'topic')
+    if (!inPlace) setHistory((previous) => previous.concat(route))
     setRoute(next)
   }, [route])
 

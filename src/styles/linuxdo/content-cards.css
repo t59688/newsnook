@@ -158,67 +158,185 @@
   text-decoration: underline !important;
 }
 
+/* Discourse rich-link cards. Normalize standard metadata cards; keep rich
+ * previews readable without imposing a fixed template on embeds or tables. */
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox'],
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-topic'] {
-  display: block;
-  min-height: 0;
-  margin: 0.85em 0;
-  padding: 0.85em;
-  overflow: hidden;
-  border: 1px solid var(--color-haze);
-  border-radius: 10px;
-  background: var(--color-ink-deep);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-  color: var(--color-paper);
-  cursor: pointer;
+  display: flow-root;
+  min-width: 0;
+  max-width: 100%;
+  margin: .85em 0;
+  padding: 12px 13px;
+  overflow-wrap: anywhere;
+  border: 1px solid rgb(var(--tone-paper-rgb) / .13);
+  border-radius: 13px;
+  background: var(--tone-ink);
+  color: var(--tone-paper);
 }
-
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-source'] {
-  margin-bottom: 0.45em;
-  color: var(--color-paper-faint);
-  font-size: 10.5px;
+  display: block;
+  margin: 0 0 7px;
+  min-width: 0;
+  color: var(--tone-paper-muted);
+  font-size: 11px;
+  font-weight: 570;
   line-height: 1.4;
 }
-
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-title'] {
-  margin: 0 0 0.36em;
-  color: var(--color-cinnabar-soft);
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-source'] a {
+  color: inherit;
+  text-decoration: none !important;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-title'],
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-title'] a {
+  margin: 0;
+  color: var(--tone-paper);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: .94em;
   font-weight: 650;
-  line-height: 1.38;
+  line-height: 1.42;
+  text-decoration: none !important;
 }
-
+.reader-prose.linuxdo-post-prose a[data-linuxdo-role='onebox-title-link'],
+.reader-prose.linuxdo-post-prose a[data-linuxdo-role='onebox-source-link'] {
+  color: inherit; border: 0 !important; text-decoration: none !important;
+}
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-description'] {
-  margin: 0.35em 0 0;
-  color: var(--color-paper-muted);
-  font-size: 12.5px;
-  line-height: 1.58;
+  margin: 5px 0 0;
+  color: var(--tone-paper-muted);
+  font-size: .83em;
+  line-height: 1.5;
 }
-
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox'] img[data-linuxdo-role='onebox-image'],
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-topic'] img[data-linuxdo-role='onebox-image'] {
-  float: left;
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox'] > [data-linuxdo-role='onebox-body'] img[data-linuxdo-role='onebox-image'],
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-topic'] > [data-linuxdo-role='onebox-body'] img[data-linuxdo-role='onebox-image'] {
+  float: right;
   width: auto;
-  max-width: 35%;
-  max-height: 150px;
-  margin: 0 0.8em 0.45em 0;
-  border-radius: 7px;
+  max-width: min(96px,30%);
+  max-height: 88px;
+  margin: 0 0 .45em .8em;
+  border-radius: 8px;
   object-fit: contain;
 }
-
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-body']::after,
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox']::after,
-.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-topic']::after {
-  display: table;
-  clear: both;
-  content: '';
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-body'] { display: flow-root; min-width: 0; }
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-body'] [data-linuxdo-role='onebox-title'] {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
-
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-category'],
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-tags'] {
-  color: var(--color-paper-faint);
-  font-size: 10.5px;
+  color: var(--tone-paper-faint); font-size: 11px;
+}
+
+/* A metadata-only card is a single real text link plus a separate media slot.
+ * All main/thumbnail taps share the same target unless the image policy inserts
+ * an explicit "load image" button in the slot. */
+.reader-prose.linuxdo-post-prose [data-linuxdo-onebox-layout='compact'] {
+  display: flex; align-items: center; gap: 11px;
+  position: relative; padding: 12px 13px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  position: relative; overflow: hidden;
+  color: var(--tone-paper); text-decoration: none !important; border: 0 !important;
+  border-radius: 5px;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card']:focus-visible {
+  outline: 2px solid var(--tone-cinnabar-fg,var(--tone-cinnabar)); outline-offset: 3px;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-source'] {
+  display: flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10.5px; font-weight: 580; color: var(--tone-paper-muted);
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-source-text'] {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* External arrow is interface chrome, not part of the title text. */
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-source']::before {
+  content: '↗'; flex: none; display: grid; place-items: center; width: 19px; height: 19px;
+  border-radius: 5px; color: var(--tone-cinnabar-fg,var(--tone-cinnabar));
+  background: rgb(var(--tone-cinnabar-rgb) / .11); font-weight: 700; font-size: 12px;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-topic'] [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-source']::before {
+  content: '↳';
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-title'],
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-description'] {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-title'] {
+  font-size: .92em; line-height: 1.4; -webkit-line-clamp: 2;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card'] > [data-linuxdo-role='onebox-description'] {
+  -webkit-line-clamp: 2; margin-top: 5px;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail'] {
+  display: block; position: relative; overflow: hidden; flex: none;
+  width: min(28%, 94px); aspect-ratio: 1.18;
+  border-radius: 9px; background: var(--tone-ink-deep);
+  border: 1px solid var(--tone-haze);
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail']:empty { display: none; }
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail']:has(img.async-img-failed) { display: none; }
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail'] > img {
+  display: block; width: 100%; max-width: 100%; height: 100%; max-height: 100%; min-height: 0;
+  margin: 0; float: none; border-radius: 0; object-fit: cover; cursor: pointer;
+  /* Generic progressive article placeholders are 140px tall; the reserved
+     thumbnail slot is already the placeholder. Do not let that rule crop it. */
+  min-height: 0 !important;
+  height: 100% !important;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail'] .reader-deferred-host {
+  width: 100%; height: 100%; min-height: 0; border-radius: 0;
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail'] .reader-deferred-label,
+.reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-thumbnail'] .reader-image-alternative {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  font-size: 10px; line-height: 1.35; padding: 5px; color: var(--tone-paper-muted);
+}
+@media (hover:hover) {
+  .reader-prose.linuxdo-post-prose [data-linuxdo-onebox-layout='compact']:hover {
+    border-color: rgb(var(--tone-cinnabar-rgb) / .35);
+  }
+  .reader-prose.linuxdo-post-prose [data-linuxdo-role='onebox-card']:hover > [data-linuxdo-role='onebox-title'] {
+    color: var(--tone-cinnabar-fg,var(--tone-cinnabar));
+  }
+}
+.reader-prose.linuxdo-post-prose [data-linuxdo-onebox-layout='compact']:active {
+  background: var(--tone-ink-deep);
+}
+
+/* Failed or unavailable metadata leaves the original hyperlink untouched.
+ * Only a successful preview fills the slot and hides a standalone source link. */
+.reader-prose.linuxdo-post-prose [data-linuxdo-preview-slot]:empty { display: none; }
+.reader-prose.linuxdo-post-prose [data-linuxdo-preview-slot]:not(:empty) { display: block; min-width: 0; }
+.reader-prose.linuxdo-post-prose a[data-linuxdo-preview-replace='true']:has(+ [data-linuxdo-preview-slot] .linuxdo-og-card) { display: none; }
+.reader-prose.linuxdo-post-prose a[data-linuxdo-role='inline-onebox'] { overflow-wrap: anywhere; }
+.reader-prose.linuxdo-post-prose a[data-linuxdo-role='inline-onebox']:focus-visible {
+  outline: 2px solid var(--tone-cinnabar-fg,var(--tone-cinnabar)); outline-offset: 2px;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-card[data-linuxdo-og-format='landscape'] {
+  flex-direction: column; align-items: stretch; gap: 10px;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-card[data-linuxdo-og-format='landscape'] > [data-linuxdo-role='onebox-thumbnail'] {
+  order: -1; width: 100%; aspect-ratio: 1.91; max-height: 174px; border-radius: 10px;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-card[data-linuxdo-og-format='landscape'] img {
+  object-fit: contain;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-cover-load,
+.reader-prose.linuxdo-post-prose .linuxdo-og-cover-placeholder {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  width: 100%; height: 100%; padding: 4px; color: var(--tone-paper-muted); font-size: 10px;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-cover-load {
+  border: 0; background: transparent; cursor: pointer;
+}
+.reader-prose.linuxdo-post-prose .linuxdo-og-cover-load:focus-visible {
+  outline: 2px solid var(--tone-cinnabar-fg,var(--tone-cinnabar)); outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-prose.linuxdo-post-prose [data-linuxdo-onebox-layout='compact'] { transition: none; }
 }
 
 .reader-prose.linuxdo-post-prose [data-linuxdo-role='mention'],

@@ -289,6 +289,7 @@ export function sanitizeArticleHtml(html: string): string {
       'data-linuxdo-username',
       'data-linuxdo-href',
       'data-linuxdo-onebox-kind',
+      'data-linuxdo-onebox-layout',
       'data-linuxdo-poll-name',
       'data-linuxdo-poll-status',
       'data-linuxdo-poll-type',

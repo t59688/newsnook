@@ -256,7 +256,7 @@ html[data-scheme='buer'] .reader-prose [data-reader-role='catalog-credits'] stro
   border-bottom: 0;
   padding-bottom: 0;
 }
-html[data-scheme='buer'] .reader-prose a:not([data-reader-role='catalog-episode']):not([data-reader-role='related-item']) {
+html[data-scheme='buer'] .reader-prose a:not([data-reader-role='catalog-episode']):not([data-reader-role='related-item']):where(:not([data-linuxdo-role^='onebox-'])) {
   color: inherit !important;
   text-decoration: none !important;
   border-bottom: 2px solid #C8F008 !important;
